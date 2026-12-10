@@ -3,7 +3,7 @@
    review-app F1 / review-server F2, kept as the rule's test. When the server's day_order_preview has something to accept
    (someone late, early, over the hours, a new window, a pin), the card asks « Enregistrer quand même » (Part 28's rule,
    CLAUDE.md « Réorganiser la journée »: « the verdict shown first … the save refuses any other outcome »). The plain
-   « Enregistrer » (no choice) must NOT hand the preview's whole `accept` to day_order_save: that is what « quand même » is
+   « Enregistrer » (no choice) never hands the preview's whole `accept` to day_order_save: that is what « quand même » is
    for. A day the preview warned nothing about is saved with its accept as it came (a flexible stop given its window). */
 import { describe, it, expect, vi } from 'vitest';
 
@@ -38,7 +38,7 @@ describe('the order card: « Enregistrer » vs « Enregistrer quand même »', (
   it('« Enregistrer quand même » (late_ok) accepts what the preview showed', async () => {
     expect((await saveArgs('late_ok')).p_accept).toEqual(LATE);
   });
-  it('the plain « Enregistrer » does not accept the late / over-hours stops by itself', async () => {
+  it('the plain « Enregistrer » sends no accept: the late / over-hours stops are never accepted by it', async () => {
     expect((await saveArgs(null)).p_accept).toEqual({});
   });
   it('a day the preview warned nothing about: « Enregistrer » sends its accept as it came', async () => {

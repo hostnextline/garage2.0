@@ -154,7 +154,7 @@ async function askIn(session, question, jwt, where) {
 
 /* ———————————— a shared number: the draft and its booking card belong to the FIRST file opened ———————————— */
 
-test('review-chats A1: a number on two files — Paul’s « Conversation » drafts for Paul; Lise’s « Conversation » must not get Paul’s draft and Paul’s booking card (it does)', async () => {
+test('review-chats A1: a number on two files — Paul’s « Conversation » drafts for Paul; Lise’s « Conversation » gets her own draft and card, never Paul’s', async () => {
   const thu = await nextDow(4);
   const phone = phoneOf();
   const paul = await customer('Paul', 'Côté', { phone }), lise = await customer('Lise', 'Côté', { phone });
@@ -175,7 +175,7 @@ test('review-chats A1: a number on two files — Paul’s « Conversation » dra
   assert.notEqual(l.card?.customer?.id, paul.id, 'Lise’s conversation shows a booking card for Paul');
 });
 
-test('review-chats A2: the same through the « Texto entrant » window — « C’est qui ? » → Paul, « Refaire » → « C’est qui ? » → Lise: Lise must get her own draft (she gets Paul’s)', async () => {
+test('review-chats A2: the same through the « Texto entrant » window — « C’est qui ? » → Paul, « Refaire » → « C’est qui ? » → Lise: Lise gets her own draft', async () => {
   const thu = await nextDow(4);
   const phone = phoneOf();
   const paul = await customer('Paul', 'Tremblay', { phone }), lise = await customer('Lise', 'Tremblay', { phone });
@@ -195,7 +195,7 @@ test('review-chats A2: the same through the « Texto entrant » window — « C�
 
 /* ———————————— the owner's own Muse: a customer's words carried by the history are not « tainted » ———————————— */
 
-test('review-chats A3: Hassan reads Jean’s texts (tainted: no cancel), then asks « Et demain ? » in the same conversation → the model, fed the text again by the history, proposes 2 cancels of jobs nobody named, NOT tainted (they must be refused)', async () => {
+test('review-chats A3: Hassan reads Jean’s texts (tainted: no cancel), then asks « Et demain ? » in the same conversation → the turn stays tainted through the history: the 2 cancels of jobs nobody named are refused', async () => {
   const tomorrow = (await q(`select (public.local_today() + 1)::text d`))[0].d;
   const jean = await customer('Jean', 'Injecte');
   const rita = await customer('Rita', 'Paisible'), zoe = await customer('Zoé', 'Tranquille');

@@ -1,5 +1,5 @@
 /* review-chats F6 (2026-12-10), kept as the rule's test (red before the fix): the « Texto entrant » window keeps the words
-   of its box when it closes (features/conversation/store.ts), so the strip must still know Muse's old words after
+   of its box when it closes (features/conversation/store.ts), so the strip still knows Muse's old words after
    « Réduire » / a reopen: a newer text replaces them (§21.2 « A newer inbound replaces it »), never under « Réponse
    remplacée » / « Écrit par Muse » over the OLD answer. The set-up is ReplyStrip.test.tsx's. */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -79,7 +79,7 @@ afterEach(() => act(() => render(null, box)));
 
 
 describe('review-chats: a newer text after the window was closed and opened again', () => {
-  it('the box must not keep Muse’s replaced answer under « Réponse remplacée » / « Écrit par Muse »', async () => {
+  it('the box takes Muse’s new answer; the replaced one is never kept under « Réponse remplacée » / « Écrit par Muse »', async () => {
     const first = { ...DRAFT, id: '1a1a1a1a-1c2d-4e5f-8a9b-0c1d2e3f4a5b', words: 'Oui, jeudi entre 13 h et 17 h, ça vous va ?', flags: [], basis: 'm1' };
     const second = { ...DRAFT, id: '2b2b2b2b-1c2d-4e5f-8a9b-0c1d2e3f4a5b', words: 'Je vérifie et je vous reviens rapidement.', flags: [], basis: 'm2', replaced: true };
     // the window opens: Muse's first answer goes into the empty box (ChatWindow's write() also keeps it in store.ts)

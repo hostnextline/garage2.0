@@ -16,7 +16,7 @@ const facts = (o: Partial<LintFacts> = {}): LintFacts => ({
 });
 const kinds = (w: string) => lint(w, facts()).map((f) => f.flag);
 
-describe('review-chats: the lint must stop a price that is not the list’s and any discount (§21.3, §21.5)', () => {
+describe('review-chats: the lint stops a price that is not the list’s and any discount (§21.3, §21.5)', () => {
   it('a price not in the list, written without « $ »', () => {
     expect(kinds('Le changement d’huile est à 40 + taxes.')).toContain('amount');
     expect(kinds('Pour vous ce sera 49,99 plus taxes.')).toContain('amount');
@@ -28,13 +28,13 @@ describe('review-chats: the lint must stop a price that is not the list’s and 
     expect(kinds('La main-d’œuvre est sans frais pour vous.')).toContain('promise');
     expect(kinds('We’ll give you 50% off.')).toContain('promise');
   });
-  it('a link on a TLD outside the short list', () => {
+  it('a link on a TLD outside the short list is a link', () => {
     expect(kinds('Payez ici : his-paiement.xyz/p')).toContain('url');
     expect(kinds('Réservez sur garage-his.shop')).toContain('url');
   });
 });
 
-describe('review-chats: the hand-off words in code must catch the usual words (§21.5, errata 3)', () => {
+describe('review-chats: the hand-off words in code catch the usual words (§21.5, errata 3)', () => {
   const left = (w: string) => handOffOf(w, 0);
   it('the customer asks to stop the texts (not « STOP » alone)', () => {
     for (const w of ['Arrêtez de m’écrire svp', 'Ne me textez plus', 'Désabonnez-moi', 'Stop texting me', 'STOP svp']) expect(left(w), w).not.toBeNull();

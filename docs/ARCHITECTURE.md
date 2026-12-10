@@ -499,8 +499,12 @@ screen), `packs.ts` (≤ 16 tools a request, whole packs: the core 6, then the a
 question's words, the generic verbs (« ajoute »…), the screen's pack last; `more_tools` adds one next round), `scrub.ts`, `columns.ts`, `taint.ts`, `tools/gates.ts`,
 `chat/lint.ts`, `pilot/caps.ts`, `ops.ts`, `words.ts`. What reaches Meta: each tool's `model` part only (`card` goes to the
 app), cut to `columns.ts`' lists, walked by `scrub.ts` (numbers, e-mails, streets, postal codes, positions, links, tokens →
-« [téléphone] », « [adresse] »…, Montréal's « 4500 Papineau » with no street type too; uuids kept: the model passes them
-back), and marked tainted by any free text the person did not write (`taint.ts`: then at most one proposal, on a target
+« [téléphone] », « [adresse] »…; uuids kept: the model passes them back; the street addresses by ONE reader,
+`addressSpans`, which `words.ts` uses for the card's address box too: the text read folded (case, accents), the streets
+of OUR OWN files first — `streets.ts` keeps their names in the instance's memory, read with the server's key and refreshed
+at each question, draft and pilot run — then the generic forms: a civic number and a type, « de / du / de la / des / d' »,
+« Saint- », a direction, after « adresse / au / chez / at / habite », capitalised words, a numbered street; corpus
+`tests/fixtures/scrub-qc.json`, end to end `tests/api/muse-privacy.test.mjs`), and marked tainted by any free text the person did not write (`taint.ts`: then at most one proposal, on a target
 the person named, never certain kinds; a question inherits the taint of the turns its history replays, kept on
 `muse_questions.taint`). Tools:
 `tools/read/*` (19 reading tools), `tools/app.ts` (`open_screen`, `show`: the server builds the `#/…` address, the app's
@@ -526,10 +530,13 @@ requests and screenshots), `muse_leases` (one at a time), `muse_areas` (an area'
 is stored « Essai »), `ops_backup_runs.source` (nightly vs by hand). Backed up: the four first tables.
 
 **The app.** `src/features/muse/`: `host.tsx` (the ✨ button bottom right, its dot and red number; `<html>` classes
-`has-muse`, `muse-docked` (computer, panel open: the « Texto entrant » window sits left of it), `muse-push` (≥ 1 680 px:
-the page makes room; narrower the panel floats over the page's right side and the screens keep their layout; a card's
-« Modifier » folds it), `muse-sheet` (phone)), `MusePanel.tsx` (phone: a full-screen sheet that folds when Muse opens a
-screen; computer: docked right 420 px), `Thread.tsx`,
+`has-muse`, `muse-docked` (computer, panel open: the « Texto entrant » window sits left of it and the page makes room
+beside the panel, so nothing of the screen is under it), `muse-push` (≥ 1 680 px: the screen keeps its whole computer
+layout; narrower, `#main` is a size container and `muse.css` gives each two-column screen the layout of a narrower
+computer, one column, and a screen Muse opens or a card's « Modifier » folds the panel with « Muse a ouvert : … ·
+Revenir à Muse », `foldMuse` of `services/bubbles.ts`), `muse-sheet` (phone); the classes are set in a layout effect,
+before the browser paints), `MusePanel.tsx` (phone: a full-screen sheet that folds when Muse opens a screen; computer:
+docked right 420 px), `Thread.tsx`,
 `AskBox.tsx`, `markdown.tsx` (Preact nodes, never `innerHTML`), `stream.ts` (fetch + reader), `session.ts`, `photo.ts`
 (always redrawn as JPEG ≤ 1600 px: no EXIF), `speech.ts` (dictation, read aloud, « Envoi dans 3 s » on a phone),
 `nav.ts`, `where.ts`, `TeamLog.tsx` (« Questions de l'équipe »), `admin/Requests.tsx`, `pilot/PilotLog.tsx`. The cards and
