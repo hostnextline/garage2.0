@@ -21,6 +21,9 @@ export function setMuseOpen(v: boolean) {
     a computer narrower than 1 680 px): Muse's host shows « Muse a ouvert : {words} · Revenir à Muse » (`words` null: the
     plain « Revenir à Muse »), as the phone's sheet does (contract §3.2, §3.3; fix2 B) */
 export const museFolded = signal<{ words: string | null; at: number } | null>(null);
+/** the line « Muse a ouvert : … · Revenir à Muse » the shell's banners show (MuseBack, in the page's flow: errata 14),
+    set by Muse's host when its panel folded for a screen; null = none */
+export const museBack = signal<{ words: string | null; at: number } | null>(null);
 export function foldMuse(words: string | null) {
   setMuseOpen(false);
   museFolded.value = { words, at: Date.now() };

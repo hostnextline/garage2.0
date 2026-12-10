@@ -30,9 +30,9 @@
 .app-wide .conv-win { left: auto; right: 24px; bottom: 92px; width: min(340px, calc(100vw - 48px)); height: min(460px, calc(100dvh - 120px)); }
 /* ✨ Muse docked on a computer (its 420 px panel on the right, html.muse-docked): the window, the heads and the peek stay
    usable, left of it (contract §3.3; errata 5) */
-html.muse-docked .app-wide .conv-win { right: 444px; }
-html.muse-docked .app-wide .conv-heads { right: 444px; }
-html.muse-docked .app-wide .conv-peek { right: 444px; }
+html.muse-docked .app-wide .conv-win, html.muse-over .app-wide .conv-win { right: 444px; }
+html.muse-docked .app-wide .conv-heads, html.muse-over .app-wide .conv-heads { right: 444px; }
+html.muse-docked .app-wide .conv-peek, html.muse-over .app-wide .conv-peek { right: 444px; }
 /* Muse's sheet covers a phone (html.muse-sheet): the heads wait at the top right, clear of its question box; a tap on one
    folds the sheet and opens the conversation */
 html.muse-sheet .conv-heads { top: calc(env(safe-area-inset-top) + 62px); bottom: auto; right: max(12px, env(safe-area-inset-right)); }
