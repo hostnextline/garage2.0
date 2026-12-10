@@ -444,3 +444,27 @@ test('a hand-off is pushed to the devices of the owners who take the texts (ring
   assert.equal(got.length, 2, 'ring’s alert of the text, then the pilot’s hand-off: ' + JSON.stringify(got));
   assert.equal(ringPushes, 1, '« Essai »: only ring’s alert of the text, nothing from the pilot');
 });
+
+test('errata 17: the pilot\'s account made again (the same e-mail, a new id) does not lose its first text: no `bot_off`, the run goes on', async () => {
+  await pilotMode('shadow');
+  // a run with the account of now: the function's instance keeps its token
+  const a = await customer('Avant');
+  await queue({ text: 'Bonjour Avant, nous avons de la place jeudi.' });
+  assert.equal((await ended(await texted(a.phone, 'Bonjour, de la place jeudi ?'))).outcome, 'shadow');
+  // the account made again (§16 step 6 done twice, or « Retirer » then made again): the same secrets now name a new id;
+  // the old account is blocked and no longer holds the e-mail
+  await q(`update public.staff set active = false where id = $1`, [bot]);
+  const moved = await fetch(`${API}/auth/v1/admin/users/${bot}`, { method: 'PUT', headers: { apikey: K.service, authorization: `Bearer ${K.service}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ email: `muse-auto-old-${randomUUID().slice(0, 8)}@test.local`, email_confirm: true }) });
+  assert.equal(moved.status, 200, await moved.text());
+  const again = await account('muse-auto@test.local', 'bot-test-pw');
+  await q(`insert into public.staff (id, full_name, short_name, roles, email, rights) values ($1, 'Muse (réponses automatiques)', 'Muse (auto)', '{office}', 'muse-auto+2@test.local', $2)`,
+    [again, JSON.stringify({ agenda: true, book: true, clients: true, invoices: false, edit_invoices: false, money: false, treasury: false, inventory: false, map: false, hours: false, settings: false })]);
+  await q(`update public.settings set muse = jsonb_set(muse, '{chat,bot_staff}', to_jsonb($1::text)) where id = 1`, [again]);
+  bot = again;
+  const c = await customer('Apres');
+  await queue({ text: 'Bonjour Apres, nous avons de la place jeudi.' });
+  const run = await ended(await texted(c.phone, 'Bonjour, de la place jeudi pour moi aussi ?'));
+  assert.deepEqual([run.staff_id, run.outcome, run.reason], [again, 'shadow', 'reply'], JSON.stringify(run));
+  assert.equal((await textsTo(c.digits)).length, 0);
+});

@@ -34,21 +34,24 @@ export async function botToken(now = Date.now()): Promise<string | null> {
 }
 
 /** the pilot as a person, if it is the account the settings name; null = it cannot sign in, it is blocked, or the secrets
-    name another account (it never acts as anybody else) */
+    name another account (it never acts as anybody else). A token KEPT from before that no longer works (the pilot's
+    account made again, `bot_staff` changed: review-chats F9) is dropped and the pilot signs in again at once, in the same
+    run: the first text after a re-made account is not lost (errata 17); a token just made that does not work = null */
 export async function botCaller(staff: string | null): Promise<Caller | null> {
   if (!staff) return null;
-  const jwt = await botToken();
-  if (!jwt) return null;
-  try {
-    const me = await caller(new Request('http://muse.local/', { headers: { authorization: `Bearer ${jwt}` } }));
-    if (me.id === staff) return me;
-    // another account than the settings name (the pilot's account made again, `bot_staff` changed): signed in again at
-    // the next run, never this one's token for an hour (review-chats F9)
+  for (let tries = 0; tries < 2; tries++) {
+    const fresh = !kept || kept.until <= Date.now();
+    const jwt = await botToken();
+    if (!jwt) return null;
+    try {
+      const me = await caller(new Request('http://muse.local/', { headers: { authorization: `Bearer ${jwt}` } }));
+      if (me.id === staff) return me;
+    } catch (e) {
+      if (!(e instanceof Fail)) throw e;
+    }
+    // another account than the settings name, or one the database refuses: never this token again
     kept = null;
-    return null;
-  } catch (e) {
-    if (!(e instanceof Fail)) throw e;
-    kept = null;
-    return null;
+    if (fresh) return null;
   }
+  return null;
 }
