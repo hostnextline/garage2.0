@@ -139,7 +139,11 @@ const chargeOf = (s) => ({ id: 'ch_' + s.id, object: 'charge', payment_intent: s
 // finish_reason; legacy: finish_reason « function_call »; refusal: delta.refusal instead of words. muse_ms=N: each chunk after
 // N ms (0: at once). Every request is logged { svc: 'meta', auth, stream, body, turn, mode, usage } when it ARRIVES; one the
 // caller gave up on (the connection closed before the end: « Arrêter ») gets aborted: true.
-const meta = { mode: 'ok', ms: 0, firstMs: 8000, retry: 1, queue: [] };
+// The pilot's SECOND READ (errata 15, its own `prompt_cache_key` « his-muse-check-v1 ») never takes a queued turn: it is
+// answered by GET /control?muse_check=ok|no|garbage|slow|error (default ok, until changed): ok `{"ok":true,"reasons":[]}`,
+// no `{"ok":false,"reasons":["un prix qui n'est pas dans la liste"]}`, garbage words that are not the JSON object, slow the
+// ok answer after 10 s (past the pilot's 8 s), error a 500. Logged { svc: 'meta', check: true, … }.
+const meta = { mode: 'ok', ms: 0, firstMs: 8000, retry: 1, queue: [], check: 'ok' };
 const META_FAULTS = {
   key: [401, 'authentication_error', 'invalid_api_key', 'Incorrect API key provided.'],
   billing: [402, 'billing_error', 'billing_not_configured', 'Billing is not configured for this team.'],
@@ -200,6 +204,19 @@ async function metaAnswer(req, res, raw) {
   if (META_FAULTS[meta.mode]) { entry.mode = meta.mode; return fault(meta.mode); }
   const refused = metaRefusal(body);
   if (refused) { entry.status = 400; return send(res, 400, { error: { type: 'invalid_request_error', code: 'invalid_request', message: refused } }); }
+  if (body.prompt_cache_key === 'his-muse-check-v1') {
+    entry.check = true; entry.mode = meta.check;
+    if (meta.check === 'error') return fault('server');
+    if (meta.check === 'slow') await sleep(10_000);
+    const words = meta.check === 'no' ? JSON.stringify({ ok: false, reasons: ["un prix qui n'est pas dans la liste"] })
+      : meta.check === 'garbage' ? 'Je pense que ça peut partir, oui.' : JSON.stringify({ ok: true, reasons: [] });
+    const usage = metaUsage(body, words, { reasoning: 220 });
+    entry.usage = usage;
+    if (res.destroyed) { entry.aborted = true; return; }
+    res.writeHead(200, { 'content-type': 'application/json', ...metaHeaders() });
+    return res.end(JSON.stringify({ id: 'chatcmpl-' + randomUUID(), choices: [{ finish_reason: 'stop', index: 0, message: { content: words, refusal: null, role: 'assistant' }, logprobs: null }],
+      created: Math.floor(Date.now() / 1000), model: body.model, service_tier: 'default', object: 'chat.completion', usage }));
+  }
   const turn = meta.queue.length ? meta.queue.shift() : null;
   entry.turn = turn;
   if (turn?.mode && META_FAULTS[turn.mode]) { entry.mode = turn.mode; return fault(turn.mode, turn.retry_after); }
@@ -299,9 +316,10 @@ http.createServer(async (req, res) => {
     if (u.searchParams.has('muse_ms')) meta.ms = Math.max(0, Number(u.searchParams.get('muse_ms')) || 0);
     if (u.searchParams.has('muse_first_ms')) meta.firstMs = Math.max(0, Number(u.searchParams.get('muse_first_ms')) || 0);
     if (u.searchParams.has('muse_retry')) meta.retry = Math.max(0, Number(u.searchParams.get('muse_retry')) || 0);
+    if (u.searchParams.get('muse_check')) meta.check = u.searchParams.get('muse_check');
     if (u.searchParams.get('photon')) state.photon = u.searchParams.get('photon');
     return send(res, 200, { ghl: state.ghl, ghl_ms: state.ghlMs, ghl_msg_ms: state.ghlMsgMs, ghl_fail: state.ghlFail, stripe: state.stripe, tomtom: state.tomtom, tomtom_ms: state.tomtomMs, osrm: state.osrm, osrm_backup: state.osrmBackup, noroad: state.noroad,
-      muse: meta.mode, muse_ms: meta.ms, muse_first_ms: meta.firstMs, muse_retry: meta.retry, muse_queued: meta.queue.length, photon: state.photon });
+      muse: meta.mode, muse_ms: meta.ms, muse_first_ms: meta.firstMs, muse_retry: meta.retry, muse_queued: meta.queue.length, muse_check: meta.check, photon: state.photon });
   }
   // the next answers of the fake Meta (see « Meta » above): one turn, a list, { turns: […] }, or { clear: true }
   if (p === '/control/muse' && req.method === 'POST') {

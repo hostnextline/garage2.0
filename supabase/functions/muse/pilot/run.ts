@@ -33,14 +33,16 @@ import {
   chatSettings, offFor, converse, momentsTool, bookingOf, lastMoments, offersOf, offeredLines, stopCards, stopCard, readChat, spent,
   endQuestion, inboundWords, toldByHand, CHAT_TTL_S, type ChatState
 } from '../chat/draft.ts';
-import { handOffOfAll, inHours, repliesCapped, mayBookMore, modelMs, maySend, latestInbound, RUN_MS, type ChatCfg, type Done, type HandOff } from './caps.ts';
+import { handOffOfAll, inHours, repliesCapped, mayBookMore, modelMs, maySend, latestInbound, RUN_MS, SEND_MS, type ChatCfg, type Done, type HandOff } from './caps.ts';
 import { botCaller } from './bot.ts';
-import { pushOwners, textOwners, HANDOFF_WORDS } from './push.ts';
+import { pushOwners, textOwners, HANDOFF_WORDS, SECOND_READ_WORDS } from './push.ts';
+import { secondRead, type Check } from './check.ts';
+import { addTokens } from '../cost.ts';
 
 /** how a run ended (`muse_questions.outcome`, §21.5) */
 export type Outcome =
   | 'replied' | 'booked' | 'handoff' | 'shadow' | 'quiet' | 'capped' | 'budget' | 'unverified' | 'human' | 'off' | 'bot_off'
-  | 'unknown_number' | 'sms_off' | 'busy' | 'error';
+  | 'unknown_number' | 'sms_off' | 'busy' | 'error' | 'second_read';
 interface End { outcome: Outcome; reason?: string | null; answer?: string | null; error?: string | null }
 
 /** one run: its row, the number, its wake, what it learned on the way */
@@ -170,6 +172,7 @@ async function decide(r: Run): Promise<End> {
   };
   const asked: { book?: number; handoff?: string } = {};
   const tools = PILOT_TOOLS.filter((t) => t.function.name !== 'book' || mayBookAlone(chat, done, profile));
+  const safety = await safetyId(`cust:${file.id}`, env('MUSE_SALT'));
   const talk = await converse({
     profile, mode: 'pilot', tools, extra: offeredLines(s),
     run: {
@@ -177,7 +180,7 @@ async function decide(r: Run): Promise<End> {
       book: (a) => { asked.book = int(a.offer) ?? -1; return Promise.resolve({ model: { ok: true }, end: true }); },
       hand_off: (a) => { asked.handoff = str(a.reason, 200) ?? ''; return Promise.resolve({ model: { ok: true }, end: true }); }
     },
-    safety: await safetyId(`cust:${file.id}`, env('MUSE_SALT')), effort: muse.effort,
+    safety, effort: muse.effort,
     deadline: Date.now() + ms, rounds: 4, ceiling: CEILING_MICROS.pilot
   });
   r.row = { ...r.row, tokens_in: talk.tokens.in, tokens_cached: talk.tokens.cached, tokens_out: talk.tokens.out, tokens_reasoning: talk.tokens.reasoning, cost_micros: talk.cost, tools: talk.tools };
@@ -189,8 +192,30 @@ async function decide(r: Run): Promise<End> {
   const flags = lint(talk.words, lintFacts(profile, offersOf(s.moments)));
   if (flags.length) return handOff(r, chat, 'lint', talk.words, flags.map((f) => f.flag).join(','));
   const filled = fillRdv(talk.words, profile);
-  return reply(r, s, `${filled.words}\n${chat.auto.sign}`, filled.job?.id ?? null);
+  const words = `${filled.words}\n${chat.auto.sign}`;
+  // the SECOND READ (errata 15): a separate short call reads the words against the rules before anything goes (« Essai »
+  // too); not ok, a fault, 8 s or an answer that is not its JSON → nothing is sent. Its cost is the run's (the budget)
+  const check = await secondRead({
+    words: filled.words, inbound: inbound.body ?? '',
+    prices: profile.garage.services.filter((x) => x.cents != null).map((x) => `${x.name} : ${moneyOf(x.cents!, profile.lang)} + taxes`),
+    offers: offersOf(s.moments).map((o) => offerWords(o, profile.garage.blocks, profile.lang, null))
+  }, { safety, deadline: r.at + RUN_MS - SEND_MS });
+  const tokens = addTokens(talk.tokens, check.tokens);
+  r.row = { ...r.row, tokens_in: tokens.in, tokens_cached: tokens.cached, tokens_out: tokens.out, tokens_reasoning: tokens.reasoning, cost_micros: talk.cost + check.cost };
+  if (!check.ok) return stopped(r, chat, check, words);
+  return reply(r, s, words, filled.job?.id ?? null);
 }
+
+/** the second read said no (or could not say yes): nothing sent, the owners told in « En vrai », the words kept in the log */
+async function stopped(r: Run, chat: ChatCfg, check: Check, words: string): Promise<End> {
+  if (chat.auto.mode === 'on') {
+    const who = r.file ? nameOf(r.file) : `${r.digits.slice(0, 3)} ${r.digits.slice(3, 6)}-${r.digits.slice(6)}`;
+    await pushOwners(who, `Muse te laisse ce texto : ${SECOND_READ_WORDS}`, phoneOf(r.digits));
+  }
+  const reason = check.why === 'no' ? `check_no:${check.reasons.join(' | ')}` : `check_${check.why}`;
+  return { outcome: 'second_read', reason: reason.slice(0, 300), answer: words };
+}
+const moneyOf = (c: number, lang: 'fr' | 'en') => (lang === 'en' ? `$${(c / 100).toFixed(2)}` : `${(c / 100).toFixed(2).replace('.', ',')} $`);
 
 /** no reply: the owners are told on their phone (never in « Essai »), the words it had are kept in the log */
 async function handOff(r: Run, chat: ChatCfg, why: HandOff, words: string | null, detail?: string): Promise<End> {

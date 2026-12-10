@@ -28,6 +28,8 @@ export const HANDOFF_WORDS: Record<HandOff, string> = {
   shared: 'ce numéro est à plusieurs clients', lint: 'la réponse préparée avait un problème', asked: 'Muse n’était pas sûr',
   model: 'Muse n’a pas trouvé de réponse', book: 'la réservation n’a pas pu se faire seule', book_text: 'réservé, mais le texto de confirmation n’est pas parti'
 };
+/** the push of a reply the second read stopped (errata 15) */
+export const SECOND_READ_WORDS = 'la relecture a bloqué la réponse préparée';
 
 /** one alert on every device of the owners who take the texts; how many devices took it */
 export async function pushOwners(title: string, body: string, phone: string): Promise<number> {

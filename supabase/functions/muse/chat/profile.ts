@@ -252,7 +252,9 @@ export function lintFacts(p: Profile, offers: readonly CardMoment[]): LintFacts 
     minutes: [...new Set(times)],
     staff: p.staff, others: p.others,
     phone: p.garage.phone,
-    today: p.today
+    today: p.today,
+    // the years of his own cars (« Votre Civic est une 2012 ? »: errata 15's number rule)
+    years: [...new Set((p.customer?.cars ?? []).flatMap((c) => (c.words.match(/\b(?:19|20)\d\d\b/g) ?? []).map(Number)))]
   };
 }
 const blockTimes = (blocks: Block[], key: string) => { const b = blocks.find((x) => x.key === key); return b ? [b.start, b.end] : []; };

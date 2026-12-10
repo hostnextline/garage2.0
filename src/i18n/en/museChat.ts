@@ -69,7 +69,8 @@ export const museChat: typeof fr = {
     unknown_number: 'Number with no file',
     sms_off: 'Does not want texts',
     busy: 'Already running',
-    error: 'Problem: {why}'
+    error: 'Problem: {why}',
+    second_read: 'Stopped by the second read: {why}'
   },
   why: {
     stop: 'the customer wrote STOP',
@@ -98,6 +99,11 @@ export const museChat: typeof fr = {
     texts: 'the texts do not answer',
     send: 'the text did not go',
     cut: 'cut',
+    check_no: 'the second read said no',
+    check_error: 'the second read did not answer',
+    check_timeout: 'the second read took more than 8 s',
+    check_unreadable: 'the second read gave no proper answer',
+    check_none: 'no time left for the second read',
     other: 'server problem'
   },
   settings: {

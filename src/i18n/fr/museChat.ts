@@ -54,7 +54,7 @@ export const museChat = {
     would: 'Aurait envoyé :',
     kept: 'Gardé (rien n’est parti) :'
   },
-  /* les 15 issues d’un passage du pilote (§21.5, errata 11) */
+  /* les 16 issues d’un passage du pilote (§21.5, errata 11 et 15) */
   outcome: {
     replied: 'Répondu',
     booked: 'Réservé',
@@ -71,7 +71,8 @@ export const museChat = {
     unknown_number: 'Numéro sans fiche',
     sms_off: 'Ne veut pas de textos',
     busy: 'Déjà en cours',
-    error: 'Problème : {why}'
+    error: 'Problème : {why}',
+    second_read: 'Bloqué à la relecture : {why}'
   },
   /* pourquoi (la raison d’une issue) */
   why: {
@@ -101,6 +102,11 @@ export const museChat = {
     texts: 'les textos ne répondent pas',
     send: 'le texto n’est pas parti',
     cut: 'coupé',
+    check_no: 'la relecture a dit non',
+    check_error: 'la relecture n’a pas répondu',
+    check_timeout: 'la relecture a pris plus de 8 s',
+    check_unreadable: 'la relecture n’a pas répondu comme il faut',
+    check_none: 'plus de temps pour la relecture',
     other: 'problème du serveur'
   },
   /* Réglages → Muse → « Pilote automatique » (§21.5, errata 2 : le compte de Hassan) */

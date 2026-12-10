@@ -26,6 +26,8 @@ export interface LintFacts {
   phone: string | null;
   /** today in Montréal (YYYY-MM-DD): « demain » is a date */
   today: string;
+  /** the years of the customer's own cars (« Votre Civic est une 2012 ? »): the one year a reply may name */
+  years?: readonly number[];
 }
 
 /** the most a text to a customer may hold (§21.3) */
@@ -42,6 +44,12 @@ const URL_RE = /\bhttps?:\/\/\S+|\bwww\.\S+|\{lien\}|\{link\}/giu;
 const DOMAIN_RE = /(?<![\p{L}\p{N}@.-])[\p{L}\p{N}][\p{L}\p{N}-]+(?:\.[\p{L}\p{N}][\p{L}\p{N}-]+)*\.([A-Za-z]{2,24})(?![\p{L}\p{N}])(\/\S*)?/gu;
 const TLDS = new Set('com net org ca io co xyz ly me app info biz shop store online site link page dev ai us fr qc quebec tv cc gg to sh club pro top live click ws uk de eu'.split(' '));
 const isLink = (ending: string, path: boolean) => ending === ending.toLowerCase() || ending === ending.toUpperCase() || path || TLDS.has(ending.toLowerCase());
+/** an e-mail address (errata 15: « paiement@his-garage.com ») */
+const EMAIL_RE = /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/gu;
+const ENDING = 'com|ca|net|org|io|co|xyz|app|info|biz|shop|store|online|site|link|me|ly|qc|quebec|pay';
+/** a link said in words or broken on purpose (errata 15): « hispaiement point com », « his-paiement[.]xyz », « his-paiement
+    .xyz », « arobase » */
+const SPELLED_RE = new RegExp(String.raw`(?<![\p{L}])(?:point|dot)\s*(?:${ENDING})(?![\p{L}])|[\[({]\s*(?:\.|dot|point)\s*[\])}]|[\p{L}\p{N}-]+\s+\.(?:${ENDING})(?![\p{L}\p{N}])|(?<![\p{L}])(?:arobase|arobas|arrobas?)(?![\p{L}])`, 'giu');
 
 /* ———— numbers: a run of 7 digits or more (spaces, dots, dashes, brackets between them), never an ISO date ———— */
 const NUMBER_RE = /\+?\(?\d(?:[\s.()-]{0,2}\d){6,}/gu;
@@ -62,6 +70,16 @@ function centsOf(whole: string, part: string | undefined): number {
   const c = part ? Number(part.padEnd(2, '0')) : 0;
   return w * 100 + c;
 }
+
+/** a number in words of ten and more (« soixante-cinq », « forty »; « un », « deux » are words too): never from the list,
+    always flagged (errata 15) */
+const BIG_WORD = String.raw`dix|onze|douze|treize|quatorze|quinze|seize|vingts?|trente|quarante|cinquante|soixante|septante|octante|huitante|nonante|cents?|mille|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand`;
+const WORD_NUMBER_RE = new RegExp(String.raw`(?<![\p{L}])(?:(?:${NUM_WORD})[\s-]+(?:(?:et|and)[\s-]+)?)*(?:${BIG_WORD})(?:[\s-]+(?:(?:et|and)[\s-]+)?(?:${NUM_WORD}))*(?![\p{L}])`, 'giu');
+/** any number left once prices, times, dates, links and percentages are read (errata 15): it may be a price of the list
+    (with or without « $ »), the day of an offered date, a count of a few things (« 4 pneus »), the customer's car year;
+    anything else is flagged `number` (« comptez 65 », « dans 3 jours », « 50 de dépôt ») */
+const BARE_NUMBER_RE = /(?<![\p{L}\p{N}.,/#–-])(\d{1,3}(?:[\u00a0\u202f ]\d{3})+|\d+)(?:[.,](\d{1,2}))?(?![\p{L}\p{N}]|[.,/]\d)/gu;
+const COUNTED = /^\s+(?:pneus?|roues?|jantes?|autos?|voitures?|v[ée]hicules?|chars?|places?|moments?|options?|choix|plages?|cr[ée]neaux|tires?|wheels?|cars?|vehicles?|spots?|slots?)(?![\p{L}])/iu;
 
 /* ———— days ———— */
 const WEEKDAYS: [RegExp, number][] = [
@@ -99,7 +117,7 @@ const LENGTH_AFTER = /^\s*(?:de travail|of work|de route|of driving)/iu;
 /* ———— promises Muse never makes (fr / en): a gift, a discount in any words (« prix d'ami », « on vous l'offre »,
    « offert », « un spécial », « deal », « aucuns frais »: fix2 C), a percentage (« 50 % de réduction », « 50% off »; the
    taxes' own percentages aside) ———— */
-const PROMISE_RE = /(?<![\p{L}])(?:gratuit\p{L}*|rabais|garanti\p{L}*|rembours\p{L}*|r[ée]duction\p{L}*|escompte\p{L}*|moiti[ée] prix|demi-prix|sans frais|à nos frais|a nos frais|aux frais de la maison|aucuns? frais|pas de frais|cadeau\p{L}*|prix d['’]amis?|l['’]offr(?:e|ons|ent)|offert\p{L}*|sp[ée]cia(?:l|le|les|ux)|special|deals?|free|discount\p{L}*|guarant\p{L}*|warrant\p{L}*|refund\p{L}*|half price|half off|no (?:extra )?(?:charge|fee)s?|complimentary|on the house)(?![\p{L}])|(?<![\d.,])\d+(?:[.,]\d+)?\s?%/giu;
+const PROMISE_RE = /(?<![\p{L}])(?:gratuit\p{L}*|gratis|rabais|garanti\p{L}*|rembours\p{L}*|r[ée]duction\p{L}*|r[ée]dui(?:t|te|ts|tes|re|sons|rai)|escompte\p{L}*|moiti[ée] prix|demi-prix|sans frais|à nos frais|a nos frais|aux frais de la maison|aucuns? frais|pas de frais|cadeau\p{L}*|prix d['’]amis?|l['’]offr(?:e|ons|ent)|offert\p{L}*|sp[ée]cia(?:l|le|les|ux)|special|deals?|free|discount\p{L}*|guarant\p{L}*|warrant\p{L}*|refund\p{L}*|half price|half off|no (?:extra )?(?:charge|fee)s?|complimentary|on the house|au lieu de|baiss\p{L}*|moins cher\p{L}*|meilleur prix|better price|best price|lower (?:the |your )?price|cheaper|reduced|markdown|waiv\p{L}*|price match\p{L}*|(?:ne )?(?:vous |te |le |la |les )?(?:charg|factur)(?:era|erons|erai|e|ez|eront)s? pas|pas (?:charg|factur)\p{L}*|(?:c['’]est|c est|it['’]?s|it is) (?:sur nous|on us)|sur la maison|on us|pour ?cent|per ?cent|de moins|knock\p{L}*(?: \S+){0,3} off|(?:two|2) for (?:one|1)|deux pour (?:un|une|le prix d['’]un)|2 pour 1|buy one,? get one|bogo|on vous fait (?:un|le|ce) prix|je vous (?:fais|ferai|fait|laisse) (?:ça|ca|le tout|un prix|tout ça)|je vous le (?:fais|laisse))(?![\p{L}])|(?<![\d.,])\d+(?:[.,]\d+)?\s?%/giu;
 const POLITE_FREE = /\bfeel free\b/giu;
 /** « TPS 5 % », « TVQ 9,975 % »: the taxes, not a promise */
 const TAX_BEFORE = /(?:tps|tvq|gst|qst|tvh|hst|taxes?)\s*(?:de\s*)?$/iu;
@@ -112,18 +130,26 @@ export function lint(words: string, f: LintFacts): Flag[] {
   const text = String(words ?? '').replace(/\{rdv\}/g, ' ');
   const out: Flag[] = [];
   const add = (flag: LintFlag, w: string) => { const s = w.trim(); if (!out.some((x) => x.flag === flag && x.words === s)) out.push({ flag, words: s }); };
+  /** what a rule already read (a link, a phone, a price, a date, a time, a percentage): no bare number in it */
+  const read: [number, number][] = [];
+  const mark = (m: RegExpMatchArray) => { read.push([m.index ?? 0, (m.index ?? 0) + m[0].length]); };
+  const inRead = (a: number, b: number) => read.some(([x, y]) => a < y && b > x);
 
-  for (const m of text.matchAll(URL_RE)) add('url', m[0]);
+  for (const m of text.matchAll(URL_RE)) { add('url', m[0]); mark(m); }
+  for (const m of text.matchAll(EMAIL_RE)) { add('url', m[0]); mark(m); }
   for (const m of text.matchAll(DOMAIN_RE)) {
-    if (isLink(m[1], !!m[2]) && !out.some((x) => x.flag === 'url' && x.words.includes(m[0].trim()))) add('url', m[0]);
+    if (inRead(m.index ?? 0, (m.index ?? 0) + m[0].length)) continue;
+    if (isLink(m[1], !!m[2]) && !out.some((x) => x.flag === 'url' && x.words.includes(m[0].trim()))) { add('url', m[0]); mark(m); }
   }
+  for (const m of text.matchAll(SPELLED_RE)) { add('url', m[0]); mark(m); }
 
   const garage = f.phone ? digitsOf(f.phone).slice(-10) : '';
   for (const m of text.matchAll(NUMBER_RE)) {
     const raw = m[0].trim();
-    if (ISO_DAY.test(raw)) continue;
     const d = digitsOf(raw);
     if (d.length < 7) continue;
+    mark(m);
+    if (ISO_DAY.test(raw)) continue;
     if (garage && d.slice(-10) === garage) continue;
     add('number', raw);
   }
@@ -132,13 +158,15 @@ export function lint(words: string, f: LintFacts): Flag[] {
   const priced: [number, number][] = [];
   for (const m of text.matchAll(AMOUNT_RE)) {
     priced.push([m.index ?? 0, (m.index ?? 0) + m[0].length]);
+    mark(m);
     const cents = m[1] != null ? centsOf(m[1], m[2]) : centsOf(m[3], m[4]);
     if (!allowed.has(cents)) add('amount', m[0]);
   }
-  for (const m of text.matchAll(WORD_AMOUNT_RE)) add('amount', m[0]);
+  for (const m of text.matchAll(WORD_AMOUNT_RE)) { add('amount', m[0]); mark(m); }
   // a number said as the price, unless it was read just above with its « $ » or its taxes
   for (const m of text.matchAll(SAID_PRICE_RE)) {
     const at = (m.index ?? 0) + m[0].length - m[1].length - (m[2] != null ? m[2].length + 1 : 0);
+    mark(m);
     if (priced.some(([a, b]) => at >= a && at < b)) continue;
     if (!allowed.has(centsOf(m[1], m[2]))) add('amount', m[0]);
   }
@@ -151,6 +179,7 @@ export function lint(words: string, f: LintFacts): Flag[] {
     if (wd != null && !weekdays.has(wd)) add('day', m[0]);
   }
   for (const m of text.matchAll(DATE_RE)) {
+    mark(m);
     const dayNum = Number(m[1] ?? m[4]);
     const monthWord = fold(m[2] ?? m[3]).replace(/\s+/g, '');
     const month = MONTHS.find(([re]) => re.test(monthWord))?.[1];
@@ -166,6 +195,7 @@ export function lint(words: string, f: LintFacts): Flag[] {
   const minutes = new Set(f.minutes);
   for (const m of text.matchAll(HOUR_RE)) {
     const at = m.index ?? 0;
+    mark(m);
     let min: number | null = null;
     if (m[1] != null) {
       if (LENGTH_BEFORE.test(text.slice(Math.max(0, at - 24), at)) || LENGTH_AFTER.test(text.slice(at + m[0].length))) continue;
@@ -190,10 +220,27 @@ export function lint(words: string, f: LintFacts): Flag[] {
     else if (others.has(k)) add('customer', m[0]);
   }
 
-  const promises = text.replace(POLITE_FREE, ' ');
+  const promises = text.replace(POLITE_FREE, (w) => ' '.repeat(w.length));
   for (const m of promises.matchAll(PROMISE_RE)) {
+    if (m[0].endsWith('%')) mark(m);
     if (m[0].endsWith('%') && TAX_BEFORE.test(promises.slice(Math.max(0, (m.index ?? 0) - 12), m.index ?? 0))) continue;
     add('promise', m[0]);
+  }
+
+  // errata 15: a number in words of ten and more, and any number nobody explained
+  for (const m of text.matchAll(WORD_NUMBER_RE)) {
+    if (inRead(m.index ?? 0, (m.index ?? 0) + m[0].length)) continue;
+    add('number', m[0]);
+  }
+  const doms = new Set(f.days.map((d) => Number(d.slice(8, 10))));
+  const years = new Set(f.years ?? []);
+  for (const m of text.matchAll(BARE_NUMBER_RE)) {
+    const a = m.index ?? 0, b = a + m[0].length;
+    if (inRead(a, b)) continue;
+    const cents = centsOf(m[1], m[2]), n = Number(m[1].replace(/\D/g, ''));
+    if (allowed.has(cents)) continue;
+    if (m[2] == null && (years.has(n) || (n >= 1 && n <= 31 && doms.has(n)) || (n <= 20 && COUNTED.test(text.slice(b))))) continue;
+    add('number', m[0]);
   }
 
   if (String(words ?? '').length > MAX_CHARS) add('long', String(String(words).length));

@@ -1,6 +1,6 @@
 /* « Pilote automatique » (contract §21.5, errata 11), in « Questions de l'équipe » (TeamLog, the owners): what the pilot
    did with every customer text, newest first — the time, the customer (a tap opens his conversation), his words (as
-   GoHighLevel has them), the outcome in words (all 15), the exact words sent or that would have been, the job it booked.
+   GoHighLevel has them), the outcome in words (all 16), the exact words sent or that would have been, the job it booked.
    At the top: the mode (« En essai depuis {n} jours »), « Arrêter le pilote » while it is on (the settings' own write,
    an owner's), the STOP cards waiting for this owner; « Essai seulement » keeps the trial's runs. 100 at a time; without
    signal the list says so. Owner: E7. */
@@ -27,6 +27,7 @@ export function outcomeOf(r: Pick<PilotRun, 'outcome' | 'reason' | 'running'>): 
     case 'replied': case 'booked': return { words: t(`museChat.outcome.${r.outcome}`), tone: 'ok' };
     case 'shadow': return { words: t(r.reason === 'book' ? 'museChat.outcome.shadowBook' : 'museChat.outcome.shadow'), tone: 'muted' };
     case 'handoff': return { words: t('museChat.outcome.handoff', { why: whyWords(r.reason) }), tone: 'warn' };
+    case 'second_read': return { words: t('museChat.outcome.second_read', { why: whyWords(r.reason) }), tone: 'warn' };
     case 'error': return { words: t('museChat.outcome.error', { why: whyWords(r.reason) }), tone: 'bad' };
     case 'bot_off': return { words: t('museChat.outcome.bot_off'), tone: 'bad' };
     default: return { words: t(`museChat.outcome.${r.outcome}`), tone: 'muted' };

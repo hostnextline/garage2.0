@@ -61,7 +61,10 @@ const queue = (...turns) => fetch(`${MOCK}/control/muse`, { method: 'POST', head
 const control = (qs) => fetch(`${MOCK}/control?${qs}`);
 const log = async () => (await fetch(`${MOCK}/log`)).json();
 const clearLog = () => fetch(`${MOCK}/log/clear`, { method: 'POST' });
-const metaLog = async () => (await log()).filter((l) => l.svc === 'meta');
+/** the pilot's own model calls (its second read apart: errata 15) */
+const metaLog = async () => (await log()).filter((l) => l.svc === 'meta' && !l.check);
+/** the second reads that reached the fake Meta */
+const checkLog = async () => (await log()).filter((l) => l.svc === 'meta' && l.check);
 const reply = (phone, body, o = {}) => fetch(`${MOCK}/ghl/_reply`, { method: 'POST', headers: { authorization: 'Bearer pit-x', 'content-type': 'application/json' }, body: JSON.stringify({ contactId: `ct_1${digitsOf(phone)}`, body, ...o }) });
 const textsTo = async (digits) => (await log()).filter((x) => x.svc === 'ghl' && x.path === '/conversations/messages' && !x.aborted && x.body?.contactId === `ct_1${digits}`);
 
@@ -129,7 +132,7 @@ before(async () => {
   await q(`insert into public.services (id, name_fr, name_en, category, price_cents, duration_min, taxable, active, sort) values ($1, 'Vidange pilote', 'Pilot oil change', 'entretien', 7999, 30, true, true, -1000)`, [service]);
 });
 beforeEach(async () => {
-  await control('muse=ok&muse_ms=0&muse_first_ms=8000&ghl=ok&ghl_ms=0&ghl_msg_ms=0&ghl_fail=&photon=ok');
+  await control('muse=ok&muse_ms=0&muse_first_ms=8000&muse_check=ok&ghl=ok&ghl_ms=0&ghl_msg_ms=0&ghl_fail=&photon=ok');
   await fetch(`${MOCK}/control/muse`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ clear: true }) });
   await q(`delete from public.rate_limits where key like 'muse:%' or key like 'ring%'`);
   await q(`delete from public.muse_leases where key like 'auto:%' or key like 'chat:%' or key like 'pause:%' or key like 'draft:%'`);
@@ -138,7 +141,7 @@ beforeEach(async () => {
   await clearLog();
 });
 after(async () => {
-  await control('muse=ok&muse_ms=0&muse_first_ms=8000&ghl=ok&photon=ok');
+  await control('muse=ok&muse_ms=0&muse_first_ms=8000&muse_check=ok&ghl=ok&photon=ok');
   try {
     const users = [...made.users];
     const jobs = (await q(`select id from public.jobs where customer_id = any($1) or created_by = any($2)`, [made.customers, users])).map((r) => r.id);
@@ -223,6 +226,18 @@ test('« En vrai »: one reply, signed, from its own account (`messages.staff_id
   assert.deepEqual([m.staff_id, m.status, m.id], [bot, 'sent', uuid5(`${run.id}:reply`)]);
   const [l] = await q(`select prompt_cache_key from (select $1::text prompt_cache_key) x`, [(await metaLog())[0].body.prompt_cache_key]);
   assert.equal(l.prompt_cache_key, 'his-muse-pilot-v2');
+  // errata 15: ONE second read before the send — its own short call, no tools, « low », a small ceiling, strict JSON asked;
+  // it reads the words and the customer's last text; its tokens are the run's
+  const [chk] = await checkLog();
+  assert.ok(chk, 'a second read reached Meta');
+  assert.deepEqual([chk.body.tools, chk.body.reasoning_effort, chk.body.max_completion_tokens, chk.body.stream, chk.body.prompt_cache_key],
+    [undefined, 'low', 1200, false, 'his-muse-check-v1']);
+  const input = chk.body.messages.map((m) => m.content).join('\n');
+  assert.match(input, /Réponds UNIQUEMENT par un objet JSON/);
+  assert.match(input, /Texto à relire : « Bonjour Vrai, le changement d’huile est à 79,99 \$ \+ taxes\. »/);
+  assert.match(input, /Dernier texto du client : « Combien pour un changement d’huile \? »/);
+  assert.match(input, /Vidange pilote : 79,99 \$ \+ taxes/);
+  assert.ok(Number(run.cost_micros) > 0 && Number(run.tokens_in) >= chk.usage.prompt_tokens, JSON.stringify([run.cost_micros, run.tokens_in, chk.usage]));
 });
 
 test('offers, then the customer’s « jeudi »: the pilot books it (`created_by` = the pilot, « avec Muse ») and its booking text is the reply', async () => {
@@ -467,4 +482,44 @@ test('errata 17: the pilot\'s account made again (the same e-mail, a new id) doe
   const run = await ended(await texted(c.phone, 'Bonjour, de la place jeudi pour moi aussi ?'));
   assert.deepEqual([run.staff_id, run.outcome, run.reason], [again, 'shadow', 'reply'], JSON.stringify(run));
   assert.equal((await textsTo(c.digits)).length, 0);
+});
+
+/* ———— errata 15: the SECOND READ before every pilot send ———— */
+
+for (const [mode, reason] of [['no', 'check_no'], ['garbage', 'check_unreadable'], ['error', 'check_error'], ['slow', 'check_timeout']]) {
+  test(`errata 15: the second read answers « ${mode} » → no message at GoHighLevel, the run « second_read » (${reason}) in the owner's list`, async () => {
+    await pilotMode('on');
+    await control(`muse_check=${mode}`);
+    const c = await customer('Relu' + mode.replace(/^./, (x) => x.toUpperCase()));
+    await queue({ text: `Bonjour, le changement d’huile est à 79,99 $ + taxes.` });
+    const run = await ended(await texted(c.phone, 'Combien pour un changement d’huile ?'), 40000);
+    assert.equal(run.outcome, 'second_read', JSON.stringify(run));
+    assert.ok(run.reason.startsWith(reason), run.reason);
+    assert.equal(run.answer, `Bonjour, le changement d’huile est à 79,99 $ + taxes.\n${SIGN}`, 'the words it had are kept');
+    assert.equal((await textsTo(c.digits)).length, 0, 'nothing at the fake GoHighLevel');
+    assert.equal((await q(`select count(*)::int n from public.messages where customer_id = $1`, [c.id]))[0].n, 0);
+    // a 500 is asked once more after 1 s (§5.2's rule for every call to Meta), then it is a no
+    assert.equal((await checkLog()).length, mode === 'error' ? 2 : 1);
+    const l = await fn('muse', { action: 'pilot' }, owner.jwt);
+    const seen = l.runs.find((x) => x.id === run.id);
+    assert.deepEqual([seen?.outcome, seen?.reason?.split(':')[0], seen?.sent], ['second_read', reason, run.answer]);
+  });
+}
+
+test('errata 15: the second read runs in « Essai » too: a « no » keeps nothing as « would have answered », the run is logged « second_read »', async () => {
+  await pilotMode('shadow');
+  await control('muse_check=no');
+  const c = await customer('ReluEssai');
+  await queue({ text: 'Bonjour, nous avons de la place jeudi.' });
+  const run = await ended(await texted(c.phone, 'De la place jeudi ?'));
+  assert.deepEqual([run.outcome, run.reason.split(':')[0]], ['second_read', 'check_no'], JSON.stringify(run));
+  assert.equal((await q(`select count(*)::int n from public.muse_actions where question_id = $1 and status = 'shadow'`, [run.id]))[0].n, 0);
+  assert.equal((await checkLog()).length, 1);
+  assert.equal((await textsTo(c.digits)).length, 0);
+  // and an « ok » lets « Essai » keep its words as before
+  await control('muse_check=ok');
+  const d = await customer('ReluEssaiOk');
+  await queue({ text: 'Bonjour, nous avons de la place jeudi.' });
+  const ok = await ended(await texted(d.phone, 'De la place jeudi ?'));
+  assert.deepEqual([ok.outcome, ok.reason], ['shadow', 'reply']);
 });

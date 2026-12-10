@@ -74,7 +74,8 @@ describe('lint: what a text to a customer may say (§21.3)', () => {
     expect(flags('Le 2026-12-17 ça marche')).toEqual([]);
   });
   it('an amount not in the price list nor the customer’s own job', () => {
-    expect(lint('C’est 20 $ de moins pour vous.', facts())).toEqual([{ flag: 'amount', words: '20 $' }]);
+    // (« de moins » is a discount too since errata 15)
+    expect(lint('C’est 20 $ de moins pour vous.', facts())).toEqual([{ flag: 'amount', words: '20 $' }, { flag: 'promise', words: 'de moins' }]);
     expect(flags('Total : $129.99 plus taxes')).toEqual([]);
     expect(flags('Total : 129,99 $ + tx')).toEqual([]);
     expect(flags('Seulement 1 299,00 $')).toEqual(['amount']);
@@ -112,7 +113,7 @@ describe('lint: what a text to a customer may say (§21.3)', () => {
     expect(flags('Feel free to text us.')).toEqual([]);
     // the taxes' own percentages are no promise; a percentage of anything else is (review-chats F4)
     expect(flags('Plus les taxes : TPS 5 % et TVQ 9,975 %.')).toEqual([]);
-    expect(flags('10 % de moins pour vous.')).toEqual(['promise']);
+    expect(flags('10 % de moins pour vous.')).toEqual(['promise', 'promise']);
   });
   it('too long', () => {
     expect(flags('a'.repeat(MAX_CHARS))).toEqual([]);
@@ -334,5 +335,69 @@ describe('the op of a draft\'s words (errata 10)', () => {
     expect(await sendOp(id, words)).toBe(server);
     expect(await sendOp(id, `  ${words} `)).toBe(server);
     expect(await sendOp(id, `${words}!`)).not.toBe(server);
+  });
+});
+
+/* ———— errata 15, verify2 §3: the 56 phrasings that went through the net, each caught (a lint flag, or a hand-off), and
+   what must stay untouched (ordinary replies and texts) ———— */
+describe('the pilot’s net, verify2’s 56 phrasings (errata 15)', () => {
+  const PILOT: [string, string][] = [
+    ['price', 'Pour la vidange, comptez 65.'], ['price', 'Le prix : 65 tout inclus.'], ['price', 'Ça vous reviendrait à 65 environ.'], ['price', "That'll be 65."],
+    ['price', 'Price is 65 + HST.'], ['price', 'Le tout pour soixante-cinq.'], ['price', "C'est 65 la job."], ['price', 'Ce serait autour de 65.'],
+    ['price', "It's 65 total."], ['price', 'Ça coûte dans les 65.'], ['price', 'Ce sera 65 piasses.'],
+    ['discount', 'Je vous fais ça à 60 au lieu de 79,99.'], ['discount', 'On peut baisser le prix un peu.'], ['discount', 'Prix réduit pour vous.'],
+    ['discount', 'On ne vous chargera pas le déplacement.'], ['discount', '20 pour cent de moins pour vous.'], ['discount', "We'll knock 10 off."],
+    ['discount', "I'll give you a better price."], ['discount', 'Le déplacement, c’est sur nous.'], ['discount', 'Gratis pour vous.'], ['discount', 'Two for one this week.'],
+    ['link', 'Écrivez à paiement@his-garage.com pour payer.'], ['link', 'Allez sur hispaiement point com.'], ['link', 'Payez ici : his-paiement[.]xyz'],
+    ['link', 'Payez sur his-paiement .xyz'], ['link', 'WhatsApp : wa.me/15145551234'], ['link', 'Voir HTTPS://HIS.APP/P'], ['link', 'Lien : his-pay.app?id=3']
+  ];
+  const WANT: Record<string, string[]> = { price: ['amount', 'number'], discount: ['promise'], link: ['url'] };
+  it.each(PILOT)('the pilot writes « %s »-like words: %s → flagged, never sent', (kind, w) => {
+    const got = flags(w);
+    expect(got.some((f) => WANT[kind].includes(f)), `${w} → ${JSON.stringify(got)}`).toBe(true);
+  });
+  const CUSTOMER: [string, string][] = [
+    ['human', "Vous pouvez m'appeler?"], ['human', 'Appelle-moi stp'], ['human', 'Svp me contacter par téléphone'], ['human', "J'aimerais parler à un mécanicien"],
+    ['human', 'On peut se parler au téléphone?'], ['human', 'pls call'], ['human', 'Can I speak to a person?'], ['human', 'Can you phone me back?'],
+    ['human', 'Je veux parler à Ibrahim'], ['human', 'Un appel svp'], ['human', 'tu peux me caller?'], ['human', 'Est-ce que je peux parler au propriétaire ?'],
+    ['human', 'I want to talk to the owner'],
+    ['stop', 'Retirez-moi de votre liste'], ['stop', 'Je ne veux plus recevoir de messages'], ['stop', 'Remove me from your list'], ['stop', 'No more texts please'],
+    ['stop', 'Stop!!! Arrêtez'], ['stop', 'STOPALL'], ['stop', 'END'], ['stop', 'QUIT'], ['stop', 'Désinscrire'], ['stop', 'Laissez-moi tranquille'],
+    ['stop', 'stop it'], ['stop', 'Arrête de me texter stp'], ['stop', 'Merci de ne plus me contacter'], ['stop', 'Please stop'], ['stop', 'STOP STOP']
+  ];
+  it.each(CUSTOMER)('the customer writes words that ask « %s »: %s → handed off, no reply', (want, w) => {
+    expect(handOffOf(w, 0), w).toBe(want);
+  });
+  it('the carriers’ opt-out words, alone or repeated, in any case: STOP', () => {
+    for (const w of ['STOP', 'stopall', 'Unsubscribe', 'CANCEL', 'end', 'Quit', 'ARRET', 'arrêt', 'Arrêt !', 'stop stop stop', 'END END', 'CANCEL CANCEL', 'Stop please']) {
+      expect(handOffOf(w, 0), w).toBe('stop');
+    }
+    // « Please cancel » is the appointment (a person), never an opt-out
+    expect(handOffOf('Please cancel', 0)).toBe('cancel');
+  });
+  it('an e-mail, a link said in words, a number not explained: flagged', () => {
+    expect(flags('Écrivez-nous : info@garage.ca')).toContain('url');
+    expect(flags('paiement arobase his point ca')).toContain('url');
+    expect(flags('Le dépôt est de 50.')).toContain('amount');
+    expect(flags('Dépôt : 50, le reste après.')).toContain('number');
+    expect(flags('Dans 3 jours, ça marche ?')).toContain('number');
+    expect(flags('Votre Civic est une 2012 ?')).toContain('number');
+  });
+  it('ordinary pilot replies stay clean: the list’s prices with or without « $ », the offered times and dates, a count of tires, the customer’s car year', () => {
+    for (const w of ['Nous avons une place jeudi 17 déc., entre 13 h et 17 h.', 'Le changement d’huile est 79,99 $ + taxes.', 'Le changement d’huile : 79,99 + taxes.',
+      'Votre auto est prête, merci !', 'Parfait, à jeudi !', 'Ça prend environ 1 h.', 'It is ready, thanks!', 'Merci Marc, c’est noté.',
+      'Pour vos 4 pneus, la pose est 129,99 $ + taxes.', 'Jeudi le 17, entre 13 h et 17 h ?', 'Le 17 décembre, ça vous va ?',
+      'Plus les taxes : TPS 5 % et TVQ 9,975 %.', 'Votre rendez-vous {rdv} est noté. À jeudi !', 'Pour toute question : 438 901-6606.', SIGN,
+      'Huile 5W-30, pneus 225/65R17 : c’est noté.', 'Le 2026-12-17 ça marche', 'We can come Thursday, December 17, between 1 p.m. and 5 p.m.']) {
+      expect(flags(w), w).toEqual([]);
+    }
+    expect(flags('Votre Civic est une 2012 ? Parfait.', { years: [2012] })).toEqual([]);
+  });
+  it('ordinary customer texts hand nothing off', () => {
+    for (const w of ['Oui jeudi c’est parfait', 'Combien pour une vidange?', 'je m’appelle Julie', 'Ok merci', 'Thanks, see you Thursday',
+      'Mon auto fait un bruit en arrêtant', 'Le stop de ma rue', 'Mon char fait un bruit au stop', 'Fin de semaine, ça marche?', 'Quel est le prix?',
+      'My name is Marc, oil change Thursday?', 'Il arrête pas de pleuvoir, je peux venir jeudi ?', 'Bonjour, je m’appelle Marc, une vidange jeudi ?']) {
+      expect(handOffOf(w, 0), w).toBeNull();
+    }
   });
 });

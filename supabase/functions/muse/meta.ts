@@ -26,6 +26,8 @@ export interface RoundInput {
   /** sha256(staff id + MUSE_SALT), 32 hex; drafts and the pilot: the customer's (§12) */
   safety: string;
   stream: boolean;
+  /** `max_completion_tokens` (reasoning included): 8000, or less for a short call (the pilot's second read, errata 15) */
+  max?: number;
 }
 
 /** how a round ended: Meta's finish, or `cut` (a broken stream, an error line, a close without finish, `function_call`) */
@@ -55,7 +57,7 @@ export function requestBody(model: string, x: RoundInput): Record<string, unknow
   body.messages = x.messages;
   if (x.tools?.length) { body.tools = x.tools; body.parallel_tool_calls = true; }
   body.reasoning_effort = x.effort;
-  body.max_completion_tokens = 8000;
+  body.max_completion_tokens = x.max ?? 8000;
   body.store = false;
   body.prompt_cache_key = x.cacheKey;
   body.safety_identifier = x.safety;

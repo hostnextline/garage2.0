@@ -42,8 +42,8 @@ export const pilotPause = (t: ChatTarget) => muse<{ until: string }>({ action: '
 /** how a pilot's run ended (§21.5) */
 export type Outcome =
   | 'replied' | 'booked' | 'handoff' | 'shadow' | 'quiet' | 'capped' | 'budget' | 'unverified' | 'human' | 'off' | 'bot_off'
-  | 'unknown_number' | 'sms_off' | 'busy' | 'error';
-export const OUTCOMES: readonly Outcome[] = ['replied', 'booked', 'handoff', 'shadow', 'quiet', 'capped', 'budget', 'unverified', 'human', 'off', 'bot_off', 'unknown_number', 'sms_off', 'busy', 'error'];
+  | 'unknown_number' | 'sms_off' | 'busy' | 'error' | 'second_read';
+export const OUTCOMES: readonly Outcome[] = ['replied', 'booked', 'handoff', 'shadow', 'quiet', 'capped', 'budget', 'unverified', 'human', 'off', 'bot_off', 'unknown_number', 'sms_off', 'busy', 'error', 'second_read'];
 export interface PilotRun {
   id: string; at: string; customer_id: string | null; name: string | null;
   /** GoHighLevel's words it answered (« [texto reçu] » until it read them) */
