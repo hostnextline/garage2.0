@@ -120,6 +120,44 @@ describe('lint: what a text to a customer may say (§21.3)', () => {
   });
 });
 
+describe('the pilot’s net before « En vrai » (fix2 C, build-verify « still open » 4): what the lint and the hand-off words catch', () => {
+  it('a price in words, after « est / sera / coûte », « taxes incluses », « piastres / bucks »: an amount not in the list', () => {
+    for (const w of ['Ce sera quarante dollars.', 'Ça fait 40 piastres.', 'It is 40 bucks for you.', 'Le changement d’huile est 40.',
+      'Pour vous ce sera 40 taxes incluses.', 'Ce sera cent piasses tout compris.', 'It comes to forty dollars.', 'Ça coûte 45, taxes comprises.',
+      'Le total sera de 150.', 'Vingt-cinq dollars de plus.']) expect(flags(w), w).toContain('amount');
+    // the list's own prices, and numbers that are no price
+    for (const w of ['Le changement d’huile est 79,99 $ + taxes.', 'Le changement d’huile : 79,99 taxes incluses.', 'Votre auto est prête.',
+      'Ça prend environ 1 h de travail.', 'Le total sera de 129,99 $ plus taxes.', 'Votre Civic est une 2012 ?']) expect(flags(w), w).not.toContain('amount');
+  });
+  it('a discount, a gift, a deal, in any words (fr / en)', () => {
+    for (const w of ['Je vous fais un prix d’ami.', 'On vous l’offre.', 'La vérification est offerte.', 'C’est un cadeau.', 'Petit rabais pour vous.',
+      'Un spécial cette semaine.', 'Good deal for you.', 'It’s free.', 'This one is on the house.', 'Aucuns frais pour le déplacement.',
+      'Pas de frais pour vous.', 'Special price for you.']) expect(flags(w), w).toContain('promise');
+    for (const w of ['Je vous offre jeudi 17 déc. à 13 h.', 'Feel free to text us.', 'Les moments que je vous propose : jeudi 17 déc.']) expect(flags(w), w).toEqual([]);
+  });
+  it('any token shaped like a web address, in any case; never « H.I.S », « p.m. » or a sentence', () => {
+    for (const w of ['Payez sur HIS-PAIEMENT.XYZ', 'Voir bit.ly/abc', 'WWW.GARAGE.CA', 'Payez sur His-Paiement.Xyz', 'Allez sur garage.COM/p', 'paiement-his.Shop']) {
+      expect(flags(w), w).toContain('url');
+    }
+    for (const w of ['Mécanique Mobile H.I.S vous remercie.', 'At 1 p.m.', 'C’est noté. Merci !', 'Votre auto est prête.Merci !']) expect(flags(w), w).not.toContain('url');
+  });
+  it('a call asked, in the usual words → a person', () => {
+    for (const w of ['Pouvez-vous me rappeler ?', 'pouvez vous me rappeler svp', 'Rappelle-moi', 'Rappelez-moi demain', 'Appelez-moi', 'Tu peux m’appeler ?',
+      'Me téléphoner svp', 'call me', 'Can you call me back', 'Give me a call', 'Ring me please']) expect(handOffOf(w, 0), w).toBe('human');
+    // « je m’appelle Marc » is a name, not a call
+    for (const w of ['Bonjour, je m’appelle Marc, une vidange jeudi ?', 'My name is Marc, oil change Thursday?']) expect(handOffOf(w, 0), w).toBeNull();
+  });
+  it('STOP in any case and its French words alone (« arrête », « arrete », « arrêt », « désabonner »), « unsubscribe »', () => {
+    for (const w of ['stop', 'Stop', 'sToP', 'STOP!!', 'arrete', 'Arrête', 'ARRÊTE !', 'arrêtez', 'Arrête svp', 'arret', 'Arrêt.', 'désabonner',
+      'DÉSABONNER', 'Désabonner svp', 'unsubscribe', 'UNSUBSCRIBE']) {
+      expect(stopLike(w) || optOut(w), w).toBe(true);
+      expect(handOffOf(w, 0), w).toBe('stop');
+    }
+    // inside a longer friendly text it is no STOP (it may still be another hand-off: safer)
+    for (const w of ['Il arrête pas de pleuvoir, je peux venir jeudi ?', 'Mon auto fait un bruit à l’arrêt', 'Le stop de la rue']) expect(handOffOf(w, 0), w).not.toBe('stop');
+  });
+});
+
 describe('the pilot’s rules in code (§21.5)', () => {
   it('STOP alone, in every form, never inside a sentence', () => {
     for (const w of ['STOP', 'stop.', ' Arrêt ', 'ARRET!', 'Unsubscribe', 'DÉSABONNER']) expect(stopLike(w), w).toBe(true);

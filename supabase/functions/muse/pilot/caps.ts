@@ -10,15 +10,16 @@ export type HandOff =
 
 const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
-/** STOP / ARRÊT / ARRET / UNSUBSCRIBE / DÉSABONNER, alone (case, accents, spaces and punctuation aside) */
+/** STOP / ARRÊT / ARRÊTE / ARRÊTEZ / UNSUBSCRIBE / DÉSABONNER, alone (case, accents, spaces and punctuation aside; « arrête »
+    and « arrete »: fix2 C) */
+const STOP_WORDS = new Set(['stop', 'arret', 'arrete', 'arretez', 'arreter', 'unsubscribe', 'desabonner']);
 export function stopLike(words: string): boolean {
-  const w = fold(String(words ?? '')).replace(/[^a-z]+/g, '');
-  return w === 'stop' || w === 'arret' || w === 'unsubscribe' || w === 'desabonner';
+  return STOP_WORDS.has(fold(String(words ?? '')).replace(/[^a-z]+/g, ''));
 }
 
 /** the customer asks to stop the texts in other words (« Ne me textez plus », « Arrêtez de m'écrire », « Stop texting
     me », « STOP svp »): STOP-like too — no reply, the STOP card (review-chats F7). Folded, apostrophes as spaces */
-const OPT_OUT = /\b(?:(?:arrete[sz]?|arreter|cesse[sz]?|cesser) (?:de |d )?(?:me |m )?(?:ecrire|texter|textez|envoyer|contacter|harceler|deranger)|ne (?:me |m )?(?:ecri\w*|text\w*|contact\w*|envoy\w*|derang\w*) plus|plus (?:jamais )?de (?:textos?|messages?|sms)|desabonn\w*|unsubscrib\w*|opt ?out|stop (?:texting|messaging|sending|contacting|writing)|(?:don ?t|do not) (?:text|message|contact) me)\b|^\W*(?:stop|arret)\W+(?:svp|stp|s il vous plait|please|merci|thanks?)\W*$/;
+const OPT_OUT = /\b(?:(?:arrete[sz]?|arreter|cesse[sz]?|cesser) (?:de |d )?(?:me |m )?(?:ecrire|texter|textez|envoyer|contacter|harceler|deranger)|ne (?:me |m )?(?:ecri\w*|text\w*|contact\w*|envoy\w*|derang\w*) plus|plus (?:jamais )?de (?:textos?|messages?|sms)|desabonn\w*|unsubscrib\w*|opt ?out|stop (?:texting|messaging|sending|contacting|writing)|(?:don ?t|do not) (?:text|message|contact) me)\b|^\W*(?:stop|arret|arrete|arretez)\W+(?:svp|stp|s il vous plait|please|merci|thanks?)\W*$/;
 const folded = (words: string) => fold(String(words ?? '')).replace(/['’]/g, ' ').replace(/\s+/g, ' ').trim();
 /** STOP alone, or the customer asking to stop the texts in other words */
 export function optOut(words: string): boolean {
@@ -29,7 +30,8 @@ export function optOut(words: string): boolean {
 const WORDS: [Exclude<HandOff, 'stop' | 'attachment' | 'no_position' | 'shared' | 'lint' | 'asked' | 'model' | 'book' | 'book_text'>, RegExp][] = [
   ['wrong_number', /\b(?:mauvais numero|pas le bon numero|wrong number)\b/],
   // a person asked for, or a call (« Appelez-moi », « Can you call me? »)
-  ['human', /\b(?:humain|human|quelqu ?un|someone|somebody|une vraie personne|real person|hassan|r?appel(?:ez|le|er)[- ]?moi|telephonez[- ]?moi|call me|give me a call|phone me)\b/],
+  // (« Pouvez-vous me rappeler ? », « Tu peux m'appeler ? », « Me téléphoner », « Ring me »: fix2 C; never « je m'appelle Marc »)
+  ['human', /\b(?:humain|human|quelqu ?un|someone|somebody|une vraie personne|real person|hassan|r?appel(?:ez|le|er)[- ]?moi|telephonez[- ]?moi|(?:me|m) (?:rappel(?:er|ez|le|les)|appel(?:er|ez)|telephon\w*)|call me|give me a call|phone me|ring me)\b/],
   ['cancel', /\b(?:annul\w*|cancel\w*)\b/],
   // a change of the visit, or « I won't be there » (« Je ne serai pas là jeudi », « I can't make it Thursday »)
   ['move', /\b(?:deplac\w*|report\w*|reschedul\w*|changer? (?:de |mon |ma |le |la |l )?(?:rendez|rdv|heure|date|jour|plage)\w*|change (?:my |the )?(?:appointment|time|date|day)|autre (?:jour|date|heure|moment|plage)|another (?:day|date|time)|move (?:my|the|it)\b|(?:je )?(?:ne )?(?:serai|suis|serais) (?:pas|plus) (?:la|disponible|dispo)|can ?t make it|cannot make it|won ?t be (?:there|home|available)|will not be (?:there|home|available))/],

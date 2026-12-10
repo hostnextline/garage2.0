@@ -34,18 +34,29 @@ export const MAX_CHARS = 480;
 const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const digitsOf = (s: string) => s.replace(/\D/g, '');
 
-/* ———— links: any address, any name.ending (« his-paiement.xyz/p »: no list of endings, review-chats F4); the ending in
-   lower case, so « H.I.S » and « p.m. » are no link ———— */
+/* ———— links: any address, any name.ending in any case (« his-paiement.xyz/p », « HIS-PAIEMENT.XYZ », « bit.ly/… »: no list
+   of endings needed, review-chats F4, fix2 C); every part of the name 2 characters at least, so « H.I.S » and « p.m. »
+   are no link; an ending written like a word (« prête.Merci ») is a link only when it is a known ending or a path
+   follows ———— */
 const URL_RE = /\bhttps?:\/\/\S+|\bwww\.\S+|\{lien\}|\{link\}/giu;
-const DOMAIN_RE = /(?<![\p{L}\p{N}@.-])[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.[a-z]{2,24}(?![\p{L}\p{N}])(?:\/\S*)?/gu;
+const DOMAIN_RE = /(?<![\p{L}\p{N}@.-])[\p{L}\p{N}][\p{L}\p{N}-]+(?:\.[\p{L}\p{N}][\p{L}\p{N}-]+)*\.([A-Za-z]{2,24})(?![\p{L}\p{N}])(\/\S*)?/gu;
+const TLDS = new Set('com net org ca io co xyz ly me app info biz shop store online site link page dev ai us fr qc quebec tv cc gg to sh club pro top live click ws uk de eu'.split(' '));
+const isLink = (ending: string, path: boolean) => ending === ending.toLowerCase() || ending === ending.toUpperCase() || path || TLDS.has(ending.toLowerCase());
 
 /* ———— numbers: a run of 7 digits or more (spaces, dots, dashes, brackets between them), never an ISO date ———— */
 const NUMBER_RE = /\+?\(?\d(?:[\s.()-]{0,2}\d){6,}/gu;
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-/* ———— amounts: « 79,99 $ », « 80 $ », « $79.99 », « 20 dollars », « 40 bucks », and a price with no « $ » before its
-   taxes (« 40 + taxes », « 49,99 plus tx »: review-chats F4) ———— */
-const AMOUNT_RE = /\$\s?(\d{1,3}(?:[   ,]\d{3})*|\d+)(?:[.,](\d{1,2}))?(?!\d)|(?<![\d.,])(\d{1,3}(?:[   ]\d{3})*|\d+)(?:[.,](\d{1,2}))?\s?(?:\$|dollars?\b|piasses?\b|piastres?\b|bucks?\b|\+\s?(?:tx|taxes?)\b|plus\s+(?:les\s+)?(?:tx|taxes?)\b)/giu;
+/* ———— amounts: « 79,99 $ », « 80 $ », « $79.99 », « 20 dollars », « 40 bucks », a price with no « $ » before its taxes
+   (« 40 + taxes », « 49,99 plus tx »: review-chats F4; « 40 taxes incluses », « 45, tout compris »: fix2 C) ———— */
+const AMOUNT_RE = /\$\s?(\d{1,3}(?:[   ,]\d{3})*|\d+)(?:[.,](\d{1,2}))?(?!\d)|(?<![\d.,])(\d{1,3}(?:[   ]\d{3})*|\d+)(?:[.,](\d{1,2}))?\s?(?:\$|dollars?\b|piasses?\b|piastres?\b|bucks?\b|\+\s?(?:tx|taxes?)\b|plus\s+(?:les\s+)?(?:tx|taxes?)\b|,?\s*(?:taxes?|tx)\s+(?:incluses?|inclus|comprises?|incl\.?)|,?\s*tout\s+compris\b|,?\s*all\s+in\b|,?\s*tax(?:es)?\s+included\b|,?\s*including\s+tax(?:es)?\b)/giu;
+/** a price written in words (« quarante dollars », « cent piasses », « forty bucks »): never from the list (its prices are
+    written in digits), always flagged */
+const NUM_WORD = String.raw`un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|treize|quatorze|quinze|seize|vingts?|trente|quarante|cinquante|soixante|septante|octante|huitante|nonante|cents?|mille|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand`;
+const WORD_AMOUNT_RE = new RegExp(String.raw`(?<![\p{L}])(?:${NUM_WORD})(?:[\s-]+(?:(?:et|and)[\s-]+)?(?:${NUM_WORD}))*\s+(?:dollars?|piasses?|piastres?|bucks?|\$)(?![\p{L}])`, 'giu');
+/** a bare number said as the price (« Le changement d'huile est 40. », « Le total sera de 150. », « It costs 45 »): an
+    amount, checked against the list like the others */
+const SAID_PRICE_RE = /(?<![\p{L}])(?:co[uû]te(?:ra|rait|nt)?|revient|sera(?:it)?|est|c['’]est|fait|is|costs?|comes to|will be|would be)\s+(?:de\s+|d['’]environ\s+|environ\s+|about\s+|only\s+|seulement\s+|juste\s+|à\s+|a\s+)?(\d{1,5})(?:[.,](\d{1,2}))?(?=\s*(?:[.;!?)]|,(?!\d)|$)|\s+(?:taxes?|tx|tout|all|plus|\+|avant|before)\b)/giu;
 function centsOf(whole: string, part: string | undefined): number {
   const w = Number(whole.replace(/[   ,]/g, ''));
   const c = part ? Number(part.padEnd(2, '0')) : 0;
@@ -85,9 +96,10 @@ const HOUR_RE = /(?<![\d:])(\d{1,2})\s?h(?:eures?)?(?:\s?(\d{2}))?(?![\p{L}\d])|
 const LENGTH_BEFORE = /(?:environ|à peu près|a peu pres|pendant|prend|prendra|dure|durée|duree|en|about|around|takes|take|for|within|in)\s*$/iu;
 const LENGTH_AFTER = /^\s*(?:de travail|of work|de route|of driving)/iu;
 
-/* ———— promises Muse never makes (fr / en): a gift, a discount in any words, a percentage (« 50 % de réduction »,
-   « 50% off »; the taxes' own percentages aside) ———— */
-const PROMISE_RE = /(?<![\p{L}])(?:gratuit\p{L}*|rabais|garanti\p{L}*|rembours\p{L}*|r[ée]duction\p{L}*|escompte\p{L}*|moiti[ée] prix|demi-prix|sans frais|à nos frais|a nos frais|aux frais de la maison|cadeau\p{L}*|free|discount\p{L}*|guarant\p{L}*|warrant\p{L}*|refund\p{L}*|half price|half off|no charge|complimentary|on the house)(?![\p{L}])|(?<![\d.,])\d+(?:[.,]\d+)?\s?%/giu;
+/* ———— promises Muse never makes (fr / en): a gift, a discount in any words (« prix d'ami », « on vous l'offre »,
+   « offert », « un spécial », « deal », « aucuns frais »: fix2 C), a percentage (« 50 % de réduction », « 50% off »; the
+   taxes' own percentages aside) ———— */
+const PROMISE_RE = /(?<![\p{L}])(?:gratuit\p{L}*|rabais|garanti\p{L}*|rembours\p{L}*|r[ée]duction\p{L}*|escompte\p{L}*|moiti[ée] prix|demi-prix|sans frais|à nos frais|a nos frais|aux frais de la maison|aucuns? frais|pas de frais|cadeau\p{L}*|prix d['’]amis?|l['’]offr(?:e|ons|ent)|offert\p{L}*|sp[ée]cia(?:l|le|les|ux)|special|deals?|free|discount\p{L}*|guarant\p{L}*|warrant\p{L}*|refund\p{L}*|half price|half off|no (?:extra )?(?:charge|fee)s?|complimentary|on the house)(?![\p{L}])|(?<![\d.,])\d+(?:[.,]\d+)?\s?%/giu;
 const POLITE_FREE = /\bfeel free\b/giu;
 /** « TPS 5 % », « TVQ 9,975 % »: the taxes, not a promise */
 const TAX_BEFORE = /(?:tps|tvq|gst|qst|tvh|hst|taxes?)\s*(?:de\s*)?$/iu;
@@ -102,7 +114,9 @@ export function lint(words: string, f: LintFacts): Flag[] {
   const add = (flag: LintFlag, w: string) => { const s = w.trim(); if (!out.some((x) => x.flag === flag && x.words === s)) out.push({ flag, words: s }); };
 
   for (const m of text.matchAll(URL_RE)) add('url', m[0]);
-  for (const m of text.matchAll(DOMAIN_RE)) if (!out.some((x) => x.flag === 'url' && x.words.includes(m[0].trim()))) add('url', m[0]);
+  for (const m of text.matchAll(DOMAIN_RE)) {
+    if (isLink(m[1], !!m[2]) && !out.some((x) => x.flag === 'url' && x.words.includes(m[0].trim()))) add('url', m[0]);
+  }
 
   const garage = f.phone ? digitsOf(f.phone).slice(-10) : '';
   for (const m of text.matchAll(NUMBER_RE)) {
@@ -115,9 +129,18 @@ export function lint(words: string, f: LintFacts): Flag[] {
   }
 
   const allowed = new Set(f.cents.map((c) => Math.round(Math.abs(c))));
+  const priced: [number, number][] = [];
   for (const m of text.matchAll(AMOUNT_RE)) {
+    priced.push([m.index ?? 0, (m.index ?? 0) + m[0].length]);
     const cents = m[1] != null ? centsOf(m[1], m[2]) : centsOf(m[3], m[4]);
     if (!allowed.has(cents)) add('amount', m[0]);
+  }
+  for (const m of text.matchAll(WORD_AMOUNT_RE)) add('amount', m[0]);
+  // a number said as the price, unless it was read just above with its « $ » or its taxes
+  for (const m of text.matchAll(SAID_PRICE_RE)) {
+    const at = (m.index ?? 0) + m[0].length - m[1].length - (m[2] != null ? m[2].length + 1 : 0);
+    if (priced.some(([a, b]) => at >= a && at < b)) continue;
+    if (!allowed.has(centsOf(m[1], m[2]))) add('amount', m[0]);
   }
 
   const days = new Set(f.days);
