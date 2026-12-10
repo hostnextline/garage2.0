@@ -1,13 +1,15 @@
 /* The `order` card (contract §3.4, §7.3 propose_moves / propose_day_order): a day's stops before → after. Two small maps
    « Avant » / « Après » (RouteListsInline: the phone's copy of the day, the stops put in the preview's lists, the real
-   roads), each stop's arrival before → after, who would be late, a vehicle past its hours. The server's
-   `day_order_preview` answer is read with the app's own dayAnswer(). « Enregistrer » (+ « Enregistrer quand même » when
-   the preview asks it) · « Modifier » (« Réorganiser la journée » with this order as the phone's draft) · « Annuler ». */
+   roads), each stop's arrival before → after, who would be late or early, a new window, a fixed hour that no longer
+   holds, a vehicle past its hours (the words of « Réorganiser la journée »). The server's `day_order_preview` answer is
+   read with the app's own dayAnswer(). « Enregistrer », or ONLY « Enregistrer quand même » when the preview asks it (the
+   sheet's rule: the verdict shown, one tap that accepts it; review-app F1) · « Modifier » (« Réorganiser la journée »
+   with this order as the phone's draft) · « Annuler ». */
 import { useState } from 'preact/hooks';
 import { t, lang } from '../../../lib/i18n';
 import { clock, duration } from '../../../lib/dates';
 import { job as jobRow, customer as customerRow, customerName, truckLabel } from '../../../data/select';
-import { dayAnswer, type DayAnswer, type DayStop } from '../../../data/dayOrder';
+import { dayAnswer, newWinOf, type DayAnswer, type DayStop } from '../../../data/dayOrder';
 import { Button } from '../../../ui';
 import { RouteListsInline } from '../../moment/RouteListsInline';
 import type { OrderCard as OrderCardT } from '../cardTypes';
@@ -15,6 +17,19 @@ import { actionable, choiceKey } from './state';
 import { CardShell, StateLine, TaintLine, Actions } from './parts';
 import { mapAccess } from './CardMap';
 import type { CardFlow } from './useCard';
+
+/** what a stop's row says beyond its hour: late, early, a new window, a fixed hour that goes (the sheet's own words) */
+export function stopNotes(s: DayStop, l: 'fr' | 'en'): string[] {
+  const out: string[] = [];
+  const nw = newWinOf(s);
+  const range = (w: readonly [number, number]) => ({ from: clock(w[0], l), to: clock(w[1], l) });
+  if (nw && s.win && s.winBack) out.push(t('reorg.winBack', { ...range(s.win), tfrom: clock(nw[0], l), tto: clock(nw[1], l) }, l));
+  else if (nw && s.win && !s.flexFixed) out.push(`${t('reorg.newWindow', {}, l)} : ${t('reorg.winNew', { ...range(s.win), nfrom: clock(nw[0], l), nto: clock(nw[1], l) }, l)}`);
+  if (s.lateMin > 0) out.push(t('museCards.order.late', { d: duration(s.lateMin, l) }, l));
+  if (s.earlyMin > 0) out.push(t('reorg.earlyRow', { by: duration(s.earlyMin, l) }, l));
+  if (s.pinLost != null) out.push(t('reorg.pinLost', { time: clock(s.pinLost, l), eta: s.eta != null ? clock(s.eta, l) : '' }, l));
+  return out;
+}
 
 /** a stop's arrival, before → after, in words; null: no time to say (not measured: said apart) */
 export function arrivalWords(s: DayStop, l: 'fr' | 'en'): string | null {
@@ -31,6 +46,7 @@ export function OrderCardView(p: { flow: CardFlow }) {
   const a = dayAnswer(c.preview);
   const answer: DayAnswer | null = a && a.kind === 'answer' ? a : null;
   const maps = mapAccess();
+  const anyway = c.choices.find((x) => x.choice === 'late_ok') ?? null;
   const nameOf = (id: string) => { const j = jobRow(id); return j ? customerName(customerRow(j.customer_id)) || `#${j.number}` : ''; };
   return (
     <CardShell type="order" id={c.id} title={t('museCards.order.title')}>
@@ -62,7 +78,7 @@ export function OrderCardView(p: { flow: CardFlow }) {
                       <span>{nameOf(id)}</span>
                       {when && <span class="num muted"> {when}</span>}
                       {s?.measured === false && <span class="muted"> {t('museCards.order.unmeasured')}</span>}
-                      {s && s.lateMin > 0 && <span class="muse-late"> {t('museCards.order.late', { d: duration(s.lateMin, l) })}</span>}
+                      {s && stopNotes(s, l).map((w) => <span key={w} class="muse-late" data-testid="muse-order-warn"> {w}</span>)}
                     </li>
                   );
                 })}
@@ -79,10 +95,9 @@ export function OrderCardView(p: { flow: CardFlow }) {
       {tell && <p class="small muted" style={{ margin: 0 }}>{f.tellWords}</p>}
       {live && (
         <Actions>
-          <Button variant="primary" onClick={() => f.confirm()} data-testid="muse-card-confirm">{t('museCards.save')}</Button>
-          {c.choices.filter((x) => x.choice === 'late_ok').map((x) => (
-            <Button key={x.choice} onClick={() => f.confirm({ choice: 'late_ok' })} data-testid="muse-card-choice-late_ok">{t(choiceKey(c.kind, x))}</Button>
-          ))}
+          {anyway
+            ? <Button variant="primary" onClick={() => f.confirm({ choice: 'late_ok' })} data-testid="muse-card-choice-late_ok">{t(choiceKey(c.kind, anyway))}</Button>
+            : <Button variant="primary" onClick={() => f.confirm()} data-testid="muse-card-confirm">{t('museCards.save')}</Button>}
           <Button variant="ghost" onClick={() => { if (f.modify() === 'tell') setTell(true); }} data-testid="muse-card-modify">{t('museCards.modify')}</Button>
           <Button variant="ghost" onClick={() => f.cancel()} data-testid="muse-card-cancel">{t('museCards.cancel')}</Button>
         </Actions>

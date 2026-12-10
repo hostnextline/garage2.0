@@ -7,17 +7,16 @@
 // kind that is `never_tainted` after customer words. Nothing here changes anything: it says yes or no.
 // Owner: E1. No import: the app's unit tests read this file.
 
-/** what the question has read that the person did not write (§10.3) */
-export interface Taint {
-  /** customer words were read: the `never_tainted` kinds are refused (§10.4) */
-  customer: boolean;
-  /** another team member's words were read */
-  others: boolean;
-  /** the first such text, scrubbed, ≤ 140 characters: quoted on the card */
-  quote: string | null;
+/** a level of words the person did not write, and the first such text (scrubbed, ≤ 140 characters: quoted on the card) */
+export interface TaintLevel { customer: boolean; others: boolean; quote: string | null }
+/** what the question has read that the person did not write (§10.3): its own tool results, and what the earlier turns
+    of the conversation read (their answers may quote those words: they go back to Meta in the history, review F4) */
+export interface Taint extends TaintLevel {
+  /** what THIS question's own tool results held: kept on its row (`muse_questions.taint`), inherited by the next turns */
+  own: TaintLevel;
 }
-export const newTaint = (): Taint => ({ customer: false, others: false, quote: null });
-export const isTainted = (t: Taint): boolean => t.customer || t.others;
+export const newTaint = (): Taint => ({ customer: false, others: false, quote: null, own: { customer: false, others: false, quote: null } });
+export const isTainted = (t: TaintLevel): boolean => t.customer || t.others;
 
 export type Words = 'customer' | 'others';
 
@@ -75,18 +74,35 @@ export function wordsOf(table: string, row: Record<string, unknown>, r: Reader):
 
 /** notes what a tool read: the level, and the first text quoted (`quote` = the text already scrubbed to one line) */
 export function mark(t: Taint, words: Words, quote: string): void {
-  if (words === 'customer') t.customer = true; else t.others = true;
-  if (t.quote == null && quote) t.quote = quote;
+  for (const l of [t, t.own]) {
+    if (words === 'customer') l.customer = true; else l.others = true;
+    if (l.quote == null && quote) l.quote = quote;
+  }
 }
+/** a question starts with the taint of the earlier turns its history replays (§5.3.2: their answers may quote what they
+    read; review-server F4, review-chats F2): the most severe level, the first quote */
+export function inherit(t: Taint, past: readonly (Partial<TaintLevel> | null | undefined)[]): void {
+  for (const p of past) {
+    if (!p) continue;
+    if (p.customer) t.customer = true;
+    if (p.others) t.others = true;
+    if (t.quote == null && (p.customer || p.others) && p.quote) t.quote = p.quote;
+  }
+}
+/** what is kept on the question's row: its own reads, or null */
+export const kept = (t: Taint): TaintLevel | null => (isTainted(t.own) ? { ...t.own } : null);
 
 /** folded for comparing: lower case, no accents, spaces folded */
 export function fold(s: string): string {
   return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 }
-/** a search's words found in the person's OWN question (§10.4: a customer found from them is named by the person) */
+/** a search's words found in the person's OWN question (§10.4: a customer found from them is named by the person): whole
+    words, 3 letters at least (« on » inside « bonjour » names nobody: review-server F9) */
 export function namedBy(question: string, text: string): boolean {
   const t = fold(text);
-  return t.length >= 2 && fold(question).includes(t);
+  if (t.length < 3) return false;
+  const esc = t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(?<![\\p{L}\\p{N}])${esc}(?![\\p{L}\\p{N}])`, 'u').test(fold(question));
 }
 
 /** a question's proposals so far (§5.3.5: 5 at most; §10.4: 1 when tainted) */

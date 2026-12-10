@@ -8,7 +8,13 @@ import { act } from 'preact/test-utils';
 const calls = vi.hoisted(() => ({ saved: [] as [string, unknown][], usage: vi.fn() }));
 vi.mock('../../data/api', async (orig) => ({ ...(await orig<typeof import('../../data/api')>()), saveSettings: async (part: string, value: unknown) => { calls.saved.push([part, value]); } }));
 vi.mock('../../shared/muse/api', async (orig) => ({ ...(await orig<typeof import('../../shared/muse/api')>()), museUsage: calls.usage }));
-vi.mock('../../shared/muse/chat/PilotSettings', () => ({ default: () => <p data-testid="pilot-settings">pilot</p> }));
+// the pilot's block: a button that changes its wait (the real one is tested in features/muse/pilot/pilot.test.tsx)
+vi.mock('../../shared/muse/chat/PilotSettings', async (orig) => ({
+  ...(await orig<typeof import('../../shared/muse/chat/PilotSettings')>()),
+  default: (p: { value: { wait_s: number }; onValue: (a: unknown) => void }) => (
+    <button data-testid="pilot-settings" onClick={() => p.onValue({ ...p.value, wait_s: 30 })}>{`attendre ${p.value.wait_s} s`}</button>
+  )
+}));
 vi.mock('../../shared/app/UpdatePanel', () => ({ UpdatePanel: () => null }));
 
 import SettingsScreen from './SettingsScreen';
@@ -86,6 +92,21 @@ describe('Réglages → « Muse »', () => {
     expect(box.textContent).toContain('Écris un montant entre 1 et 10000 $ US.');
     expect((q('settings-save') as HTMLButtonElement).disabled).toBe(true);
     expect([budgetOf('99,5'), budgetOf('0'), budgetOf('20000'), budgetOf('')]).toEqual([99.5, null, null, null]);
+  });
+  it('« Pilote automatique » is part of the section’s form: a change is « non enregistré » (the bar, the dot), kept when leaving, saved by the section (review-app F6)', async () => {
+    await show(<MuseSection />);
+    await act(async () => { q('pilot-settings')!.click(); });
+    await wait();
+    expect((q('settings-save') as HTMLButtonElement).disabled).toBe(false);
+    // left and opened again: the change is still there, the list says it is not saved
+    await show(<SettingsScreen params={{}} query={new URLSearchParams()} />);
+    expect(q('settings-nav-muse')!.textContent).toContain('Changements non enregistrés');
+    await show(<MuseSection />);
+    expect(q('pilot-settings')!.textContent).toBe('attendre 30 s');
+    await act(async () => { (q('settings-save') as HTMLButtonElement).click(); });
+    await wait();
+    const [, value] = calls.saved[0] as [string, MuseSettings];
+    expect(value.chat.auto).toMatchObject({ mode: 'shadow', wait_s: 30 });
   });
   it('« Pilote automatique »: Hassan’s account only (the admin), not another owner', async () => {
     await show(<MuseSection />);

@@ -32,7 +32,7 @@ import {
   chatSettings, offFor, converse, momentsTool, bookingOf, lastMoments, offersOf, offeredLines, stopCards, stopCard, readChat, spent,
   endQuestion, inboundWords, toldByHand, CHAT_TTL_S, type ChatState
 } from '../chat/draft.ts';
-import { handOffOf, inHours, repliesCapped, mayBookMore, modelMs, maySend, latestInbound, RUN_MS, type ChatCfg, type Done, type HandOff } from './caps.ts';
+import { handOffOfAll, inHours, repliesCapped, mayBookMore, modelMs, maySend, latestInbound, RUN_MS, type ChatCfg, type Done, type HandOff } from './caps.ts';
 import { botCaller } from './bot.ts';
 import { pushOwners, textOwners, HANDOFF_WORDS } from './push.ts';
 
@@ -102,6 +102,14 @@ async function pilot(r: Run): Promise<void> {
     end = { outcome: 'error', reason: 'server', error: ref };
   }
   for (const key of r.holds) await free(key, key.startsWith('chat:') ? r.bot!.id : r.id);
+  // moments this run found but never sent (a hand-off, « Essai », a person, an error…): never offered, never booked later
+  // (review-chats F5)
+  if (end.outcome !== 'replied') {
+    try {
+      await adminDb().from('muse_actions').update({ status: 'cancelled', error: 'not_sent', decided_at: new Date().toISOString() })
+        .eq('question_id', r.id).eq('kind', 'auto_booking').eq('status', 'draft');
+    } catch (e) { console.error('muse pilot moments', String((e as Error)?.message || e).slice(0, 200)); }
+  }
   try {
     await endQuestion(r.id, { ...r.row, outcome: end.outcome, reason: end.reason ?? null, answer: end.answer ?? null, error: end.error ?? null, finish: end.outcome === 'error' ? 'error' : 'stop' });
   } catch (e) { console.error('muse pilot end', String((e as Error)?.message || e).slice(0, 200)); }
@@ -138,8 +146,9 @@ async function decide(r: Run): Promise<End> {
   if (!inbound) return { outcome: 'unverified' };
   await setQuestion(r.id, inboundWords(inbound));
 
-  // the words that hand a text to a person, in code (never the model's call)
-  const why = handOffOf(inbound.body ?? '', (inbound.files ?? []).length) ?? (file.lat == null || file.lng == null ? 'no_position' : null);
+  // the words that hand a text to a person, in code (never the model's call), in EVERY text he sent since our last one
+  // (« Je dois annuler » then « Merci »: review-chats F3)
+  const why = handOffOfAll(conv.messages) ?? (file.lat == null || file.lng == null ? 'no_position' : null);
   if (why === 'stop') await stopCards({ file, owners: await textOwners(true), group: await opOf(r.id, 'stop'), actor: 'pilot', question_id: r.id, previewer: bot });
   if (why) return handOff(r, chat, why, null);
   // a person holds the conversation (its window or its sheet is open): it stays out
@@ -154,7 +163,7 @@ async function decide(r: Run): Promise<End> {
     me: bot, kind: 'auto_booking', profile, digits: r.digits, contact: null, booked: false,
     owner: { staff_id: bot.id, actor: 'pilot', question_id: r.id, session: null, tainted: { via: 'chat', quote: scrubLine(inbound.body ?? '', 140) || null }, private: false },
     inbound: conv.messages.filter((m) => m.dir === 'in').slice(-5).map((m) => m.body ?? ''),
-    moments: await lastMoments(bot.id, 'auto_booking', r.digits)
+    moments: await lastMoments(bot.id, 'auto_booking', r.digits, file.id)
   };
   const asked: { book?: number; handoff?: string } = {};
   const tools = PILOT_TOOLS.filter((t) => t.function.name !== 'book' || mayBookAlone(chat, done, profile));
@@ -276,6 +285,11 @@ async function reply(r: Run, s: ChatState, words: string, rdvJob: string | null)
   const went = a.status === 'sent';
   await adminDb().from('muse_actions').update({ status: went ? 'done' : 'refused', error: went ? null : String(a.code ?? a.status ?? 'error'), result: { status: a.status ?? null }, decided_at: new Date().toISOString() }).eq('id', p.id);
   if (!went) return { outcome: 'error', reason: 'send', answer: words };
+  // the moments this reply carried are now offered to him: the next run may book one (review-chats F5)
+  if (s.moments?.status === 'draft') {
+    const { error } = await adminDb().from('muse_actions').update({ target: { ...s.moments.target, sent: true } }).eq('id', s.moments.id);
+    if (error) throw error;
+  }
   if (rdvJob) await toldByHand(s.me, p.id, rdvJob);
   return { outcome: 'replied', answer: words };
 }

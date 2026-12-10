@@ -36,7 +36,8 @@ html.muse-docked .app-wide .conv-peek { right: 444px; }
 /* Muse's sheet covers a phone (html.muse-sheet): the heads wait at the top right, clear of its question box; a tap on one
    folds the sheet and opens the conversation */
 html.muse-sheet .conv-heads { top: calc(env(safe-area-inset-top) + 62px); bottom: auto; right: max(12px, env(safe-area-inset-right)); }
-html.muse-sheet .conv-peek { top: calc(env(safe-area-inset-top) + 122px); bottom: auto; }
+/* no peek over the sheet: it covered the question and Muse's answer for 2 minutes (review-app F8); the head says it */
+html.muse-sheet .conv-peek { display: none; }
 .conv-win-head { display: flex; align-items: center; gap: 2px; padding: 4px 4px 4px 14px; border-bottom: 1px solid var(--line); }
 .conv-win-who { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .conv-win-body { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: var(--sp-2); overscroll-behavior: contain; }

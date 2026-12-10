@@ -93,6 +93,9 @@ export const museCards = {
     placeNeeded: 'Choisis l’adresse : l’heure exacte vient avec elle, puis « Réserver ».',
     dupe: 'Déjà au dossier : {name}',
     useDupe: 'Utiliser ce client',
+    whoFor: 'Pour qui ?',
+    orNew: 'Ou un nouveau client :',
+    pickCar: 'Quelle voiture ?',
     problemIs: 'Problème : {text}',
     notesIs: 'Notes : {text}'
   },

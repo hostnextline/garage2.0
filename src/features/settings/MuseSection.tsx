@@ -1,8 +1,8 @@
 /* Réglages → « Muse » (owner; contract §13, §8.6, §21.2, §21.5): « Muse pour l'équipe », a switch per role, « Budget par
    mois ($ US) », « Dépensé ce mois » (questions, textos, pilote: the function's own count, `{action:'usage'}`),
    « Réfléchir plus », « Muse voit les adresses », « Sans confirmation » (only the notes), « Préparer la réponse quand
-   j'ouvre un texto »; the « Pilote automatique » block (E7's PilotSettings) for Hassan's account only (the admin,
-   `settings.muse.admin_staff`, errata 2). The SAME write as every section: the `muse` column of the settings, the
+   j'ouvre un texto »; the « Pilote automatique » block (E7's PilotSettings, part of this form: one bar, the dot, the
+   draft kept) for Hassan's account only (the admin, `settings.muse.admin_staff`, errata 2). The SAME write as every section: the `muse` column of the settings, the
    server's guard keeps what only SQL sets (admin_staff, chat.bot_staff) and stores a first « on » of the pilot as
    « Essai ». A server of before Part 31 has no `muse`: the section says so and writes nothing. */
 import { useEffect, useState } from 'preact/hooks';
@@ -14,7 +14,8 @@ import { net } from '../../data/sync';
 import type { MuseSettings } from '../../data/types';
 import { Panel, Banner, Field, Input, Switch, Check, attempt } from '../../ui';
 import { museUsage, isRefusal, type MuseUsageAnswer } from '../../shared/muse/api';
-import PilotSettings from '../../shared/muse/chat/PilotSettings';
+import PilotSettings, { autoOf, autoOk, autoValue, type Auto } from '../../shared/muse/chat/PilotSettings';
+import { sameValue } from './draft';
 import { saveSection } from './save';
 import { useSectionDraft, useSectionAnchor, SaveBar, Section } from './SectionFrame';
 
@@ -35,6 +36,8 @@ export const BUDGET = { min: 1, max: 10000 };
 export interface MuseForm {
   on: boolean; office: boolean; mechanic: boolean; treasurer: boolean; budget: string; think: boolean;
   skip_note: boolean; skip_job: boolean; draft_open: boolean;
+  /** « Pilote automatique » (the admin's): part of the form, so leaving the section keeps it and says it is not saved */
+  pilot: Auto;
 }
 const mine = (): MuseSettings => ({ ...MUSE_DEFAULTS, ...(settings.value.muse || {}) });
 /** the section's fields as stored now (also what the dot of the list compares the draft with) */
@@ -44,7 +47,7 @@ export function museSaved(): MuseForm {
   return {
     on: m.on === true, office: r.office !== false, mechanic: r.mechanic !== false, treasurer: r.treasurer !== false, budget: String(m.budget_usd ?? 100),
     think: m.effort === 'high', skip_note: (m.skip || []).includes('note'), skip_job: (m.skip || []).includes('job_change'),
-    draft_open: m.chat?.draft_open !== false
+    draft_open: m.chat?.draft_open !== false, pilot: autoOf(m)
   };
 }
 /** the budget typed, in dollars; null when it is not one */
@@ -52,8 +55,8 @@ export function budgetOf(s: string): number | null {
   const n = Number(String(s).replace(',', '.').trim());
   return Number.isFinite(n) && n >= BUDGET.min && n <= BUDGET.max ? Math.round(n * 100) / 100 : null;
 }
-/** the `muse` column to write: the server's current value with the form's keys put in (the pilot's keys, admin_staff
-    and chat.bot_staff are left as they are: the guard keeps the last two anyway) */
+/** the `muse` column to write: the server's current value with the form's keys put in (the pilot's keys only when they
+    were changed here; admin_staff and chat.bot_staff are left as they are: the guard keeps them anyway) */
 export function museValue(cur: MuseSettings, f: MuseForm): MuseSettings {
   return {
     ...cur,
@@ -62,7 +65,7 @@ export function museValue(cur: MuseSettings, f: MuseForm): MuseSettings {
     budget_usd: budgetOf(f.budget) ?? cur.budget_usd,
     effort: f.think ? 'high' : 'medium',
     skip: SKIPPABLE.filter((k) => (k === 'note' ? f.skip_note : f.skip_job)),
-    chat: { ...cur.chat, draft_open: f.draft_open }
+    chat: { ...cur.chat, draft_open: f.draft_open, ...(sameValue(f.pilot, autoOf(cur)) ? {} : { auto: autoValue(cur, f.pilot) }) }
   };
 }
 /** Hassan's account (the admin, §22.1): the only one with the pilot's settings here */
@@ -90,7 +93,7 @@ export function MuseSection() {
   const usage = useUsage();
   const l = lang.value;
   const here = settings.value.muse !== undefined;
-  const bad = budgetOf(d.budget) == null;
+  const bad = budgetOf(d.budget) == null || !autoOk(d.pilot);
   const field = (k: keyof MuseForm) => (v: boolean) => set((x) => ({ ...x, [k]: v }));
   const save = async () => {
     if (bad) return;
@@ -142,7 +145,7 @@ export function MuseSection() {
       </Panel>
       {isMuseAdmin() && (
         <Panel title={t('settings.muse.pilot')} data-testid="muse-set-pilot">
-          <PilotSettings />
+          <PilotSettings value={d.pilot} onValue={(a) => set((x) => ({ ...x, pilot: a }))} />
         </Panel>
       )}
     </Section>

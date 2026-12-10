@@ -143,7 +143,8 @@ export function load() {
       case 'log': return { ok: true, questions: [...asked].reverse().filter((a) => !b.staff_id || a.staff_id === b.staff_id).map((a) => logRow({ id: a.qid, staff_id: a.staff_id, question: a.question, answer: a.answer, finish: a.finish, photos: a.photos, at: a.at }))
         .concat(!b.staff_id || b.staff_id === ME.saleh ? [logRow({ id: 'mq-1', staff_id: ME.saleh, question: 'Ma journée : dans quel ordre ?', answer: 'Commence par Sophie (12 h 15), puis Kevin.', finish: 'stop', photos: 0, at: soon(-90) })] : []) } satisfies MuseLog;
       case 'actions': return { ok: true, actions: [...cards.values()].filter((c): c is Card & ProposalBase => 'kind' in c).map((c) => ({ id: c.id, question_id: null, staff_id: me(), staff_name: '', actor: 'person' as const, kind: c.kind, status: c.status, error: null, tainted: !!c.tainted, private: false, at: new Date().toISOString(), decided_at: null, steps: [], card: c })) } satisfies MuseActions<Card>;
-      case 'pilot': return { ok: true, runs: [] };
+      // the server's own shape (PilotList): its runs, the STOP cards waiting, the mode (review-app F9)
+      case 'pilot': return { ok: true, mode: 'off', shadow_since: null, runs: [], stops: [], more: false };
       case 'requests': return { ok: true, requests: [] };
       case 'request_note': case 'cancel': case 'chat_sent': case 'chat_ignore': case 'pilot_pause': return { ok: true };
       case 'usage': return { ok: true, month: today().slice(0, 7), spent_usd: 12.4, budget_usd: 100, by_person: [{ staff_id: ME.owner, usd: 9.1 }, { staff_id: ME.saleh, usd: 3.3 }], drafts_usd: 0, pilot_usd: 0 };

@@ -154,7 +154,12 @@ export interface BookingCard extends ProposalBase {
   new_customer: CardNewCustomer | null;
   /** « Déjà au dossier : {nom} » + « Utiliser ce client » */
   dupes: { id: string; name: string }[];
+  /** no customer named (« trouve-moi une place à Laval »): the card asks « Pour qui ? » (a file of the team's, or the
+      « Nouveau client » fields) */
+  choose_customer?: boolean;
   car: CardCar | null;
+  /** the customer's cars when none is chosen and he has several: one is picked on the card (`revise {vehicle_id}`) */
+  cars?: CardCar[];
   services: CardService[];
   /** « Total : … + tx », as the booking text will say it; null when a line is by the hour */
   total_cents: number | null;
@@ -244,7 +249,7 @@ export interface ConfirmBody { action: 'confirm'; id: string; choice?: Choice; p
 export interface PickBody { action: 'pick'; id: string; offer: number }
 /** `{action:'revise'}`: a place picked, a text's words, a request's summary, new-customer fields, « Utiliser ce client »
     (`customer_id`: one of the booking card's `dupes`) → the same id, a new preview and basis */
-export interface ReviseBody { action: 'revise'; id: string; patch: { place?: CardPlace; words?: string; summary?: string; fields?: CardFields; customer_id?: string } }
+export interface ReviseBody { action: 'revise'; id: string; patch: { place?: CardPlace; words?: string; summary?: string; fields?: CardFields; customer_id?: string; vehicle_id?: string } }
 
 /** `confirm` done (§8.5): the card in its new state; `rows` for the phone's copy (`callFn` applies them); `text` = the
     answer of the `text` step's `notify` / `conversation` (the app's own outcome words); `follow` = the follow-up card

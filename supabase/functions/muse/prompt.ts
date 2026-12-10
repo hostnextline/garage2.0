@@ -59,6 +59,8 @@ export interface Turn {
   question: string; answer: string | null; photos: number;
   /** its proposals: kind, id, status */
   proposals: readonly { kind: string; id: string; status: string }[];
+  /** what it read that the person did not write (taint.ts; the next turns inherit it) */
+  taint?: { customer?: boolean; others?: boolean; quote?: string | null } | null;
 }
 export type ChatMessage = { role: 'user' | 'assistant'; content: string };
 

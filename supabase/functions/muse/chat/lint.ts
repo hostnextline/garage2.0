@@ -34,15 +34,18 @@ export const MAX_CHARS = 480;
 const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const digitsOf = (s: string) => s.replace(/\D/g, '');
 
-/* ———— links ———— */
-const URL_RE = /\bhttps?:\/\/\S+|\bwww\.\S+|\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|ca|net|org|io|app|ly|me|co|info|biz|qc\.ca)\b(?:\/\S*)?|\{lien\}|\{link\}/giu;
+/* ———— links: any address, any name.ending (« his-paiement.xyz/p »: no list of endings, review-chats F4); the ending in
+   lower case, so « H.I.S » and « p.m. » are no link ———— */
+const URL_RE = /\bhttps?:\/\/\S+|\bwww\.\S+|\{lien\}|\{link\}/giu;
+const DOMAIN_RE = /(?<![\p{L}\p{N}@.-])[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.[a-z]{2,24}(?![\p{L}\p{N}])(?:\/\S*)?/gu;
 
 /* ———— numbers: a run of 7 digits or more (spaces, dots, dashes, brackets between them), never an ISO date ———— */
 const NUMBER_RE = /\+?\(?\d(?:[\s.()-]{0,2}\d){6,}/gu;
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-/* ———— amounts: « 79,99 $ », « 80 $ », « $79.99 », « 20 dollars » ———— */
-const AMOUNT_RE = /\$\s?(\d{1,3}(?:[   ,]\d{3})*|\d+)(?:[.,](\d{1,2}))?(?!\d)|(?<![\d.,])(\d{1,3}(?:[   ]\d{3})*|\d+)(?:[.,](\d{1,2}))?\s?(?:\$|dollars?\b|piasses?\b|piastres?\b)/giu;
+/* ———— amounts: « 79,99 $ », « 80 $ », « $79.99 », « 20 dollars », « 40 bucks », and a price with no « $ » before its
+   taxes (« 40 + taxes », « 49,99 plus tx »: review-chats F4) ———— */
+const AMOUNT_RE = /\$\s?(\d{1,3}(?:[   ,]\d{3})*|\d+)(?:[.,](\d{1,2}))?(?!\d)|(?<![\d.,])(\d{1,3}(?:[   ]\d{3})*|\d+)(?:[.,](\d{1,2}))?\s?(?:\$|dollars?\b|piasses?\b|piastres?\b|bucks?\b|\+\s?(?:tx|taxes?)\b|plus\s+(?:les\s+)?(?:tx|taxes?)\b)/giu;
 function centsOf(whole: string, part: string | undefined): number {
   const w = Number(whole.replace(/[   ,]/g, ''));
   const c = part ? Number(part.padEnd(2, '0')) : 0;
@@ -82,9 +85,12 @@ const HOUR_RE = /(?<![\d:])(\d{1,2})\s?h(?:eures?)?(?:\s?(\d{2}))?(?![\p{L}\d])|
 const LENGTH_BEFORE = /(?:environ|à peu près|a peu pres|pendant|prend|prendra|dure|durée|duree|en|about|around|takes|take|for|within|in)\s*$/iu;
 const LENGTH_AFTER = /^\s*(?:de travail|of work|de route|of driving)/iu;
 
-/* ———— promises Muse never makes (fr / en) ———— */
-const PROMISE_RE = /(?<![\p{L}])(?:gratuit\p{L}*|rabais|garanti\p{L}*|rembours\p{L}*|free|discount\p{L}*|guarant\p{L}*|warrant\p{L}*|refund\p{L}*)(?![\p{L}])/giu;
+/* ———— promises Muse never makes (fr / en): a gift, a discount in any words, a percentage (« 50 % de réduction »,
+   « 50% off »; the taxes' own percentages aside) ———— */
+const PROMISE_RE = /(?<![\p{L}])(?:gratuit\p{L}*|rabais|garanti\p{L}*|rembours\p{L}*|r[ée]duction\p{L}*|escompte\p{L}*|moiti[ée] prix|demi-prix|sans frais|à nos frais|a nos frais|aux frais de la maison|cadeau\p{L}*|free|discount\p{L}*|guarant\p{L}*|warrant\p{L}*|refund\p{L}*|half price|half off|no charge|complimentary|on the house)(?![\p{L}])|(?<![\d.,])\d+(?:[.,]\d+)?\s?%/giu;
 const POLITE_FREE = /\bfeel free\b/giu;
+/** « TPS 5 % », « TVQ 9,975 % »: the taxes, not a promise */
+const TAX_BEFORE = /(?:tps|tvq|gst|qst|tvh|hst|taxes?)\s*(?:de\s*)?$/iu;
 
 /** a name word: 3 letters or more (« Jean-Pierre » is « Jean » and « Pierre ») */
 const NAME_TOKEN = /\p{L}[\p{L}'’]{2,}/gu;
@@ -96,6 +102,7 @@ export function lint(words: string, f: LintFacts): Flag[] {
   const add = (flag: LintFlag, w: string) => { const s = w.trim(); if (!out.some((x) => x.flag === flag && x.words === s)) out.push({ flag, words: s }); };
 
   for (const m of text.matchAll(URL_RE)) add('url', m[0]);
+  for (const m of text.matchAll(DOMAIN_RE)) if (!out.some((x) => x.flag === 'url' && x.words.includes(m[0].trim()))) add('url', m[0]);
 
   const garage = f.phone ? digitsOf(f.phone).slice(-10) : '';
   for (const m of text.matchAll(NUMBER_RE)) {
@@ -161,7 +168,10 @@ export function lint(words: string, f: LintFacts): Flag[] {
   }
 
   const promises = text.replace(POLITE_FREE, ' ');
-  for (const m of promises.matchAll(PROMISE_RE)) add('promise', m[0]);
+  for (const m of promises.matchAll(PROMISE_RE)) {
+    if (m[0].endsWith('%') && TAX_BEFORE.test(promises.slice(Math.max(0, (m.index ?? 0) - 12), m.index ?? 0))) continue;
+    add('promise', m[0]);
+  }
 
   if (String(words ?? '').length > MAX_CHARS) add('long', String(String(words).length));
   return out;

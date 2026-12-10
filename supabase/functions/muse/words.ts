@@ -4,15 +4,16 @@
 // src/shared/muse/act-server.test.ts on raw Québec texts. No import: the app's unit tests read this file.
 
 /** a North-American number in any of the ways Québec writes one: « 514 555-1234 », « (438) 555 1234 », « 514.555.1234
-    poste 22 », « 5145551234 », « +1 514-555-1234 », « 1-514-555-1234 ». Not inside a longer run of digits or letters
-    (a VIN, a part number, a 7-digit run), never a price, a year or a time */
-const PHONE = /(?<![\p{L}\p{N}])(?:\+?1[\s.-]?)?\(?([2-9]\d{2})\)?[\s.-]?(\d{3})[\s.-]?(\d{4})(?![\p{L}\p{N}])/gu;
+    poste 22 », « 5145551234 », « +1 514-555-1234 », « 1-514-555-1234 », any dash (« 514–555–1234 »), the last four in
+    pairs (« 514 555 12 34 »). Not inside a longer run of digits or letters (a VIN, a part number, a 7-digit run), never a
+    price, a year or a time */
+const PHONE = /(?<![\p{L}\p{N}])(?:\+?1[\s.\-–—‒]?)?\(?([2-9]\d{2})\)?[\s.\-–—‒]?(\d{3})[\s.\-–—‒]?(\d{4}|\d{2}[\s.\-–—‒]\d{2})(?![\p{L}\p{N}])/gu;
 
 /** the ONE phone number in the person's own raw question, as its 10 digits; none, or two different ones → null (the
     card's « Cellulaire » field, typed by the person). The same number written twice is one number. */
 export function onePhone(text: string): string | null {
   const found = new Set<string>();
-  for (const m of String(text ?? '').matchAll(PHONE)) found.add(m[1] + m[2] + m[3]);
+  for (const m of String(text ?? '').matchAll(PHONE)) found.add(m[1] + m[2] + m[3].replace(/\D/g, ''));
   return found.size === 1 ? [...found][0] : null;
 }
 
@@ -26,6 +27,21 @@ const EN_TYPES = String.raw`street|st\.?|road|rd\.?|avenue|ave\.?|drive|dr\.?|bo
 const DOOR = String.raw`(?<![\p{L}\p{N}#])(?:#?\d{1,5}[A-Za-z]?-)?\d{1,6}[A-Za-z]?`;
 const FR_START = new RegExp(String.raw`${DOOR}\s*,?\s+(?:${FR_TYPES})(?=\s)`, 'giu');
 const EN_START = new RegExp(String.raw`${DOOR}\s*,?\s+(?:[\p{L}'’.\-]+\s+){1,4}?(?:${EN_TYPES})(?![\p{L}])`, 'giu');
+/** Montréal's usual way with no type (« 4500 Papineau », « au 1401 Legendre O. »): a door of 2–6 digits and a capitalised
+    name, not a year (« 2012 Honda Civic »), not after a capitalised word (« Ram 1500 Laramie »), not a month, a day or a
+    measure (« 17 Décembre », « 10 Heures »); the same rule as the scrub's (scrub.ts `bare`) */
+const BARE_START = /(?<![\p{L}\p{N}#$.,/\-–])(?!(?:19|20)\d\d\s)\d{2,6}\s+(\p{Lu}\p{Ll}[\p{L}'’\-]*)/gu;
+const NOT_STREET = /^(?:janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre|january|february|march|april|may|june|july|august|september|october|november|december|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|monday|tuesday|wednesday|thursday|friday|saturday|sunday|heures?|hours?|minutes?|jours?|days?|km|ans|mois|volts?|dollars?|places?)$/i;
+const AFTER_CAPITAL = /(?:^|[^\p{L}'’\-])(\p{Lu}[\p{L}'’\-]*)\s+$/u;
+const LEADS = /^(?:adresse|address|au|chez|at|domicile|travail|bureau|maison|home)$/i;
+/** a bare start, unless a capitalised word other than « Adresse », « Au »… stands right before it */
+function bareStarts(text: string): RegExpMatchArray[] {
+  return [...text.matchAll(BARE_START)].filter((m) => {
+    if (NOT_STREET.test(m[1])) return false;
+    const lead = AFTER_CAPITAL.exec(text.slice(Math.max(0, m.index! - 40), m.index!));
+    return !lead || LEADS.test(lead[1]);
+  });
+}
 /** words that are never part of an address: what a text says around it (« svp », « jeudi », « à 13 h »…) */
 const NOT_ADDRESS = String.raw`svp|s['’]il|merci|please|thanks?|pour|for|demain|tomorrow|aujourd['’]hui|today|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|monday|tuesday|wednesday|thursday|friday|saturday|sunday|at|le|on|et|and|c['’]est|je|i|vers|entre`;
 /** where a street's name ends: a comma, a line, a sentence, « à » / « in » (a town may follow), or a word around it */
@@ -63,8 +79,11 @@ function townAfter(words: string): string | null {
 /** the address in one text, or null: a door number, then a street type and its name (or a name and an English type),
     then what follows it by commas (unit, town, province, postal code) */
 function addressIn(text: string): string | null {
-  const starts = [...text.matchAll(FR_START), ...text.matchAll(EN_START)].sort((a, b) => a.index! - b.index!);
-  for (const m of starts) {
+  const typed = [...text.matchAll(FR_START), ...text.matchAll(EN_START)].map((m) => ({ m, bare: false }));
+  // a typed street wins over the bare form of the same door (« 1401 rue Saint-Denis » is not « 1401 » + a name)
+  const bares = bareStarts(text).filter((b) => !typed.some((t) => t.m.index === b.index)).map((m) => ({ m, bare: true }));
+  const starts = [...typed, ...bares].sort((a, b) => a.m.index! - b.m.index!);
+  for (const { m, bare } of starts) {
     const from = m.index!;
     const after = text.slice(from + m[0].length);
     const stop = NAME_END.exec(after);
@@ -72,8 +91,9 @@ function addressIn(text: string): string | null {
     let unit: string | null = null;
     const u = UNIT_IN.exec(street);
     if (u) { unit = u[1]; street = street.slice(0, u.index).trim(); }
-    // a door number followed by a type and nothing else (« 2 rues plus loin »: « rue » must be followed by a name)
-    if (street.split(/\s+/).length < 3) continue;
+    // a door number followed by a type and nothing else (« 2 rues plus loin »: « rue » must be followed by a name); the
+    // bare form is a door and a name (« 4500 Papineau »)
+    if (street.split(/\s+/).length < (bare ? 2 : 3)) continue;
     const tail = stop && stop[0].startsWith(',') ? tailOf(after.slice(stop.index + 1)) : [];
     const town = stop && !stop[0].startsWith(',') ? townAfter(after.slice(stop.index)) : null;
     const parts = [street, ...(unit ? [unit] : []), ...tail, ...(town ? [town] : [])];

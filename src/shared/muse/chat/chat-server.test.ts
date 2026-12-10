@@ -7,7 +7,7 @@
    - pilot/caps.ts: STOP alone, the hand-off words (fr / en), the hours in Montréal, the caps, the time of one run. */
 import { describe, it, expect, vi } from 'vitest';
 import { lint, nameTokens, MAX_CHARS, type LintFacts } from '../../../../supabase/functions/muse/chat/lint';
-import { stopLike, handOffOf, inHours, repliesCapped, mayBookMore, modelMs, maySend, latestInbound, chatCfg, RUN_MS, SIGN } from '../../../../supabase/functions/muse/pilot/caps';
+import { stopLike, optOut, handOffOf, handOffOfAll, inHours, repliesCapped, mayBookMore, modelMs, maySend, latestInbound, chatCfg, RUN_MS, SIGN } from '../../../../supabase/functions/muse/pilot/caps';
 import { opOf } from '../../../../supabase/functions/muse/ops';
 import { sha256hex } from '../../../../supabase/functions/_shared/tokens';
 import { sendOp } from './api';
@@ -110,6 +110,9 @@ describe('lint: what a text to a customer may say (§21.3)', () => {
     expect(lint('Pièces garanties, remboursé si problème.', facts())).toEqual([{ flag: 'promise', words: 'garanties' }, { flag: 'promise', words: 'remboursé' }]);
     expect(flags('We can give you a discount and a refund.')).toEqual(['promise', 'promise']);
     expect(flags('Feel free to text us.')).toEqual([]);
+    // the taxes' own percentages are no promise; a percentage of anything else is (review-chats F4)
+    expect(flags('Plus les taxes : TPS 5 % et TVQ 9,975 %.')).toEqual([]);
+    expect(flags('10 % de moins pour vous.')).toEqual(['promise']);
   });
   it('too long', () => {
     expect(flags('a'.repeat(MAX_CHARS))).toEqual([]);
@@ -121,6 +124,20 @@ describe('the pilot’s rules in code (§21.5)', () => {
   it('STOP alone, in every form, never inside a sentence', () => {
     for (const w of ['STOP', 'stop.', ' Arrêt ', 'ARRET!', 'Unsubscribe', 'DÉSABONNER']) expect(stopLike(w), w).toBe(true);
     for (const w of ['Stop, je veux annuler', 'arrêtez de m’écrire svp', 'stopper', '']) expect(stopLike(w), w).toBe(false);
+  });
+  it('the texts refused in other words are STOP-like too (the STOP card, no reply: review-chats F7); a sentence about a stop is not', () => {
+    for (const w of ['Arrêtez de m’écrire svp', 'Ne me textez plus', 'Désabonnez-moi', 'Stop texting me', 'STOP svp', 'Plus de textos merci', 'Please unsubscribe me']) {
+      expect(optOut(w), w).toBe(true);
+      expect(handOffOf(w, 0), w).toBe('stop');
+    }
+    for (const w of ['Vous pouvez arrêter au dépanneur en chemin ?', 'Le stop de la rue', 'Bonjour, une vidange jeudi']) expect(optOut(w), w).toBe(false);
+  });
+  it('every text not answered yet is read, not only the newest: « annuler » then « Merci » is a hand-off (review-chats F3)', () => {
+    const m = (dir: 'in' | 'out', body: string, files: string[] = []) => ({ dir, body, files });
+    expect(handOffOfAll([m('out', 'Votre rendez-vous est jeudi.'), m('in', 'Je dois annuler mon rendez-vous de jeudi'), m('in', 'Merci')])).toBe('cancel');
+    expect(handOffOfAll([m('in', 'STOP'), m('in', 'Vous avez reçu ?')])).toBe('stop');
+    expect(handOffOfAll([m('in', 'Je dois annuler'), m('out', 'C’est noté.'), m('in', 'Merci')])).toBeNull();
+    expect(handOffOfAll([m('in', 'Bonjour'), m('in', '', ['https://x/y.jpg'])])).toBe('attachment');
   });
   it('the hand-off words, French and English', () => {
     const cases: [string, string | null][] = [
@@ -134,6 +151,10 @@ describe('the pilot’s rules in code (§21.5)', () => {
       ['Mon assurance paie ?', 'insurance'], ['insurance claim', 'insurance'],
       ['Combien je vous dois ?', 'owed'], ['Je n’ai pas reçu la facture', 'owed'], ['How much do I owe', 'owed'],
       ['Mauvais numéro', 'wrong_number'], ['wrong number sorry', 'wrong_number'],
+      // anger, a call asked, « I won't be there » (review-chats F7)
+      ['Je suis fâché, votre mécanicien a rayé mon auto', 'complaint'], ['C’est inacceptable', 'complaint'], ['I am so angry', 'complaint'],
+      ['Appelez-moi svp', 'human'], ['Can you call me?', 'human'],
+      ['Je ne serai pas là jeudi finalement', 'move'], ['I can’t make it Thursday', 'move'],
       ['Bonjour, j’aimerais un changement d’huile jeudi', null], ['My car is due for an oil change', null], ['Tire balance please', null]
     ];
     for (const [w, want] of cases) expect(handOffOf(w, 0), w).toBe(want);
@@ -184,6 +205,15 @@ describe('what the model is given (§21.3, §12): the conversation scrubbed, the
     expect(lines[1]).toContain('[14 h 02] Client : Je suis au [adresse]');
     expect(lines[1]).toContain('[téléphone]');
     expect(lines[2]).toBe('[14 h 03] Client : [photo]');
+  });
+  it('the usual Montréal forms of a customer’s text too: a street with no type, long dashes, digits in pairs, « appt » (review-server F1)', () => {
+    const lines = linesOf([
+      msg('a', 'in', 'Bonjour, une vidange jeudi svp, je suis au 4500 Papineau app 3', '2026-12-15T19:00:00Z'),
+      msg('b', 'in', 'ou chez ma mère, 1401 Legendre O., Appt 4 — son cell 514–555–1234, le mien 438 555 12 34', '2026-12-15T19:01:00Z')
+    ], now, 'fr');
+    const all = lines.join('\n');
+    expect(all).not.toMatch(/4500|Papineau|1401|Legendre|Appt 4|514|555|12 34/);
+    expect(lines[0]).toBe('[14 h] Client : Bonjour, une vidange jeudi svp, je suis au [adresse] [adresse]');
   });
   it('the last 20 messages only', () => {
     const many = Array.from({ length: 30 }, (_, i) => msg(`m${i}`, 'in', `texte ${i}`, '2026-12-15T18:00:00Z'));

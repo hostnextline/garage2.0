@@ -244,8 +244,12 @@ async function orderPreview(a: OrderArgs, x: { me: Caller }): Promise<{ preview:
   if (error) throw error;
   const r = (data ?? {}) as Row;
   const acc = (r.accept ?? {}) as Record<string, Record<string, unknown>>;
-  // a stop late, early, over the hours, a window or a pin changed: « Enregistrer quand même » (the app's needsConfirm)
-  const warn = ['late', 'early', 'over', 'windows', 'flex', 'pins'].some((k) => acc[k] && Object.keys(acc[k]).length > 0);
+  // a stop late, early, over the hours, a new window or a pin that goes: « Enregistrer quand même » (the app's needsConfirm:
+  // a flexible stop given its window is no warning, nor a « new » window equal to the one it has)
+  const stops = (Array.isArray(r.stops) ? r.stops : []) as Row[];
+  const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+  const newWin = Object.keys(acc.windows ?? {}).some((id) => { const s = stops.find((x) => x.id === id); return !s || !same(s.win, s.new_win); });
+  const warn = newWin || ['late', 'early', 'over', 'pins'].some((k) => acc[k] && Object.keys(acc[k]).length > 0);
   return { preview: { answer: r, choices: warn ? [{ choice: 'late_ok' }] : [] }, basis: { basis_ok: r.basis_ok !== false } };
 }
 function orderKind(kind: 'moves' | 'day_order'): KindDef<OrderArgs, OrderPreview> {
@@ -258,8 +262,12 @@ function orderKind(kind: 'moves' | 'day_order'): KindDef<OrderArgs, OrderPreview
     },
     steps: (p, x) => [{ name: 'order', run: async (op) => {
       const a = p.args, ans = p.preview.answer;
-      // the lists the preview answered (with « Laisser l'app choisir »: the planner's), and its accept, untouched
-      const r = await rpcStep(x.db, 'day_order_save', { p_op: op, p_day: a.day, p_lists: a.auto ? ans.lists : a.lists, p_moved: a.moved, p_was: a.was, p_auto: a.auto, p_accept: ans.accept ?? {} });
+      // the lists the preview answered (with « Laisser l'app choisir »: the planner's); its accept, untouched, only when
+      // the preview warned nothing or the person tapped « Enregistrer quand même » (review-server F2): a plain
+      // « Enregistrer » on a warned day sends {} and day_order_save refuses the outcome, as the app's sheet never saves
+      // such a verdict without the second tap
+      const accept = !p.preview.choices.length || x.choice === 'late_ok' ? ans.accept ?? {} : {};
+      const r = await rpcStep(x.db, 'day_order_save', { p_op: op, p_day: a.day, p_lists: a.auto ? ans.lists : a.lists, p_moved: a.moved, p_was: a.was, p_auto: a.auto, p_accept: accept });
       if (!r.ok) return r;
       return { ok: true, rows: (r.data.rows ?? {}) as Record<string, Row[]> };
     } }],

@@ -3,7 +3,7 @@
 // Owner: E3.
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.118.0';
 import type { Caller } from '../../../_shared/db.ts';
-import { refusalOf } from '../../../_shared/http.ts';
+import { fail, refusalOf } from '../../../_shared/http.ts';
 import type { ActionCard, CardLine, CardWarning } from '../../cards.ts';
 import { baseOf, type Proposal, type StepOutcome } from '../../actions.ts';
 import { can, hasRole, isField } from '../read/common.ts';
@@ -46,9 +46,12 @@ export async function insertOnce(db: SupabaseClient, table: string, row: Row): P
 }
 /** the values of `want` all in `row` */
 const holds = (row: Row, want: Row): boolean => Object.entries(want).every(([k, v]) => JSON.stringify(row[k] ?? null) === JSON.stringify(v ?? null));
-/** an update that carries its basis (`updated_at` as read for the card): exactly one row; none → read again: already the
-    values wanted (a second claim) → done, else `changed` (§8.2.4) */
-export async function updateOnce(db: SupabaseClient, table: string, id: string, patch: Row, basis: string | null): Promise<{ ok: true; row: Row } | StepOutcome & { ok: false }> {
+/** an update that carries its basis (`updated_at` as read for the card): exactly one row; none → read again: already
+    what was wanted (a second claim; `already`, by default the values of the patch) → done; else `changed` when a basis was
+    given, `not_allowed` without one (0 rows then = the database's row rule refused it: never « Fait » while the row
+    stays as it was, review-server F5) (§8.2.4) */
+export async function updateOnce(db: SupabaseClient, table: string, id: string, patch: Row, basis: string | null,
+  already: (row: Row) => boolean = (row) => holds(row, patch)): Promise<{ ok: true; row: Row } | StepOutcome & { ok: false }> {
   let q = db.from(table).update(patch).eq('id', id);
   if (basis) q = q.eq('updated_at', basis);
   const { data, error } = await q.select('*');
@@ -57,11 +60,21 @@ export async function updateOnce(db: SupabaseClient, table: string, id: string, 
   if (got) return { ok: true, row: got };
   const { data: now, error: e2 } = await db.from(table).select('*').eq('id', id).maybeSingle();
   if (e2) throw e2;
-  if (now && holds(now as Row, patch)) return { ok: true, row: now as Row };
+  if (now && already(now as Row)) return { ok: true, row: now as Row };
   if (!now) return { ok: false, code: 'gone', error: 'Cette fiche n’existe plus (ou tu n’y as plus accès).' };
+  if (!basis) return { ok: false, code: 'not_allowed', error: 'Tu ne peux pas changer ça : fais-le dans l’app.' };
   return { ok: false, code: 'changed', error: 'Quelqu’un a changé cette fiche entre-temps : redemande à Muse.' };
 }
 
+/** a car of THIS customer, read as the person; another customer's car (a model's mix-up) is refused `bad_vehicle`
+    (review-server F3: book_job takes any vehicle_id) */
+export async function ownCar(me: Caller, vehicleId: string, customerId: string | null): Promise<Row> {
+  const { data, error } = await me.db.from('vehicles').select('id, customer_id, year, make, model, vin').eq('id', vehicleId).is('deleted_at', null).maybeSingle();
+  if (error) throw error;
+  if (!data) fail('not_found', 'Cette auto n’est plus au dossier.', 404);
+  if (!customerId || data.customer_id !== customerId) fail('bad_vehicle', 'Cette auto n’est pas à ce client. Choisis une de ses autos.', 400);
+  return data as Row;
+}
 /* ———————————— the cards ———————————— */
 
 /** an `action` card (§3.4) from its row and the kind's own words */
@@ -99,6 +112,11 @@ export const mine = (a: Access, j: { truck_id?: string | null }): boolean => !!j
 /** job_actor (job_step) on THIS job: the owner, the booking right, the job's truck, its author on the team */
 export function actor(a: Access, j: { truck_id?: string | null; created_by?: string | null }, me: string): boolean {
   return a.owner || can(a, 'book') || mine(a, j) || (isField(a) && j.created_by === me);
+}
+/** job_items_editable on THIS job: the booking right (the owner has it), the job's truck, its author (review-server F5:
+    a person who reads the job without this right was offered « Retirer » and told « Fait ») */
+export function editsItems(a: Access, j: { truck_id?: string | null; created_by?: string | null }, me: string): boolean {
+  return a.owner || can(a, 'book') || mine(a, j) || j.created_by === me;
 }
 /** the day's texts (tell_list / notify day): the owner or the booking right */
 export const mayTell = (a: Access): boolean => a.owner || can(a, 'book');

@@ -8,6 +8,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { isNetworkError, errorMessage } from '../../../lib/errors';
 import { navigate } from '../../../platform/router';
+import { wide, dockRoom } from '../../../platform/media';
+import { setMuseOpen } from '../../../services/bubbles';
 import { me } from '../../../data/auth';
 import { job as jobRow } from '../../../data/select';
 import { warmJob } from '../../../data/roads';
@@ -128,6 +130,9 @@ export function useCard(initial: Card, hooks: CardHooks) {
       openDayOrder(w.day);
     } else navigate(w.href.slice(1));
     setLocal({ continued: true });
+    // a computer too narrow for the panel beside a screen: the panel folds, the screen is whole (✨ brings it back;
+    // a phone's sheet folds by itself on the navigation) — review-app F3
+    if (wide.value && !dockRoom.value) setMuseOpen(false);
     return 'opened';
   };
   return { card, phase, local, sms, confirm, cancel, undo, pick, revise, modify, tellWords: t('museCards.state.tellMuse') };

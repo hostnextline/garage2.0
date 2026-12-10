@@ -104,7 +104,12 @@ button.muse-log-row { cursor: pointer; }
 /* the end of each screen stays clear of the round button; a computer with the panel docked makes room for it */
 html.has-muse .page { padding-bottom: calc(160px + env(safe-area-inset-bottom)); }
 @media (min-width: 960px) { html.has-muse .page { padding-bottom: 96px; } }
-html.muse-docked .app-wide #main { padding-right: 432px; }
+/* a phone: the screens' bars stuck at the bottom (« Réserver », the settings' « Enregistrer ») keep their buttons clear of
+   ✨ (review-app F7; a computer's booking bar already leaves it room: .book-bar.is-wide) */
+@media (max-width: 959px) { html.has-muse .book-bar, html.has-muse .settings-savebar { padding-right: 64px; } }
+/* the page makes room beside the docked panel only when it keeps its computer layout there (≥ 1680 px, html.muse-push);
+   narrower, the panel floats over the page's right side (review-app F3) */
+html.muse-push .app-wide #main { padding-right: 432px; }
 /* the phone's sheet covers the screen: what is under it is not drawn (its glass shows the scene behind, never a screen's
    words through it; a screen reader stays in the sheet); the page keeps its place for when the sheet folds */
 html.muse-sheet #main, html.muse-sheet .topbar, html.muse-sheet .tabbar { visibility: hidden; }

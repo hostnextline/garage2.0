@@ -11,7 +11,8 @@ import { staffList, staffName } from '../../data/select';
 import { errorMessage } from '../../lib/errors';
 import { stamp } from '../../lib/dates';
 import { t, lang } from '../../lib/i18n';
-import { Button, Banner, Skeleton, Tabs, Pill } from '../../ui';
+import { Button, Banner, ErrorBoundary, Skeleton, Tabs, Pill } from '../../ui';
+import { Plain } from './markdown';
 import PilotLog from './pilot/PilotLog';
 import { io } from './session';
 
@@ -74,7 +75,7 @@ function Questions(p: { who: string; read: typeof readPage }) {
         <button key={q.id} type="button" class="muse-log-row" onClick={() => setOpen(open === q.id ? null : q.id)} aria-expanded={open === q.id} data-testid="muse-log-row">
           <Who id={q.staff_id} name={q.staff_name} at={q.at} actor={q.actor} />
           <b class="muse-log-q">{q.question}{q.photos > 0 && <span class="faint"> · {t('muse.photos', { n: q.photos })}</span>}</b>
-          {q.answer ? <span class={`small muse-log-a${open === q.id ? ' is-open' : ''}`}>{q.answer}</span> : null}
+          {q.answer ? <span class={`small muse-log-a${open === q.id ? ' is-open' : ''}`}><Plain text={q.answer} /></span> : null}
           {(q.error || (q.finish && q.finish !== 'stop')) && (
             <span class="small faint">{q.error ? errorMessage({ code: q.error, error: '', at: 'muse' }) : t(`muse.finish.${q.finish}`)}</span>
           )}
@@ -129,7 +130,11 @@ export function TeamLog(p: { read?: typeof readPage }) {
       )}
       {tab === 'questions' && <Questions key={`q${who}`} who={who} read={read} />}
       {tab === 'actions' && <Actions key={`a${who}`} who={who} read={read} />}
-      {tab === 'pilot' && <PilotLog />}
+      {tab === 'pilot' && (
+        <ErrorBoundary name="muse:pilot" fallback={() => <p class="small muted" data-testid="muse-part-broken">{t('muse.partBroken')}</p>}>
+          <PilotLog />
+        </ErrorBoundary>
+      )}
     </div>
   );
 }

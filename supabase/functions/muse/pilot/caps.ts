@@ -16,13 +16,25 @@ export function stopLike(words: string): boolean {
   return w === 'stop' || w === 'arret' || w === 'unsubscribe' || w === 'desabonner';
 }
 
+/** the customer asks to stop the texts in other words (« Ne me textez plus », « Arrêtez de m'écrire », « Stop texting
+    me », « STOP svp »): STOP-like too — no reply, the STOP card (review-chats F7). Folded, apostrophes as spaces */
+const OPT_OUT = /\b(?:(?:arrete[sz]?|arreter|cesse[sz]?|cesser) (?:de |d )?(?:me |m )?(?:ecrire|texter|textez|envoyer|contacter|harceler|deranger)|ne (?:me |m )?(?:ecri\w*|text\w*|contact\w*|envoy\w*|derang\w*) plus|plus (?:jamais )?de (?:textos?|messages?|sms)|desabonn\w*|unsubscrib\w*|opt ?out|stop (?:texting|messaging|sending|contacting|writing)|(?:don ?t|do not) (?:text|message|contact) me)\b|^\W*(?:stop|arret)\W+(?:svp|stp|s il vous plait|please|merci|thanks?)\W*$/;
+const folded = (words: string) => fold(String(words ?? '')).replace(/['’]/g, ' ').replace(/\s+/g, ' ').trim();
+/** STOP alone, or the customer asking to stop the texts in other words */
+export function optOut(words: string): boolean {
+  return stopLike(words) || OPT_OUT.test(folded(words));
+}
+
 /** the words of each hand-off, folded (no accents, lower case); the first that matches is the reason */
 const WORDS: [Exclude<HandOff, 'stop' | 'attachment' | 'no_position' | 'shared' | 'lint' | 'asked' | 'model' | 'book' | 'book_text'>, RegExp][] = [
   ['wrong_number', /\b(?:mauvais numero|pas le bon numero|wrong number)\b/],
-  ['human', /\b(?:humain|human|quelqu ?un|someone|somebody|une vraie personne|real person|hassan)\b/],
+  // a person asked for, or a call (« Appelez-moi », « Can you call me? »)
+  ['human', /\b(?:humain|human|quelqu ?un|someone|somebody|une vraie personne|real person|hassan|r?appel(?:ez|le|er)[- ]?moi|telephonez[- ]?moi|call me|give me a call|phone me)\b/],
   ['cancel', /\b(?:annul\w*|cancel\w*)\b/],
-  ['move', /\b(?:deplac\w*|report\w*|reschedul\w*|changer? (?:de |mon |ma |le |la |l )?(?:rendez|rdv|heure|date|jour|plage)\w*|change (?:my |the )?(?:appointment|time|date|day)|autre (?:jour|date|heure|moment|plage)|another (?:day|date|time)|move (?:my|the|it)\b)/],
-  ['complaint', /\b(?:plainte\w*|plaindre|insatisf\w*|mecontent\w*|decu\w*|pas content\w*|pas satisf\w*|arnaque\w*|complain\w*|unhappy|not happy|disappointed|dissatisfied|scam\w*)\b/],
+  // a change of the visit, or « I won't be there » (« Je ne serai pas là jeudi », « I can't make it Thursday »)
+  ['move', /\b(?:deplac\w*|report\w*|reschedul\w*|changer? (?:de |mon |ma |le |la |l )?(?:rendez|rdv|heure|date|jour|plage)\w*|change (?:my |the )?(?:appointment|time|date|day)|autre (?:jour|date|heure|moment|plage)|another (?:day|date|time)|move (?:my|the|it)\b|(?:je )?(?:ne )?(?:serai|suis|serais) (?:pas|plus) (?:la|disponible|dispo)|can ?t make it|cannot make it|won ?t be (?:there|home|available)|will not be (?:there|home|available))/],
+  // a complaint, anger (« Je suis fâché », « C'est inacceptable », « I am so angry »)
+  ['complaint', /\b(?:plainte\w*|plaindre|insatisf\w*|mecontent\w*|decu\w*|pas content\w*|pas satisf\w*|arnaque\w*|complain\w*|unhappy|not happy|disappointed|dissatisfied|scam\w*|fache\w*|en colere|furieu\w*|inacceptable|unacceptable|merde|honte\w*|ridicule|ridiculous|angry|furious|horrible|terrible|worst)\b/],
   ['refund', /\b(?:rembours\w*|refund\w*|money back)\b/],
   ['warranty', /\b(?:garanti\w*|warrant\w*|guarante\w*)\b/],
   ['insurance', /\b(?:assuran\w*|assureur\w*|insurance|insurer)\b/],
@@ -33,10 +45,18 @@ const WORDS: [Exclude<HandOff, 'stop' | 'attachment' | 'no_position' | 'shared' 
 /** the hand-off the newest inbound text asks for, in code (§21.5): STOP alone, a person asked for, a move / cancel /
     complaint / refund / warranty / insurance / money owed, « mauvais numéro », an attachment; null = none */
 export function handOffOf(words: string, files: number): HandOff | null {
-  if (stopLike(words)) return 'stop';
+  if (optOut(words)) return 'stop';
   if (files > 0) return 'attachment';
-  const w = fold(String(words ?? '')).replace(/['’]/g, ' ').replace(/\s+/g, ' ');
+  const w = folded(words);
   return WORDS.find(([, re]) => re.test(w))?.[0] ?? null;
+}
+/** the hand-off of the customer's texts not answered yet (every inbound after the last outbound, the conversation oldest
+    first): a STOP-like one first, else the first that asks one (review-chats F3: « annuler » then « Merci ») */
+export function handOffOfAll<M extends { dir: 'in' | 'out'; body?: string | null; files?: readonly unknown[] | null }>(messages: readonly M[]): HandOff | null {
+  const out = messages.map((m) => m.dir).lastIndexOf('out');
+  const open = messages.slice(out + 1).filter((m) => m.dir === 'in');
+  const each = open.map((m) => handOffOf(m.body ?? '', (m.files ?? []).length));
+  return each.includes('stop') ? 'stop' : each.find((x) => x != null) ?? null;
 }
 
 /** the pilot's hours (`settings.muse.chat.auto.hours`): « HH:MM », days 0 = Sunday … 6 = Saturday */

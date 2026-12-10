@@ -4,6 +4,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
+import { useState } from 'preact/hooks';
 
 const h = vi.hoisted(() => ({ saved: [] as unknown[], asks: [] as boolean[], list: null as unknown }));
 vi.mock('../../../data/api', () => ({ saveSettings: vi.fn(async (_k: string, v: unknown) => { h.saved.push(v); }) }));
@@ -22,6 +23,7 @@ const { default: PilotLog, outcomeOf, whyWords } = await import('./PilotLog');
 const { default: PilotSettings, autoOk, autoOf } = await import('../../../shared/muse/chat/PilotSettings');
 const { OUTCOMES, trialDays } = await import('../../../shared/muse/chat/api');
 const { lang } = await import('../../../lib/i18n');
+const { settings } = await import('../../../data/select');
 const { ask } = await import('../../../ui');
 
 const box = document.createElement('div');
@@ -83,9 +85,16 @@ describe('the list « Pilote automatique »', () => {
   });
 });
 
+/** the section's side: the pilot's draft, kept and drawn again at each change (as Réglages → Muse does) */
+function Section(p: { out: { value: unknown } }) {
+  const [v, setV] = useState(autoOf(settings.value.muse));
+  p.out.value = v;
+  return <PilotSettings value={v} onValue={setV} />;
+}
 describe('Réglages → « Pilote automatique » (errata 2)', () => {
-  it('the trial’s days; « En vrai » under 7 days asks first, and nothing changes on « Annuler »', async () => {
-    await act(() => render(<PilotSettings />, box));
+  it('the trial’s days; « En vrai » under 7 days asks first, and nothing changes on « Annuler »; no button of its own (the section saves it)', async () => {
+    const out = { value: null as unknown };
+    await act(() => render(<Section out={out} />, box));
     expect(q('muse-pilot-trial-days')?.textContent).toBe('En essai depuis 3 jours (une semaine conseillée).');
     const on = () => [...q('muse-pilot-mode')!.querySelectorAll('button')][2] as HTMLButtonElement;
     h.asks.push(false);
@@ -95,8 +104,8 @@ describe('Réglages → « Pilote automatique » (errata 2)', () => {
     h.asks.push(true);
     await act(() => { on().click(); }); await flush();
     expect(on().getAttribute('aria-pressed')).toBe('true');
-    await act(() => { q('muse-pilot-save')!.click(); }); await flush();
-    expect((h.saved[0] as { chat: { auto: { mode: string; wait_s: number } } }).chat.auto).toMatchObject({ mode: 'on', wait_s: 60 });
+    expect(out.value).toMatchObject({ mode: 'on', wait_s: 60 });
+    expect(q('muse-pilot-save')).toBeNull();
   });
   it('the hours must end after they start, and one day at least', () => {
     const a = autoOf(undefined);

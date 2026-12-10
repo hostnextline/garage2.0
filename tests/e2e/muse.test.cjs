@@ -302,7 +302,12 @@ step('8. « mets tout le camion de demain dans la voiture »: ONE card, « Avant
   assert.equal(await card.getByTestId('muse-order-before').count(), 1);
   assert.equal(await card.getByTestId('muse-order-after').count(), 1);
   await h.shot(o.page, 'muse-8-order');
-  await card.getByTestId('muse-card-confirm').click();
+  // ONE save button: « Enregistrer quand même » only when the card says why (a stop late, early, a new window…), else
+  // « Enregistrer » (review-app F1)
+  const anyway = await card.getByTestId('muse-card-choice-late_ok').count();
+  assert.equal(anyway + await card.getByTestId('muse-card-confirm').count(), 1, 'one save button');
+  if (anyway) assert.ok(await card.getByTestId('muse-order-warn').count() >= 1, '« quand même » with its reason on the card');
+  await card.getByTestId(anyway ? 'muse-card-choice-late_ok' : 'muse-card-confirm').click();
   await until(() => M.stateOf(card), (v) => v === 'Fait ✓', 20000);
   assert.equal(h.sql(`select string_agg(distinct truck_id::text, ',') from public.jobs where id in ('${J.Alice}', '${J.Benoit}', '${J['Chloé']}')`), T.voiture);
   const follow = M.cardOf(o.page, 'action');

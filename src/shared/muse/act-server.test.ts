@@ -120,7 +120,9 @@ describe('words.ts: the ONE phone number of a raw question (phone: from_question
     ['son cell: 5145551234', '5145551234'],
     ['+1 514-555-1234', '5145551234'],
     ['1-514-555-1234', '5145551234'],
-    ['le même 514 555-1234, encore 514-555-1234', '5145551234']
+    ['le même 514 555-1234, encore 514-555-1234', '5145551234'],
+    ['son cell 514–555–1234', '5145551234'],
+    ['cell 514 555 12 34', '5145551234']
   ])('« %s » → %s', (text, want) => {
     expect(onePhone(text)).toBe(want);
   });
@@ -146,11 +148,16 @@ describe('words.ts: the address WORDS of raw texts (§21.3), for the card only',
     [['Je suis au 12 rue des Érables à Laval jeudi'], '12 rue des Érables, Laval'],
     [['Adresse : 450, boulevard Saint-Martin Ouest, app. 12, Laval, QC H7M 3Y8'], '450, boulevard Saint-Martin Ouest, app. 12, Laval, QC H7M 3Y8'],
     [['I need it at 77 Elm St, Pointe-Claire tomorrow'], '77 Elm St, Pointe-Claire'],
-    [['ancien 10 rue Aubry', 'nouveau : 22 boul. des Laurentides, Laval. Merci'], '22 boul. des Laurentides, Laval']
+    [['ancien 10 rue Aubry', 'nouveau : 22 boul. des Laurentides, Laval. Merci'], '22 boul. des Laurentides, Laval'],
+    // Montréal's usual way, with no street type (review-server F1): the scrub's rule
+    [['Bonjour, une vidange jeudi svp, je suis au 4500 Papineau app 3'], '4500 Papineau, app 3'],
+    [['Laisser l’auto au 3455 Masson, Montréal'], '3455 Masson, Montréal'],
+    [['Adresse 4500 De Lorimier jeudi'], '4500 De Lorimier']
   ])('%j → « %s » (the newest text first)', (texts, want) => {
     expect(addressWords(texts)).toBe(want);
   });
-  it.each([[['changement d’huile jeudi svp']], [['2 rues plus loin']], [['c’est 2 fois 45 $, 5W-30']], [[]]])('%j → null', (texts) => {
+  it.each([[['changement d’huile jeudi svp']], [['2 rues plus loin']], [['c’est 2 fois 45 $, 5W-30']], [[]],
+    [['ma 2012 Honda Civic fait du bruit']], [['un Ram 1500 Laramie']], [['le 17 Décembre vers 10 Heures']]])('%j → null', (texts) => {
     expect(addressWords(texts)).toBeNull();
   });
 });

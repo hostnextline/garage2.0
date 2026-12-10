@@ -283,8 +283,8 @@ export const NOTE = defineKind<NoteArgs, Shown>({
   basis: async () => null,
   steps: (p, x) => [p.args.note_id
     ? { name: 'done', run: async () => {
-      const r = await updateOnce(x.db, 'customer_notes', p.args.note_id!, { done_at: new Date().toISOString() }, null);
-      return r.ok ? { ok: true, rows: { customer_notes: [r.row] } } : (r.code === 'changed' ? { ok: true } : r);
+      const r = await updateOnce(x.db, 'customer_notes', p.args.note_id!, { done_at: new Date().toISOString() }, null, (row) => row.done_at != null);
+      return r.ok ? { ok: true, rows: { customer_notes: [r.row] } } : r;
     } }
     : { name: 'note', run: async (op) => {
       const r = await insertOnce(x.db, 'customer_notes', { id: op, customer_id: p.args.customer_id, body: p.args.body, remind_on: p.args.remind_on });

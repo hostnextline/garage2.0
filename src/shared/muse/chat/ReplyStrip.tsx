@@ -38,6 +38,13 @@ const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCa
 type Drafted = Extract<DraftAnswer, { status: 'draft' }>;
 type View = { kind: 'idle' } | { kind: 'offer' } | { kind: 'asking' } | { kind: 'draft'; a: Drafted } | { kind: 'stop' } | { kind: 'error'; why: string };
 
+/** the words Muse last put in a conversation's box. The window keeps its box when it is reduced or closed and the strip
+    is drawn again: these words stay Muse's, not the person's, so a newer draft replaces them (review-chats F6) */
+const putByMuse = new Map<string, string>();
+const keyOf = (t: ChatTarget): string => t.customerId ?? t.phone ?? '';
+/** forgets them (sign-out) */
+export function forgetMuseWords(): void { putByMuse.clear(); }
+
 /** a flag still in the words about to go (the person did not fix it) */
 export function stillThere(f: Flag, words: string): boolean {
   return f.flag === 'long' ? words.length > 480 : fold(words).includes(fold(f.words));
@@ -61,6 +68,9 @@ function Strip(p: { target: ChatTarget; api: SlotApi }) {
   live.current = p.api;
   const asked = useRef(0);
   const alive = useRef(true);
+  /** « Écrit par Muse » and the flags, and the card: the small window's body scrolls to them (review-app F5) */
+  const notes = useRef<HTMLDivElement>(null);
+  const cardBox = useRef<HTMLDivElement>(null);
 
   /** asks the draft (on opening, « Refaire », « C'est qui ? » answered); only the latest answer is drawn */
   const draftNow = async (o: { again?: boolean; pick?: string } = {}) => {
@@ -79,10 +89,13 @@ function Strip(p: { target: ChatTarget; api: SlotApi }) {
   };
   const show = (r: DraftAnswer) => {
     if (r.status === 'draft') {
-      const before = draft.current;
+      const before = draft.current?.words ?? putByMuse.get(keyOf(target)) ?? null;
       draft.current = { id: r.id, words: r.words, flags: r.flags, warned: false };
       const box = live.current.text.trim();
-      if (!box || (before && box === before.words.trim())) live.current.setText(r.words);
+      if (!box || (before != null && box === before.trim())) {
+        live.current.setText(r.words);
+        putByMuse.set(keyOf(target), r.words);
+      }
       setCard(r.card);
       setView({ kind: 'draft', a: r });
     } else if (r.status === 'who') { setCard(r.card); setView({ kind: 'idle' }); }
@@ -123,6 +136,7 @@ function Strip(p: { target: ChatTarget; api: SlotApi }) {
     const d = draft.current;
     if (!d || status !== 'sent') return;
     draft.current = null;
+    putByMuse.delete(keyOf(target));
     setView({ kind: 'idle' });
     void chatSent(d.id, words).catch(() => undefined);
   };
@@ -133,6 +147,7 @@ function Strip(p: { target: ChatTarget; api: SlotApi }) {
     if (!d) return;
     if (live.current.text.trim() === d.words.trim()) live.current.setText('');
     draft.current = null;
+    putByMuse.delete(keyOf(target));
     setView({ kind: 'idle' });
     void chatIgnore(d.id).catch(() => undefined);
   };
@@ -141,6 +156,7 @@ function Strip(p: { target: ChatTarget; api: SlotApi }) {
     if (!d) return;
     if (live.current.text.trim() === d.words.trim()) live.current.setText('');
     draft.current = null;
+    putByMuse.delete(keyOf(target));
     setCard(null);
     setView({ kind: 'idle' });
     void chatIgnore(d.id).catch(() => undefined);
@@ -178,6 +194,10 @@ function Strip(p: { target: ChatTarget; api: SlotApi }) {
     if (auto) void draftNow(); else setView({ kind: 'offer' });
   }, [last?.id]);
 
+  // a draft arrived: its warning line and flags come into view, above the box (the messages stay above them)
+  const shownId = view.kind === 'draft' ? view.a.id : null;
+  useEffect(() => { if (shownId) notes.current?.scrollIntoView?.({ block: 'nearest' }); }, [shownId]);
+
   const owner = !!me.value?.owner;
   const pilotOn = (settings.value.muse?.chat?.auto?.mode ?? 'off') !== 'off';
   if (view.kind === 'idle' && !card && !pilot) return null;
@@ -199,11 +219,13 @@ function Strip(p: { target: ChatTarget; api: SlotApi }) {
       )}
       {view.kind === 'draft' && (
         <>
-          {view.a.replaced && <p class="small muted muse-reply-line" data-testid="muse-reply-replaced">{t('museChat.replaced')}</p>}
-          <p class="small muted muse-reply-line" data-testid="muse-reply-written">{t('museChat.written')}</p>
-          {view.a.flags.length > 0 && (
-            <ul class="muse-reply-flags" data-testid="muse-reply-flags">{view.a.flags.map((f) => <li key={`${f.flag}|${f.words}`}>{flagWords(f)}</li>)}</ul>
-          )}
+          <div class="muse-reply-notes" ref={notes}>
+            {view.a.replaced && <p class="small muted muse-reply-line" data-testid="muse-reply-replaced">{t('museChat.replaced')}</p>}
+            <p class="small muted muse-reply-line" data-testid="muse-reply-written">{t('museChat.written')}</p>
+            {view.a.flags.length > 0 && (
+              <ul class="muse-reply-flags" data-testid="muse-reply-flags">{view.a.flags.map((f) => <li key={`${f.flag}|${f.words}`}>{flagWords(f)}</li>)}</ul>
+            )}
+          </div>
           {view.a.asks && (
             <p class="small muse-reply-line" data-testid="muse-reply-asks">
               {t(`museChat.asks.${view.a.asks.kind}`, { day: longDay(view.a.asks.day, lang.value) })}{' '}
@@ -213,11 +235,12 @@ function Strip(p: { target: ChatTarget; api: SlotApi }) {
           <div class="muse-reply-actions">
             <Button size="sm" variant="ghost" icon={<RotateCcw size={16} />} onClick={() => void draftNow({ again: true })} data-testid="muse-reply-again">{t('museChat.again')}</Button>
             <Button size="sm" variant="ghost" icon={<X size={16} />} onClick={ignore} data-testid="muse-reply-ignore">{t('museChat.ignore')}</Button>
+            {card && <Button size="sm" variant="ghost" onClick={() => cardBox.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' })} data-testid="muse-reply-see-card">{t('museChat.seeCard')}</Button>}
           </div>
         </>
       )}
       {view.kind === 'stop' && !card && <p class="small muted muse-reply-line" data-testid="muse-reply-stop">{t('museChat.stopInfo')}</p>}
-      {card && <MuseCard card={card} onWho={(id) => void draftNow({ pick: id })} onCard={onCard} />}
+      {card && <div class="muse-reply-card" ref={cardBox}><MuseCard card={card} onWho={(id) => void draftNow({ pick: id })} onCard={onCard} /></div>}
     </div>
   );
 }

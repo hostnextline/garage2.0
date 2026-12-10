@@ -49,3 +49,7 @@
 .muse-order-stops .is-moved { font-weight: 560; }
 .muse-late { color: var(--warn); }
 @media (max-width: 420px) { .muse-order-maps { grid-template-columns: 1fr; } }
+
+/* a phone: the cards' small buttons (« Plein écran », « Voir sur la carte », the other moments, « Appeler »…) and the
+   strip's are 48 px tall like every button a finger taps (docs/DESIGN.md; review-app F12) */
+@media (max-width: 959px) { .muse-cv .btn-sm, .muse-reply .btn-sm { min-height: var(--tap, 48px); } }

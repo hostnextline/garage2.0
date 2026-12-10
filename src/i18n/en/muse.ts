@@ -78,6 +78,7 @@ export const muse: typeof fr = {
   folded: 'Your conversation with Muse is waiting.',
   backToMuse: 'Back to Muse',
   hideBanner: 'Hide this message',
+  partBroken: 'This part can’t be shown. Ask Muse again, or open Muse again.',
 
   log: {
     lead: 'The questions asked to Muse and the actions done with Muse, by the whole team. Only the owners see them.',

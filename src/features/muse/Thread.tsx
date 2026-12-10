@@ -11,7 +11,7 @@ import { MuseCard } from '../../shared/muse/cards/MuseCard';
 import { t, lang } from '../../lib/i18n';
 import { clock, minuteOf } from '../../lib/dates';
 import { errorMessage } from '../../lib/errors';
-import { Button, toast } from '../../ui';
+import { Button, ErrorBoundary, toast } from '../../ui';
 import { Markdown } from './markdown';
 import { turns, live, busy, retry, cardChanged, cardFollows, type Turn } from './session';
 import { speak, canSpeak } from './speech';
@@ -99,7 +99,10 @@ function Answer(p: { turn: Turn; who: Reader; now: number; last: boolean }) {
       {turn.answer && <Markdown text={turn.answer} />}
       {turn.cards.map((c, i) => (
         <div key={cardKey(c, i)} class="muse-card" data-testid="muse-card">
-          <MuseCard card={c} onCard={cardChanged} onFollow={(f) => cardFollows(c, f)} />
+          {/* a card the app cannot draw says so; it never takes the panel and ✨ away (review-app F9) */}
+          <ErrorBoundary name="muse:card" fallback={() => <p class="small muted" data-testid="muse-part-broken">{t('muse.partBroken')}</p>}>
+            <MuseCard card={c} onCard={cardChanged} onFollow={(f) => cardFollows(c, f)} />
+          </ErrorBoundary>
         </div>
       ))}
       {status && <p class="muse-status" role="status" data-testid="muse-status">{status}</p>}

@@ -85,9 +85,12 @@ export const museCards: typeof fr = {
     text: '{name} will get the confirmation text',
     noText: 'No text: {why}',
     place: 'Appointment address',
-    placeNeeded: 'Choose the address: the exact time comes with it, then « Book ».',
+    placeNeeded: 'Choose the address: the exact time comes with it, then “Book”.',
     dupe: 'Already on file: {name}',
     useDupe: 'Use this customer',
+    whoFor: 'Who is it for?',
+    orNew: 'Or a new customer:',
+    pickCar: 'Which car?',
     problemIs: 'Problem: {text}',
     notesIs: 'Notes: {text}'
   },

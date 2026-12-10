@@ -32,7 +32,9 @@ import { bothKinds, kindOf } from './vehicles';
 export interface PreviewAsk extends Spot { when: string; exclude?: string | null;
   /** « Déplacer » to that very minute (`eta`, « exact move »): the appointment on `truckId` at that time, no place in the
       route said (no number, no strip of stops), the exact move's own words (merge-main review M-1) */
-  exact?: boolean }
+  exact?: boolean;
+  /** the stop's own words on the map and the strip (a Muse card moving Jean: « Jean T. »); default « Nouveau rendez-vous » */
+  label?: string }
 /** a stop of the route the appointment joins, as the strip under the map says it */
 export interface StripStop { id: string; n: number | string; name: string; done: boolean; fresh: boolean }
 
@@ -72,7 +74,7 @@ function useRouteDay(a: PreviewAsk, when = false) {
   const markers: MapMarker[] = [];
   const lines: MapLine[] = [];
   const newMk = (n: number | string): MapMarker => ({ id: NEW_STOP, kind: 'job', lat: a.lat, lng: a.lng, color: NEW_STOP_COLOR, number: n, active: true,
-    label: t('booking.preview.newLabel'), sub: when ? a.when : undefined, title: t('booking.preview.newLabel') });
+    label: a.label || t('booking.preview.newLabel'), sub: when ? a.when : undefined, title: a.label || t('booking.preview.newLabel') });
   const homeMk = (): MapMarker | null => (after.home ? { id: 'from', kind: 'home', lat: after.home.lat, lng: after.home.lng, label: after.home.label || t('booking.preview.start'), title: after.home.address || '' } : null);
   /* switch on with the server's order: each stop keeps its place in the server's route; a stop the route does not name
      has no number (never above « sur N », review-moments L2) */
@@ -131,7 +133,7 @@ function useRouteDay(a: PreviewAsk, when = false) {
     adds = added ? t('booking.preview.addsRoad', { km: fmtKm(added.km, l), d: duration(added.minutes, l) }) : t('booking.preview.addsUnknown');
   } else alone = true;
   // the stops of the route the appointment joins, in its order, numbered as on the map
-  const strip: StripStop[] = trA && mine ? trA.stops.map((s) => ({ id: s.id, n: numberOf(s), name: s.id === NEW_STOP ? t('booking.preview.newLabel') : s.name, done: s.done, fresh: s.id === NEW_STOP })) : [];
+  const strip: StripStop[] = trA && mine ? trA.stops.map((s) => ({ id: s.id, n: numberOf(s), name: s.id === NEW_STOP ? a.label || t('booking.preview.newLabel') : s.name, done: s.done, fresh: s.id === NEW_STOP })) : [];
   return { markers, lines, stop, dayLine, adds, alone, note, on, exact, color: trA?.color, strip };
 }
 

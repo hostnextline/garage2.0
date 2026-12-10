@@ -20,7 +20,7 @@ import {
   OFFERS, areaOf, minutesOf, momentsOf, plannerRows, pointOf, serviceAsks, servicesOf, stillOffered,
   type Ask, type MomentsArgs, type MomentsPreview, type Point, type ServiceLine
 } from '../book/moments.ts';
-import { gateFor, insertOnce, office, rpcStep } from './common.ts';
+import { gateFor, insertOnce, office, ownCar, rpcStep } from './common.ts';
 import { badArgs, refuse, isUuid, isDay, str, int, can, hasRole, nameOf } from '../read/common.ts';
 
 /* ———————————— what is kept ———————————— */
@@ -45,11 +45,15 @@ export interface BookingArgs extends Omit<MomentsArgs, 'point'> {
   place_needed: boolean;
   /** the moments the draft offered (two of them as chips) */
   offers: CardMoment[];
+  /** no customer was named (an area): the card asks « Pour qui ? » (review-app F2); a chat's never does */
+  choose_customer?: boolean;
 }
 /** a booking's preview (the card's facts, read as the person) */
 export interface BookingPreview {
   customer: { id: string; name: string } | null; first_name: string; off: string | null; dupes: { id: string; name: string }[];
   car: CardCar | null; services: CardService[]; total_cents: number | null; moment: CardMoment | null; others: CardMoment[];
+  /** the customer's cars to choose from (several, none chosen) */
+  cars: CardCar[];
   /** the moment still offered at that point (null: not asked yet, no point until an address is picked) */
   offered: boolean | null; choices: { choice: 'force' }[]; place: CardPlaceField | null;
 }
@@ -66,6 +70,18 @@ async function customerOf(me: Caller, id: string): Promise<Row> {
   if (error) throw error;
   if (!data) fail('not_found', 'Ce client n’existe plus (ou tu n’y as pas accès).', 404);
   return data as Row;
+}
+/** the customer's cars as the person sees them, oldest first */
+async function carsOf(me: Caller, customerId: string): Promise<CardCar[]> {
+  const { data, error } = await me.db.from('vehicles').select('id, year, make, model, vin').eq('customer_id', customerId)
+    .is('deleted_at', null).order('created_at').limit(20);
+  if (error) throw error;
+  return ((data ?? []) as Row[]).map((v) => ({ vehicle_id: v.id, year: v.year ?? null, make: v.make ?? '', model: v.model ?? '', vin: v.vin ?? null }));
+}
+/** the customer's ONLY car, as the booking screen picks it by itself (src/features/booking/draft.ts), else null */
+export async function onlyCar(me: Caller, customerId: string): Promise<string | null> {
+  const cars = await carsOf(me, customerId);
+  return cars.length === 1 ? cars[0].vehicle_id : null;
 }
 /** files already holding this number or this name (« Déjà au dossier : {nom} » + « Utiliser ce client ») */
 async function dupesOf(me: Caller, c: NewCustomer): Promise<{ id: string; name: string }[]> {
@@ -109,18 +125,18 @@ export async function momentNow(me: Caller, a: BookingArgs, lang: Lang): Promise
   return found ? { offered: true, moment: { ...found, n: 0, flex: m.flex, ...(m.flex ? { win_start: null, win_end: null } : {}) } } : { offered: false, moment: fallback };
 }
 
-/** the card's facts, as the person (§7.5 « Preview ») */
-async function previewOf(a: BookingArgs, x: PreviewCtx): Promise<{ preview: BookingPreview; basis: unknown }> {
+/** the card's facts, as the person (§7.5 « Preview »); `force`: « Réserver quand même » may be offered (a chat's
+    booking never: §21.2, review-server F7) */
+async function previewOf(a: BookingArgs, x: PreviewCtx, force: boolean): Promise<{ preview: BookingPreview; basis: unknown }> {
   const s = await settings();
   const cu = a.customer_id ? await customerOf(x.me, a.customer_id) : null;
   const nc = cu ? null : a.new_customer;
   let car: CardCar | null = null;
   if (a.vehicle_id) {
-    const { data, error } = await x.me.db.from('vehicles').select('id, year, make, model, vin').eq('id', a.vehicle_id).is('deleted_at', null).maybeSingle();
-    if (error) throw error;
-    if (!data) fail('not_found', 'Cette auto n’est plus au dossier.', 404);
-    car = { vehicle_id: data.id, year: data.year ?? null, make: data.make ?? '', model: data.model ?? '', vin: data.vin ?? null };
+    const v = await ownCar(x.me, a.vehicle_id, a.customer_id);
+    car = { vehicle_id: v.id, year: v.year ?? null, make: v.make ?? '', model: v.model ?? '', vin: v.vin ?? null };
   } else if (a.car) car = { vehicle_id: null, ...a.car };
+  const cars = cu && !car ? await carsOf(x.me, cu.id) : [];
   const services = a.services.map((l): CardService => ({ service_id: l.service_id, name: l.name, qty: l.qty, unit_cents: l.unit_cents }));
   const priced = a.services.every((l) => l.unit_cents != null);
   const now = await momentNow(x.me, a, x.lang);
@@ -130,12 +146,12 @@ async function previewOf(a: BookingArgs, x: PreviewCtx): Promise<{ preview: Book
     first_name: String((cu ? cu.first_name : nc?.first_name) ?? '').trim().split(/\s+/)[0] ?? '',
     off: textOff(s, cu ? cu.sms_ok !== false : true, cu ? (cu.phone || null) : (nc?.phone ?? null)),
     dupes: nc ? await dupesOf(x.me, nc) : [],
-    car, services, total_cents: priced ? a.services.reduce((t, l) => t + Math.round(l.qty * (l.unit_cents ?? 0)), 0) : null,
+    car, cars: cars.length > 1 ? cars : [], services, total_cents: priced ? a.services.reduce((t, l) => t + Math.round(l.qty * (l.unit_cents ?? 0)), 0) : null,
     moment: now.moment,
     others: a.offers.filter((o) => !a.moment || !(o.day === a.moment.day && o.block === a.moment.block && o.win_start === a.moment.win_start)).slice(0, 2),
     offered: now.offered,
-    // « Réserver quand même » (a full moment): owner and office, as book_job allows (§7.5)
-    choices: now.offered === false && office(x.me.access) ? [{ choice: 'force' }] : [],
+    // « Réserver quand même » (a full moment): owner and office, as book_job allows (§7.5); never in a chat
+    choices: force && now.offered === false && office(x.me.access) ? [{ choice: 'force' }] : [],
     place: needed ? { required: true, prefill: a.prefill, picked: a.place } : null
   };
   return { preview, basis: { offered: now.offered, customer: cu?.updated_at ?? null } };
@@ -161,7 +177,8 @@ function bookingCard(p: Proposal<BookingArgs, BookingPreview>): BookingCard {
     : null;
   const moment = v.moment ?? { n: 0, day: '', block: null, win_start: null, win_end: null, flex: false, kind: null, add_min: null, unmeasured: false, best: false, ask: null };
   return {
-    ...baseOf(p), type: 'booking', customer: v.customer, new_customer: nc, dupes: v.dupes, car: v.car, services: v.services,
+    ...baseOf(p), type: 'booking', customer: v.customer, new_customer: nc, dupes: v.dupes,
+    ...(a.choose_customer && !v.customer ? { choose_customer: true } : {}), car: v.car, ...(v.cars?.length ? { cars: v.cars } : {}), services: v.services,
     total_cents: v.total_cents, moment, offered: v.offered, others: v.others, place: v.place, area: a.area ?? null,
     text: { first_name: v.first_name, off: v.off }, problem: a.problem, notes: a.notes
   };
@@ -250,7 +267,16 @@ async function pick(p: Proposal<BookingArgs, any>, n: number, x: PreviewCtx): Pr
   const moment: Moment = { day: still.day, block: still.block ?? 'day', win_start: still.win_start, win_end: still.win_end, flex: false, kind: still.kind, truck: still.ask?.truckId ?? null };
   // a moments draft holds who, where and the work; the booking's own fields start empty
   const blank = { new_customer: null, vehicle_id: null, car: null, problem: null, notes: null, place: null, place_needed: false };
-  return { args: { ...blank, ...a, moment, offers, place_needed: a.place_needed || a.point.source === 'area' } };
+  const args: BookingArgs = { ...blank, ...a, moment, offers, place_needed: a.place_needed || a.point.source === 'area' };
+  // the customer's only car, as the booking screen takes it (review-app F4)
+  if (args.customer_id && !args.vehicle_id) args.vehicle_id = await onlyCar(x.me, args.customer_id);
+  // nobody named (« une place à Laval »): the card asks « Pour qui ? », a file or the « Nouveau client » fields
+  // (review-app F2); a chat's booking is for its conversation's customer, set by the chat
+  if (!args.customer_id && !args.new_customer && p.kind === 'booking') {
+    args.new_customer = { first_name: '', last_name: null, company: null, lang: x.lang === 'en' ? 'en' : 'fr', phone: null, to_check: false };
+    args.choose_customer = true;
+  }
+  return { args };
 }
 /** a place picked, new-customer fields typed, a file of « Déjà au dossier » used (§5.1 revise) */
 async function revise(p: Proposal<BookingArgs, any>, patch: Record<string, unknown>, x: PreviewCtx): Promise<BookingArgs> {
@@ -273,12 +299,21 @@ async function revise(p: Proposal<BookingArgs, any>, patch: Record<string, unkno
     a.new_customer = nc;
   }
   if (f?.car) a.car = carOf(f.car);
-  // « Utiliser ce client »: one of the dupes shown, read again as the person
+  // « Utiliser ce client » (one of the dupes shown) or « Pour qui ? » (a file picked): read again as the person; his only
+  // car; his own address when the moments were for an area and none was picked
   if (isUuid(patch.customer_id)) {
+    if (p.kind !== 'booking' && !a.new_customer) fail('bad_args', 'Le client de cette réservation ne change pas ici.', 400);
     const cu = await customerOf(x.me, String(patch.customer_id));
-    a.customer_id = cu.id; a.new_customer = null;
-    if (!a.place && typeof cu.lat === 'number' && typeof cu.lng === 'number') a.point = { source: 'customer', lat: cu.lat, lng: cu.lng, label: null };
+    const area = !a.point || a.point.source === 'area';
+    a.customer_id = cu.id; a.new_customer = null; a.choose_customer = false; a.car = null;
+    a.vehicle_id = await onlyCar(x.me, cu.id);
+    if (!a.place && typeof cu.lat === 'number' && typeof cu.lng === 'number') {
+      a.point = { source: 'customer', lat: cu.lat, lng: cu.lng, label: null };
+      if (area) a.place_needed = false;
+    }
   }
+  // a car of his picked on the card
+  if (isUuid(patch.vehicle_id)) a.vehicle_id = (await ownCar(x.me, String(patch.vehicle_id), a.customer_id)).id;
   return a;
 }
 /** a place picked in the card: an address and its position (the app's AddressField) */
@@ -310,12 +345,22 @@ function carOf(v: unknown): NewCar | null {
 export function bookingKind(kind: ProposalKind): KindDef<BookingArgs, any> {
   return {
     kind,
-    preview: previewOf,
+    preview: (a, x) => previewOf(a, x, kind === 'booking'),
     async basis(p, x) {
-      if (p.preview?.place?.required && !p.args.place) fail('no_position', 'Choisis l’adresse du rendez-vous avant de réserver.', 400);
+      const a = p.args;
+      if (p.preview?.place?.required && !a.place) fail('no_position', 'Choisis l’adresse du rendez-vous avant de réserver.', 400);
+      // nobody to book for (« Pour qui ? » not answered): the card stays, « Réserver » waits (review-app F2)
+      if (!a.customer_id && !(a.new_customer?.first_name ?? '').trim()) fail('no_customer', 'Choisis le client (ou écris son nom) avant de réserver.', 400);
       const b = (p.basis ?? {}) as { offered?: boolean | null; customer?: string | null };
-      if (p.args.customer_id) await customerOf(x.me, p.args.customer_id);
-      const now = await momentNow(x.me, p.args, x.lang);
+      if (a.customer_id) await customerOf(x.me, a.customer_id);
+      // the car is still his (review-server F3)
+      if (a.vehicle_id) await ownCar(x.me, a.vehicle_id, a.customer_id);
+      // a new customer's name or number typed on the card that a file already holds: shown before anything is made
+      if (a.new_customer && !(p.preview?.dupes ?? []).length) {
+        const d = await dupesOf(x.me, a.new_customer);
+        if (d.length) return (x.lang === 'en' ? 'Already on file: ' : 'Déjà au dossier : ') + d.map((r) => r.name).join(', ');
+      }
+      const now = await momentNow(x.me, a, x.lang);
       return b.offered === true && now.offered === false ? MOMENT_GONE[x.lang] : null;
     },
     steps: steps as KindDef<BookingArgs, any>['steps'],
@@ -409,11 +454,13 @@ export const proposeBooking: Tool = {
       else if ((got.refusal.model as { code?: string }).code !== 'no_position') return got.refusal;
     }
     const kind = (args.kind === 'car' || args.kind === 'truck' ? args.kind : draft?.args.kind ?? null) as VehicleKind | null;
+    // the car named (the preview refuses another customer's: review-server F3), else the customer's only one
+    const vehicle_id = isUuid(args.vehicle_id) ? String(args.vehicle_id) : customer_id ? await onlyCar(ctx.me, customer_id) : null;
     const a: BookingArgs = {
       customer_id, job_id: null, services: sv.lines, duration: minutesOf(sv.lines, null), need: sv.lines.some((l) => l.needs_machine), kind,
       point, from: moment.day, days: 1, day: moment.day,
       area: draft?.args.area ?? (point ? areaOf(point) : null),
-      new_customer: nc, vehicle_id: isUuid(args.vehicle_id) ? String(args.vehicle_id) : null, car: nc ? carOf(ncRaw?.car) : null,
+      new_customer: nc, vehicle_id, car: nc ? carOf(ncRaw?.car) : null,
       problem: str(args.problem, 500), notes: str(args.notes, 500), moment,
       place: null, place_needed: args.here === true || !point || point.source === 'area', prefill: addressWords([ctx.question.text]),
       offers: draft?.preview?.offers ?? []

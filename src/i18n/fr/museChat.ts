@@ -6,6 +6,7 @@ export const museChat = {
   written: 'Écrit par Muse : relis avant d’envoyer',
   again: 'Refaire',
   ignore: 'Ignorer',
+  seeCard: 'Voir la carte ↓',
   replaced: 'Réponse remplacée : le client a écrit depuis',
   pilotAnswers: 'Muse (auto) répond…',
   pilotMaybe: 'Muse (auto) vient peut-être de répondre à ce client. Envoyer quand même ?',
@@ -122,8 +123,6 @@ export const museChat = {
     services: 'Ses services',
     servicesAll: 'Tous les services à prix fixe',
     sign: 'Sa signature',
-    save: 'Enregistrer',
-    saved: 'Pilote automatique enregistré.',
     bad: 'L’heure de fin doit venir après l’heure de début, et au moins un jour.'
   }
 };

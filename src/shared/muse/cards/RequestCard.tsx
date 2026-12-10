@@ -2,12 +2,21 @@
    verbatim, Muse's summary (editable: `revise`), the screen, the screenshots kept. « Envoyer au développeur » ·
    « Annuler ». A note added to a request already sent says so. */
 import { useState } from 'preact/hooks';
-import { t } from '../../../lib/i18n';
+import { t, tMaybe } from '../../../lib/i18n';
 import { Button, Textarea } from '../../../ui';
 import type { RequestCard as RequestCardT } from '../cardTypes';
 import { actionable } from './state';
 import { CardShell, StateLine, Actions } from './parts';
 import type { CardFlow } from './useCard';
+
+/** the screen of a request in the app's words (« #/book » → « Réserver », « #/agenda/… » → « Agenda »); a screen the
+    menu does not name stays as its address (review-app F12) */
+export function screenName(path: string): string {
+  const first = (/^#?\/?([a-z-]*)/.exec(path)?.[1] ?? '');
+  const key = first === 'book' ? 'shell.book' : `shell.nav.${({ '': 'today', customer: 'customers', invoice: 'invoices', quote: 'quotes' } as Record<string, string>)[first] ?? first}`;
+  const w = tMaybe(key);
+  return typeof w === 'string' ? w : path;
+}
 
 export function RequestCardView(p: { flow: CardFlow }) {
   const f = p.flow;
@@ -27,7 +36,7 @@ export function RequestCardView(p: { flow: CardFlow }) {
           ? <p style={{ margin: 0, whiteSpace: 'pre-wrap' }} data-testid="muse-request-summary">{c.note || c.summary}</p>
           : <Textarea value={summary} onValue={setSummary} rows={5} maxLength={4000} data-testid="muse-request-summary-edit" />}
       </div>
-      {c.screen && <p class="small muted" style={{ margin: 0 }}>{t('museCards.request.screen', { screen: c.screen })}</p>}
+      {c.screen && <p class="small muted" style={{ margin: 0 }}>{t('museCards.request.screen', { screen: screenName(c.screen) })}</p>}
       {c.shots > 0 && <p class="small muted" style={{ margin: 0 }} data-testid="muse-request-shots">{t('museCards.request.shots', { n: c.shots })}</p>}
       <StateLine phase={f.phase} card={c} local={f.local} />
       {live && (

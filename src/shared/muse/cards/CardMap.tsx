@@ -14,9 +14,9 @@ import { useHover, useFinePointer, HOVER_MS } from '../../moment/hooks';
 import type { CardArea, CardAsk } from '../cardTypes';
 
 /** the server's ask, with the stop's name and address from the phone's copy (§8.3) */
-export function previewAsk(a: CardAsk, name: string, address: string): PreviewAsk {
+export function previewAsk(a: CardAsk, name: string, address: string, label?: string): PreviewAsk {
   return { day: a.day, block: a.block, truckId: a.truckId, lat: a.lat, lng: a.lng, name, address, when: a.when,
-    eta: a.eta ?? null, exact: !!a.exact, exclude: a.exclude ?? null, row: a.row ?? null };
+    eta: a.eta ?? null, exact: !!a.exact, exclude: a.exclude ?? null, row: a.row ?? null, ...(label ? { label } : {}) };
 }
 
 /** may this person see a card's map, and is it only his truck's */
@@ -26,14 +26,15 @@ export function mapAccess(): 'none' | 'own' | 'all' {
 }
 
 /** `day`: the day of an area's moment (its map is that day's routes with the area's pin) */
-export function CardMap(p: { ask: CardAsk | null; area?: CardArea | null; day?: string | null; name?: string; address?: string; height?: number }) {
+/** `label`: the stop's own words on the map (a move: the customer), else « Nouveau rendez-vous » */
+export function CardMap(p: { ask: CardAsk | null; area?: CardArea | null; day?: string | null; name?: string; label?: string; address?: string; height?: number }) {
   const [full, setFull] = useState(false);
   const fine = useFinePointer();
   const hov = useHover<true>(HOVER_MS, fine && !!p.ask && !p.area);
   const access = mapAccess();
   if (!p.ask && !(p.area && p.day)) return null;
   if (access === 'none') return <p class="small muted" style={{ margin: 0 }} data-testid="muse-map-none">{t('museCards.map.noAccess')}</p>;
-  const ask = p.ask ? previewAsk(p.ask, p.name || '', p.address || '') : null;
+  const ask = p.ask ? previewAsk(p.ask, p.name || '', p.address || '', p.label) : null;
   const pin = p.area ? { label: t('museCards.map.area', { label: p.area.label }), lat: p.area.lat, lng: p.area.lng } : null;
   const day = p.ask?.day ?? p.day ?? null;
   return (

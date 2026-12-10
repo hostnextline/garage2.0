@@ -30,7 +30,8 @@ export function ActionCardView(p: { flow: CardFlow }) {
     <CardShell type="action" id={c.id} title={c.title}>
       <LineList lines={c.lines} />
       <WarningList warnings={c.warnings} />
-      {c.ask && <CardMap ask={c.ask} name={name} address={c.place?.picked?.address || j?.address || ''} />}
+      {/* a move: the stop on the map is the customer moved, never « Nouveau rendez-vous » (review-app F12) */}
+      {c.ask && <CardMap ask={c.ask} name={name} label={c.kind === 'move' && name ? name : undefined} address={c.place?.picked?.address || j?.address || ''} />}
       {c.place && (live || f.local.busy) && <PlaceField field={c.place} open={live} onPlace={(place) => void f.revise({ place })} />}
       {c.message && (
         <div class="muse-card-message stack" data-testid="muse-card-message">

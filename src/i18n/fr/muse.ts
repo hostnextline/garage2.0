@@ -80,6 +80,7 @@ export const muse = {
   folded: 'Ta conversation avec Muse t’attend.',
   backToMuse: 'Revenir à Muse',
   hideBanner: 'Cacher ce message',
+  partBroken: 'Cette partie ne s’affiche pas. Redemande à Muse, ou rouvre Muse.',
 
   // « Questions de l’équipe » (les propriétaires)
   log: {

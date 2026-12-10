@@ -499,8 +499,10 @@ screen), `packs.ts` (≤ 16 tools a request, whole packs: the core 6, then the a
 question's words, the generic verbs (« ajoute »…), the screen's pack last; `more_tools` adds one next round), `scrub.ts`, `columns.ts`, `taint.ts`, `tools/gates.ts`,
 `chat/lint.ts`, `pilot/caps.ts`, `ops.ts`, `words.ts`. What reaches Meta: each tool's `model` part only (`card` goes to the
 app), cut to `columns.ts`' lists, walked by `scrub.ts` (numbers, e-mails, streets, postal codes, positions, links, tokens →
-« [téléphone] », « [adresse] »…; uuids kept: the model passes them back), and marked tainted by any free text the person
-did not write (`taint.ts`: then at most one proposal, on a target the person named, never certain kinds). Tools:
+« [téléphone] », « [adresse] »…, Montréal's « 4500 Papineau » with no street type too; uuids kept: the model passes them
+back), and marked tainted by any free text the person did not write (`taint.ts`: then at most one proposal, on a target
+the person named, never certain kinds; a question inherits the taint of the turns its history replays, kept on
+`muse_questions.taint`). Tools:
 `tools/read/*` (19 reading tools), `tools/app.ts` (`open_screen`, `show`: the server builds the `#/…` address, the app's
 `nav.ts` checks it again), `tools/act/*` (the `propose_*` kinds), `tools/book/{moments,area}.ts` (`suggest_moments`; an
 area's point: our customers' median, else Photon with the area's words only), `tools/admin/{health,settings,requests}.ts`
@@ -524,14 +526,17 @@ requests and screenshots), `muse_leases` (one at a time), `muse_areas` (an area'
 is stored « Essai »), `ops_backup_runs.source` (nightly vs by hand). Backed up: the four first tables.
 
 **The app.** `src/features/muse/`: `host.tsx` (the ✨ button bottom right, its dot and red number; `<html>` classes
-`has-muse`, `muse-docked` (computer, panel open), `muse-sheet` (phone)), `MusePanel.tsx` (phone: a full-screen sheet that
-folds when Muse opens a screen; computer: docked right 420 px, the « Texto entrant » window stays beside it), `Thread.tsx`,
+`has-muse`, `muse-docked` (computer, panel open: the « Texto entrant » window sits left of it), `muse-push` (≥ 1 680 px:
+the page makes room; narrower the panel floats over the page's right side and the screens keep their layout; a card's
+« Modifier » folds it), `muse-sheet` (phone)), `MusePanel.tsx` (phone: a full-screen sheet that folds when Muse opens a
+screen; computer: docked right 420 px), `Thread.tsx`,
 `AskBox.tsx`, `markdown.tsx` (Preact nodes, never `innerHTML`), `stream.ts` (fetch + reader), `session.ts`, `photo.ts`
 (always redrawn as JPEG ≤ 1600 px: no EXIF), `speech.ts` (dictation, read aloud, « Envoi dans 3 s » on a phone),
 `nav.ts`, `where.ts`, `TeamLog.tsx` (« Questions de l'équipe »), `admin/Requests.tsx`, `pilot/PilotLog.tsx`. The cards and
 the strip in the conversations: `src/shared/muse/` (« Folders »). Réglages → « Muse » (`features/settings/MuseSection.tsx`,
 owners): on / off, the roles, the budget and the month's spend, « Réfléchir plus », « Sans confirmation », « Préparer la
-réponse quand j'ouvre un texto », and for Hassan's account « Pilote automatique ». « Modifier » on a card opens the app's own
+réponse quand j'ouvre un texto », and for Hassan's account « Pilote automatique » (part of the section's form: one
+« Enregistrer », the dot when not saved). « Modifier » on a card opens the app's own
 screen: `#/book?muse=<id>` (filled from `{action:'proposal'}`: `museFill` in `features/booking/draft.ts`),
 `#/job/<id>?do=move`, « Réorganiser la journée ». Words: `src/i18n/{fr,en}/{muse,museCards,museChat,museAdmin}.ts`.
 

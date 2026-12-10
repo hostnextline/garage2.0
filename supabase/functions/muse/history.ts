@@ -31,13 +31,13 @@ function cardOfRow(row: Record<string, unknown>): Card | null {
 /** this person's last 12 questions of this conversation, oldest first, for Meta (§5.3.2); the question being asked
     (`except`) left out; past tool results are never kept, so never replayed */
 export async function pastTurns(staffId: string, session: string, except: string): Promise<Turn[]> {
-  const { data, error } = await adminDb().from('muse_questions').select('id, question, answer, photos, created_at')
+  const { data, error } = await adminDb().from('muse_questions').select('id, question, answer, photos, taint, created_at')
     .eq('staff_id', staffId).eq('session', session).eq('actor', 'person').neq('id', except)
     .order('created_at', { ascending: false }).limit(12);
   if (error) throw error;
-  const rows = (data || []) as { id: string; question: string; answer: string | null; photos: number }[];
+  const rows = (data || []) as { id: string; question: string; answer: string | null; photos: number; taint: Turn['taint'] }[];
   const props = await proposalsOf(rows.map((r) => r.id));
-  return rows.reverse().map((r) => ({ question: r.question, answer: r.answer, photos: r.photos, proposals: props.get(r.id) ?? [] }));
+  return rows.reverse().map((r) => ({ question: r.question, answer: r.answer, photos: r.photos, proposals: props.get(r.id) ?? [], taint: r.taint ?? null }));
 }
 async function proposalsOf(ids: string[]): Promise<Map<string, { kind: string; id: string; status: string }[]>> {
   const out = new Map<string, { kind: string; id: string; status: string }[]>();

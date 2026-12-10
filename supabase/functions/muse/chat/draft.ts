@@ -23,7 +23,7 @@ import { callFn } from '../callfn.ts';
 import { addressWords } from '../words.ts';
 import { pointOf, servicesOf, minutesOf, plannerRows, momentsOf, offerWords, areaOf, daysAsked, type Ask, type MomentsArgs } from '../tools/book/moments.ts';
 import { isUuid, str, int } from '../tools/read/common.ts';
-import { stopLike, handOffOf, chatCfg, type ChatCfg } from '../pilot/caps.ts';
+import { optOut, handOffOf, chatCfg, type ChatCfg } from '../pilot/caps.ts';
 import { lint, type Flag } from './lint.ts';
 import {
   readProfile, rulesOf, factsOf, conversationOf, lintFacts, fillRdv, langOf, DRAFT_TOOLS,
@@ -204,11 +204,15 @@ export interface ChatState {
   moments: Proposal<any, any> | null;
   booked: boolean;
 }
-/** the live moments row of this number for this person (a previous draft's or run's, 24 h): its offers are still good */
-export async function lastMoments(staff: string, kind: ChatState['kind'], digits: string): Promise<Proposal<any, any> | null> {
-  const { data, error } = await adminDb().from('muse_actions').select('*').eq('staff_id', staff).eq('kind', kind)
-    .eq('target->>digits', digits).eq('status', 'draft').gt('expires_at', new Date().toISOString())
-    .order('created_at', { ascending: false }).limit(1);
+/** the live moments row of this number AND this customer for this person (a previous draft's or run's, 24 h): its offers
+    are still good. A number shared by two files has one per file (review-chats F1); the pilot's only once the reply that
+    carried them went (`target.sent`, review-chats F5) */
+export async function lastMoments(staff: string, kind: ChatState['kind'], digits: string, customer: string | null): Promise<Proposal<any, any> | null> {
+  let q = adminDb().from('muse_actions').select('*').eq('staff_id', staff).eq('kind', kind)
+    .eq('target->>digits', digits).eq('status', 'draft').gt('expires_at', new Date().toISOString());
+  q = customer ? q.eq('target->>customer_id', customer) : q.is('target->>customer_id', null);
+  if (kind === 'auto_booking') q = q.eq('target->>sent', 'true');
+  const { data, error } = await q.order('created_at', { ascending: false }).limit(1);
   if (error) throw error;
   const row = (data ?? [])[0] as Record<string, any> | undefined;
   return row ? proposalOf(row) : null;
@@ -358,11 +362,13 @@ async function targetOf(me: Caller, b: Body): Promise<{ digits: string; file: Ch
   return { digits, file: files.length === 1 ? files[0] : null, files };
 }
 
-/** this person's draft for this newest inbound (key: person, GoHighLevel's message id), still waiting */
-async function draftFor(staff: string, digits: string, basis: string): Promise<Proposal<ReplyArgs, null> | null> {
-  const { data, error } = await adminDb().from('muse_actions').select('*').eq('staff_id', staff).eq('kind', 'chat_reply')
-    .eq('target->>digits', digits).eq('basis->>message', basis).eq('status', 'proposed').gt('expires_at', new Date().toISOString())
-    .order('created_at', { ascending: false }).limit(1);
+/** this person's draft for this newest inbound and THIS customer (key: person, GoHighLevel's message id, the file: a
+    number shared by two files gets one draft per file, review-chats F1), still waiting */
+async function draftFor(staff: string, digits: string, customer: string | null, basis: string): Promise<Proposal<ReplyArgs, null> | null> {
+  let q = adminDb().from('muse_actions').select('*').eq('staff_id', staff).eq('kind', 'chat_reply')
+    .eq('target->>digits', digits).eq('basis->>message', basis).eq('status', 'proposed').gt('expires_at', new Date().toISOString());
+  q = customer ? q.eq('target->>customer_id', customer) : q.is('target->>customer_id', null);
+  const { data, error } = await q.order('created_at', { ascending: false }).limit(1);
   if (error) throw error;
   const row = (data ?? [])[0] as Record<string, any> | undefined;
   return row ? proposalOf<ReplyArgs, null>(row) : null;
@@ -414,15 +420,16 @@ async function draft(b: Body, at: number, req: Request): Promise<Response> {
   if (newest.dir !== 'in') return json({ ok: true, status: 'none', why: 'ours' } satisfies DraftAnswer);
   const replaced = await replaceOlder(me.id, t.digits, newest.id);
 
-  // STOP alone: no words, no model call, the STOP card (one for this person when none waits for him)
-  if (stopLike(newest.body)) {
+  // STOP alone, or the texts refused in other words: no words, no model call, the STOP card (one for this person when
+  // none waits for him)
+  if (optOut(newest.body)) {
     if (!t.file) return json({ ok: true, status: 'stop', card: null } satisfies DraftAnswer);
     const waiting = await stopWaiting(me.id, t.file.id)
       ?? (await stopCards({ file: t.file, owners: [me.id], group: await opOf(t.file.id, `stop:${newest.id}`), actor: 'draft', question_id: null, previewer: me }))[0] ?? null;
     return json({ ok: true, status: 'stop', card: waiting ? stopCard(waiting, t.file) : null } satisfies DraftAnswer);
   }
 
-  const had = await draftFor(me.id, t.digits, newest.id);
+  const had = await draftFor(me.id, t.digits, t.file?.id ?? null, newest.id);
   if (had && b.again !== true) return json(answerOf(had, await cardOfDraft(had.args.card_id), replaced));
   await mayDraft(me, t.digits, muse);
   const qid = crypto.randomUUID();
@@ -445,7 +452,7 @@ async function drafted(me: Caller, muse: MuseSettings, chat: ChatCfg, t: { digit
   const s: ChatState = {
     me, owner: { staff_id: me.id, actor: 'draft', question_id: qid, session: null, tainted, private: false }, kind: 'chat_booking',
     profile, digits: t.digits, inbound, contact: t.file ? null : await contactName(me, t.digits),
-    moments: await lastMoments(me.id, 'chat_booking', t.digits), booked: false
+    moments: await lastMoments(me.id, 'chat_booking', t.digits, t.file?.id ?? null), booked: false
   };
   const books = maysBook(me.access);
   const talk = await converse({
@@ -496,9 +503,17 @@ async function contactName(me: Caller, digits: string): Promise<string | null> {
     every 30 s, freed on close), so the pilot stays out; `pilot` = the pilot holds it now (« Muse (auto) répond… ») */
 async function hold(b: Body, req: Request): Promise<Response> {
   const { me, chat } = await who(req);
+  // only a conversation the person may answer (the conversation function's rule: a file they read; a number with no
+  // file, the owner): nobody else keeps the pilot out of a number, nor learns whether it texts it (review F6 / F8)
   let digits: string | null;
-  if (isUuid(b.customer_id)) digits = digitsOf((await fileOf(me.db, String(b.customer_id).toLowerCase()))?.phone);
-  else digits = digitsOf(String(b.phone ?? ''));
+  if (isUuid(b.customer_id)) {
+    const file = await fileOf(me.db, String(b.customer_id).toLowerCase());
+    if (!file) fail('not_found', 'Ce client n’existe plus (ou tu n’y as pas accès).', 404);
+    digits = digitsOf(file.phone);
+  } else {
+    digits = digitsOf(String(b.phone ?? ''));
+    if (digits && !me.access.owner && !(await filesOf(me.db, digits)).length) fail('chat_off', 'Seul le propriétaire répond à un numéro sans fiche.', 403);
+  }
   if (!digits) fail('no_phone', 'Ce numéro n’est pas complet.');
   if (b.hold === false) { await free(`chat:${digits}`, me.id); return json({ ok: true, held: false, pilot: false }); }
   const held = await take(`chat:${digits}`, me.id, HOLD_S);

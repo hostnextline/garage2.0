@@ -31,6 +31,8 @@ create table if not exists public.muse_questions (
   private boolean not null default false,        -- the admin's question that offered the `admin` pack (§22.4)
   outcome text, reason text, error text,         -- outcome: draft|who|none, or §21.5's; error: our code, never Meta's words
   tools jsonb not null default '[]', model text, effort text,
+  taint jsonb,                                   -- what its tools read that the person did not write {customer, others, quote}:
+                                                 -- the next turns of the conversation inherit it (§10.3; review F4)
   tokens_in int, tokens_cached int, tokens_out int, tokens_reasoning int, cost_micros int not null default 0,
   stop_at timestamptz, created_at timestamptz not null default now(), ended_at timestamptz);
 create index if not exists muse_questions_at on public.muse_questions (created_at desc);

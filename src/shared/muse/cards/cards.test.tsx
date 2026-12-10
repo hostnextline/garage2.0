@@ -29,6 +29,11 @@ vi.mock('../../places/AddressField', async (orig) => ({
   )
 }));
 
+// the customer picker: a button that picks the file C1 (the real one searches the phone's copy)
+vi.mock('../../customers/CustomerPicker', () => ({
+  CustomerPicker: (p: { onPick: (id: string | null) => void }) => <button data-testid="fake-customer-pick" onClick={() => p.onPick('C1')} />
+}));
+
 import { lang } from '../../../lib/i18n';
 import { access } from '../../../data/auth';
 import { replaceLocal, clearAll } from '../../../data/store';
@@ -85,6 +90,8 @@ describe('an `action` card: the server’s preview, the real map, the buttons it
     expect(q('muse-card-warnings')!.textContent).toContain('Denis sera en retard de 25 min');
     expect(q('muse-map')).toBeTruthy();
     expect(maps().some((m) => m.markers.some((k) => k.id === 'new-stop'))).toBe(true);
+    // the moved stop is the customer, never « Nouveau rendez-vous » (review-app F12)
+    expect(maps().at(-1)!.markers.find((k) => k.id === 'new-stop')).toMatchObject({ label: 'Jean T.' });
     expect(all('muse-card-actions')[0].textContent).toBe('ConfirmerModifierAnnuler');
     expect(q('muse-card-state')!.textContent).toBe('En attente de ta confirmation');
     expect(q('muse-card-taint')).toBeNull();
@@ -326,6 +333,29 @@ describe('the `booking` card (§7.5)', () => {
     await tap('muse-booking-use');
     expect(api.reviseCard).toHaveBeenCalledWith(ID, { customer_id: 'C9' });
   });
+  it('nobody named (« une place à Laval »): « Pour qui ? » — a file picked, or the « Nouveau client » fields; « Réserver » off until then (review-app F2)', async () => {
+    await show(booking({ customer: null, choose_customer: true, car: null, text: { first_name: '', off: 'no_phone' },
+      new_customer: { first_name: '', last_name: null, company: null, lang: 'fr', phone: null, to_check: false } }));
+    expect(q('muse-booking-who')!.textContent).toBe('Pour qui ?Ou un nouveau client :');
+    expect(q('muse-booking-new')).toBeTruthy();
+    expect((q('muse-booking-book') as HTMLButtonElement).disabled).toBe(true);
+    api.reviseCard.mockResolvedValue({ ok: true, card: booking() });
+    await tap('fake-customer-pick');
+    expect(api.reviseCard).toHaveBeenCalledWith(ID, { customer_id: 'C1' });
+    expect(q('muse-booking-who')).toBeNull();
+    expect((q('muse-booking-book') as HTMLButtonElement).disabled).toBe(false);
+  });
+  it('a customer with several cars and none chosen: « Quelle voiture ? », one button each (review-app F4)', async () => {
+    const cars = [{ vehicle_id: 'V1', year: 2012, make: 'Honda', model: 'Civic', vin: null }, { vehicle_id: 'V2', year: 2019, make: 'Mazda', model: 'CX-5', vin: null }];
+    await show(booking({ car: null, cars }));
+    expect(q('muse-booking-car')!.textContent).toBe('Quelle voiture ?');
+    expect(all('muse-booking-car-pick').map((b) => b.textContent)).toEqual(['2012 Honda Civic', '2019 Mazda CX-5']);
+    api.reviseCard.mockResolvedValue({ ok: true, card: booking({ car: cars[1] }) });
+    await act(async () => { all('muse-booking-car-pick')[1].click(); });
+    await tick();
+    expect(api.reviseCard).toHaveBeenCalledWith(ID, { vehicle_id: 'V2' });
+    expect(q('muse-booking-car')!.textContent).toBe('Voiture : 2019 Mazda CX-5');
+  });
   it('« Modifier »: the booking screen filled from the proposal, the card « Continué dans l’app »', async () => {
     await show(booking());
     await tap('muse-card-modify');
@@ -342,14 +372,27 @@ describe('the `order` card (§7.3 propose_moves)', () => {
       stops: [{ id: 'J1', truck_id: 'T1', truck_before: 'T2', block: 'pm', order: 1, order_before: 1, eta: 840, eta_before: 790, late_min: 25 }],
       trucks: [{ id: 'T1', block: 'pm', over_min: 15 }], accept: { late: { J1: 25 } } }, ...o
   });
-  it('« Avant » / « Après » maps, each stop’s arrival before → after, late, past hours; « Enregistrer » (+ « quand même »)', async () => {
+  it('« Avant » / « Après » maps, each stop’s arrival before → after, late, past hours; a warned day: ONLY « Enregistrer quand même »', async () => {
     await show(order());
     expect(q('muse-order-before')!.textContent).toContain('Avant');
     expect(q('muse-order-after')!.textContent).toContain('Après');
     expect(maps()).toHaveLength(2);
     expect(q('muse-order-stop')!.textContent).toBe('Jean T. 13 h 10 → 14 h en retard de 25 min');
     expect(text()).toContain('Camion finit 15 min après ses heures');
-    expect(all('muse-card-actions')[0].textContent).toBe('EnregistrerEnregistrer quand mêmeModifierAnnuler');
+    expect(all('muse-card-actions')[0].textContent).toBe('Enregistrer quand mêmeModifierAnnuler');
+    expect(q('muse-card-confirm')).toBeNull();
+  });
+  it('a day with nothing to warn about: « Enregistrer »', async () => {
+    await show(order({ choices: [], preview: { ...(order().preview as object), stops: [{ id: 'J1', truck_id: 'T1', truck_before: 'T2', block: 'pm', order: 1, order_before: 1, eta: 840, eta_before: 790 }], trucks: [], accept: {} } }));
+    expect(all('muse-card-actions')[0].textContent).toBe('EnregistrerModifierAnnuler');
+  });
+  it('an early stop, a new window, a fixed hour that goes are said on the stop (the sheet’s words; review-app F1)', async () => {
+    await show(order({ preview: { ...(order().preview as object), mode: 'windows', lists: [{ truck: 'T1', block: 'day', jobs: ['J1'] }],
+      stops: [{ id: 'J1', truck_id: 'T1', truck_before: 'T2', block: 'day', order: 1, order_before: 1, eta: 500, eta_before: 790,
+        win: [720, 960], new_win: [480, 720], early_min: 220, pin_lost: 790 }],
+      trucks: [], accept: { early: { J1: 220 }, windows: { J1: [480, 720] }, pins: { J1: 790 } } } }));
+    const w = all('muse-order-warn').map((e) => e.textContent!.trim());
+    expect(w).toEqual(['Nouvelle plage : 12 h à 16 h devient 8 h à 12 h', 'Arriverait 3 h 40 avant sa plage', 'L’heure fixée (13 h 10) ne tient plus : vers 8 h 20']);
   });
   it('« Modifier »: the order kept as this phone’s draft of that day, « Réorganiser la journée » on its agenda', async () => {
     await show(order());

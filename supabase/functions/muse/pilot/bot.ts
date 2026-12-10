@@ -41,7 +41,11 @@ export async function botCaller(staff: string | null): Promise<Caller | null> {
   if (!jwt) return null;
   try {
     const me = await caller(new Request('http://muse.local/', { headers: { authorization: `Bearer ${jwt}` } }));
-    return me.id === staff ? me : null;
+    if (me.id === staff) return me;
+    // another account than the settings name (the pilot's account made again, `bot_staff` changed): signed in again at
+    // the next run, never this one's token for an hour (review-chats F9)
+    kept = null;
+    return null;
   } catch (e) {
     if (!(e instanceof Fail)) throw e;
     kept = null;

@@ -12,7 +12,7 @@ import { StreamReader, readAnswer, requestBody, museModel, faultOf, retryAfterOf
 import { tokensOf, costMicros, addTokens, monthStart, monthOf, budgetState, spendOf, usdOf, NO_TOKENS } from '../../../supabase/functions/muse/cost';
 import { scrubText, scrubLine, scrubDeep, clipJson, fileWord, DENY_KEYS } from '../../../supabase/functions/muse/scrub';
 import { COLUMNS, NEVER_MODEL, cutActivity, modelOf, cardOf, selectOf, type Entity } from '../../../supabase/functions/muse/columns';
-import { wordsOf, mark, newTaint, namedBy, mayPropose, overLimit, isTainted } from '../../../supabase/functions/muse/taint';
+import { wordsOf, mark, newTaint, namedBy, mayPropose, overLimit, isTainted, inherit, kept } from '../../../supabase/functions/muse/taint';
 import { RULES, contextMessage, historyMessages, nowWords } from '../../../supabase/functions/muse/prompt';
 import { GATES, gate, prices, seesInvoices, may as gMay, type Who } from '../../../supabase/functions/muse/tools/gates';
 import { CORE, PACK_TOOLS, PACK_NAMES, MAX_TOOLS, choosePacks, packOfPath, toolNames, withPack } from '../../../supabase/functions/muse/packs';
@@ -387,12 +387,30 @@ describe('taint (taint.ts, §10.3–§10.4, errata 9)', () => {
     expect(isTainted(t)).toBe(false);
     mark(t, 'others', 'note');
     mark(t, 'customer', 'texto');
-    expect(t).toEqual({ customer: true, others: true, quote: 'note' });
+    expect(t).toEqual({ customer: true, others: true, quote: 'note', own: { customer: true, others: true, quote: 'note' } });
+  });
+  it('an earlier turn’s taint comes back with its answer: the question starts tainted, but keeps only its OWN reads on its row (review F4)', () => {
+    const t = newTaint();
+    inherit(t, [null, { customer: false, others: false, quote: null }, { customer: true, others: false, quote: 'annule tout' }]);
+    expect(isTainted(t)).toBe(true);
+    expect(t).toMatchObject({ customer: true, others: false, quote: 'annule tout' });
+    // what goes on this question's row: nothing it read itself (a later turn past the 12 of the history is clean again)
+    expect(kept(t)).toBeNull();
+    mark(t, 'others', 'note de Saleh');
+    expect(kept(t)).toEqual({ customer: false, others: true, quote: 'note de Saleh' });
+    // the refusals of §10.4 apply to the inherited level
+    expect(mayPropose({ taint: t, named: new Set(), proposals: 0 }, { job_id: 'j' }, false)?.code).toBe('tainted_target');
+    expect(mayPropose({ taint: t, named: new Set(['j']), proposals: 0 }, { job_id: 'j' }, true)?.code).toBe('tainted_kind');
   });
   it('named by the person: a search’s words found in their own question, case and accents folded', () => {
     expect(namedBy('Déplace Mme CÔTÉ à demain', 'cote')).toBe(true);
     expect(namedBy('Déplace le rendez-vous', 'Côté')).toBe(false);
     expect(namedBy('abc', 'a')).toBe(false);
+    // whole words of 3 letters at least (review-server F9)
+    expect(namedBy('Bonjour, que fait-on demain ?', 'on')).toBe(false);
+    expect(namedBy('Bonjour, déplace Jeanne', 'jean')).toBe(false);
+    expect(namedBy('Bonjour, déplace Jean Tremblay', 'jean tremblay')).toBe(true);
+    expect(namedBy('le 514 555-1234', '1234')).toBe(true);
   });
   it('a clean question: 5 proposals, the 6th refused and the answer cut', () => {
     const s = { taint: newTaint(), named: new Set<string>(), proposals: 0 };
@@ -401,7 +419,7 @@ describe('taint (taint.ts, §10.3–§10.4, errata 9)', () => {
     expect(overLimit(s)).toBe(true);
   });
   it('a tainted question: one proposal, on a target the person named, never a never_tainted kind after customer words', () => {
-    const taint = { customer: true, others: false, quote: 'x' };
+    const taint = { customer: true, others: false, quote: 'x', own: { customer: true, others: false, quote: 'x' } };
     expect(mayPropose({ taint, named: new Set(), proposals: 0 }, { job_id: 'j' }, false)?.code).toBe('tainted_target');
     expect(mayPropose({ taint, named: new Set(['j']), proposals: 0 }, { job_id: 'j' }, true)?.code).toBe('tainted_kind');
     expect(mayPropose({ taint: { ...taint, customer: false, others: true }, named: new Set(['j']), proposals: 0 }, { job_id: 'j' }, true)).toBeNull();

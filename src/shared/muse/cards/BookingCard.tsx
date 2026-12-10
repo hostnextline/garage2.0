@@ -14,6 +14,7 @@ import { Button, Field, Input, PhoneInput, Pill } from '../../../ui';
 import type { BookingCard as BookingCardT, CardFields } from '../cardTypes';
 import { actionable, bookingMissing, choiceKey } from './state';
 import { CardShell, StateLine, TaintLine, Actions } from './parts';
+import { CustomerPicker } from '../../customers/CustomerPicker';
 import { CardMap } from './CardMap';
 import { SmsLine } from './SmsLine';
 import { PlaceField } from './PlaceField';
@@ -50,8 +51,15 @@ export function BookingCardView(p: { flow: CardFlow }) {
 
   return (
     <CardShell type="booking" id={c.id} title={t('museCards.booking.title')}>
-      {/* the customer */}
+      {/* the customer; nobody named (an area): « Pour qui ? », a file of ours or the « Nouveau client » fields */}
       {c.customer && <p class="muse-card-who" style={{ margin: 0 }} data-testid="muse-booking-customer"><b>{c.customer.name}</b></p>}
+      {c.choose_customer && live && (
+        <div class="stack" data-testid="muse-booking-who">
+          <b>{t('museCards.booking.whoFor')}</b>
+          <CustomerPicker value={null} onPick={(id) => { if (id) void f.revise({ customer_id: id }); }} />
+          <p class="small muted" style={{ margin: 0 }}>{t('museCards.booking.orNew')}</p>
+        </div>
+      )}
       {nc && (
         <div class="stack" data-testid="muse-booking-new">
           <p style={{ margin: 0 }}><b>{t('museCards.booking.newCustomer')}</b>{nc.to_check && <> <Pill tone="warn">{t('museCards.booking.toCheck')}</Pill></>}</p>
@@ -75,11 +83,16 @@ export function BookingCardView(p: { flow: CardFlow }) {
       ))}
       {/* the car and the work */}
       <p class="small" style={{ margin: 0 }} data-testid="muse-booking-car">
-        {c.car ? t('museCards.booking.carIs', { car: [c.car.year, c.car.make, c.car.model].filter(Boolean).join(' ') }) : t('museCards.booking.noCar')}
+        {c.car ? t('museCards.booking.carIs', { car: carWords(c.car) }) : c.cars?.length && live ? t('museCards.booking.pickCar') : t('museCards.booking.noCar')}
       </p>
+      {live && !c.car && !!c.cars?.length && (
+        <div class="row-wrap" data-testid="muse-booking-cars">
+          {c.cars.map((v) => <Button key={v.vehicle_id} onClick={() => void f.revise({ vehicle_id: v.vehicle_id! })} data-testid="muse-booking-car-pick">{carWords(v)}</Button>)}
+        </div>
+      )}
       <ul class="muse-card-services" data-testid="muse-booking-services">
         {c.services.map((s, i) => (
-          <li key={s.service_id || i} class="between">
+          <li key={s.service_id || i} class="row between">
             <span>{s.qty > 1 ? `${s.qty} × ` : ''}{s.name}</span>
             <span class="num">{s.unit_cents == null ? t('museCards.booking.byHour') : money(s.unit_cents * s.qty, l)}</span>
           </li>
@@ -125,6 +138,9 @@ export function BookingCardView(p: { flow: CardFlow }) {
     </CardShell>
   );
 }
+
+/** a car in words: « 2016 Honda Civic » */
+const carWords = (v: { year: number | null; make: string; model: string }): string => [v.year, v.make, v.model].filter(Boolean).join(' ');
 
 /** why the confirmation will not go, from the server's code */
 export function noTextWhy(code: string): string {

@@ -42,6 +42,13 @@ describe('« Questions de l’équipe »', () => {
     await act(async () => { r[0].click(); });
     expect(r[0].getAttribute('aria-expanded')).toBe('true');
   });
+  it('an answer’s markdown is drawn, never printed (review-app F10)', async () => {
+    answer = async () => ({ ok: true, rows: [question('a', 'saleh', { answer: 'J’ai ouvert **demain** :\n- Jean, `P0420`\n## Fin' })] });
+    await show();
+    const a = rows('muse-log-row')[0].querySelector('.muse-log-a') as HTMLElement;
+    expect(a.textContent).toBe('J’ai ouvert demain :• Jean, P0420Fin');
+    expect(a.querySelector('strong')!.textContent).toBe('demain');
+  });
   it('one person: asked again for that person only; a late answer for « Tout le monde » is never drawn', async () => {
     let late!: (v: unknown) => void;
     answer = (_a, who) => (who ? Promise.resolve({ ok: true, rows: [question('s', 'saleh')] }) : new Promise((r) => { late = r; }));

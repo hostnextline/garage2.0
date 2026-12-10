@@ -3,15 +3,16 @@
    A dot when an answer finished while it was closed; a red number when a card waits for the person. The panel's code
    comes the first time it opens; the conversation (session.ts) comes with the button, so a change of account empties it
    even if the panel never opened.
-   - A computer (≥ 960 px): the panel is docked on the right, the screen beside it still works (`muse-docked` on <html>:
-     the page and the « Texto entrant » window make room, errata 5). Échap closes it.
+   - A computer (≥ 960 px): the panel is docked on the right (`muse-docked` on <html>: the « Texto entrant » window sits
+     left of it, errata 5). From 1 680 px the page makes room beside it (`muse-push`); narrower, the panel floats over
+     the page's right side and the screens keep their own layout (review-app F3). Échap closes it.
    - A phone: a full-screen sheet with its own step in the history (the back button closes it). When Muse opens a screen
      (or a card's « Modifier » does), the sheet folds and a banner says « Muse a ouvert : … » with « Revenir à Muse ». */
 import type { ComponentType } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Sparkles, X } from 'lucide-preact';
 import { t } from '../../lib/i18n';
-import { wide } from '../../platform/media';
+import { wide, dockRoom } from '../../platform/media';
 import { route } from '../../platform/router';
 import { openLayer } from '../../platform/history';
 import { onEscape } from '../../platform/escape';
@@ -23,20 +24,23 @@ import './muse.css';
 type Panel = ComponentType<{ docked: boolean; onClose: () => void }>;
 /** a route change this long after the sheet folded is the person going elsewhere: the banner goes */
 const SETTLE_MS = 1500;
+/** the banner « Muse a ouvert : … » stays this long (✨ brings Muse back after) */
+const BANNER_MS = 10_000;
 
 export function MuseHost() {
   const shown = museState() !== 'hidden';
   const open = shown && museOpen.value;
   const docked = open && wide.value, sheet = open && !wide.value;
+  const push = docked && dockRoom.value;
   const [Panel, setPanel] = useState<Panel | null>(null);
   const [back, setBack] = useState<{ words: string | null; at: number } | null>(null);
   const close = () => setMuseOpen(false);
 
   useEffect(() => {
     const h = document.documentElement.classList;
-    h.toggle('has-muse', shown); h.toggle('muse-docked', docked); h.toggle('muse-sheet', sheet);
-  }, [shown, docked, sheet]);
-  useEffect(() => () => document.documentElement.classList.remove('has-muse', 'muse-docked', 'muse-sheet'), []);
+    h.toggle('has-muse', shown); h.toggle('muse-docked', docked); h.toggle('muse-push', push); h.toggle('muse-sheet', sheet);
+  }, [shown, docked, push, sheet]);
+  useEffect(() => () => document.documentElement.classList.remove('has-muse', 'muse-docked', 'muse-push', 'muse-sheet'), []);
   useEffect(() => {
     if (!open || Panel) return;
     let alive = true;
@@ -45,7 +49,10 @@ export function MuseHost() {
     return () => { alive = false; };
   }, [open]);
   useEffect(() => { if (open) { unseen.value = false; setBack(null); } }, [open]);
-  useEffect(() => (open ? onEscape(close) : undefined), [open]);
+  // Échap closes it and gives the focus back to ✨ (review-app F12: it fell to the page)
+  useEffect(() => (open ? onEscape(() => { close(); setTimeout(() => document.querySelector<HTMLElement>('[data-testid="muse-bubble"]')?.focus(), 0); }) : undefined), [open]);
+  // « Muse a ouvert : … » goes by itself after a while: it covers the top of the screen it opened (review-app F12)
+  useEffect(() => { if (!back) return; const tm = setTimeout(() => setBack(null), BANNER_MS); return () => clearTimeout(tm); }, [back]);
   // the phone's sheet: its own history step; back closes it, a navigation folds it with the banner
   useEffect(() => {
     if (!sheet) return;

@@ -10,7 +10,7 @@ import type { CardLine, CardPlace, CardWarning } from '../../cards.ts';
 import { defineKind, opOf, propose, type KindDef, type Proposal, type Step, type StepOutcome } from '../../actions.ts';
 import { minutesOf, serviceAsks, servicesOf, type ServiceLine } from '../book/moments.ts';
 import { itemsOf } from './booking.ts';
-import { actionCard, actor, amber, gateFor, insertOnce, line, mine, money, office, rpcStep, typedPrice, updateOnce, type Shown } from './common.ts';
+import { actionCard, actor, amber, editsItems, gateFor, insertOnce, line, mine, money, office, ownCar, rpcStep, typedPrice, updateOnce, type Shown } from './common.ts';
 import { badArgs, refuse, isUuid, str, int, can, seesPrices, nameOf, carOf } from '../read/common.ts';
 
 type Row = Record<string, any>;
@@ -116,7 +116,9 @@ export const JOB_CHANGE = defineKind<JobChangeArgs, JobChangePreview>({
       lines.push(line(fr ? 'Client' : 'Customer', nameOf(j.customers), nameOf(cu)));
       warnings.push(amber(fr ? 'Le texto de réservation sera à renvoyer, les signatures sont effacées.' : 'The booking text will have to be sent again; the signatures are erased.'));
     } else if (a.vehicle_id !== undefined) {
-      lines.push(line(fr ? 'Auto' : 'Car', j.vehicle_id ? '…' : null, a.vehicle_id ? '…' : null));
+      // a car of THIS appointment's customer only (review-server F3; job_customer checks its own)
+      const v = a.vehicle_id ? await ownCar(x.me, a.vehicle_id, j.customer_id ?? null) : null;
+      lines.push(line(fr ? 'Auto' : 'Car', j.vehicle_id ? '…' : null, v ? carOf(v) : null));
     }
     if (!lines.length) fail('bad_args', 'Rien à changer.');
     const before: Row = { customer_id: j.customer_id, vehicle_id: j.vehicle_id, duration_min: j.duration_min, place: null };
@@ -283,8 +285,9 @@ export const WORK = defineKind<WorkArgs, WorkPreview>({
     for (const id of a.remove) out.push({ name: `remove:${id}`, run: async () => {
       // never a delete: « Pas fait » on site, else the soft delete of the app (errata 4)
       const patch = v.removal[id] === 'removed' ? { status: 'removed' } : { deleted_at: new Date().toISOString() };
-      const r = await updateOnce(x.db, 'job_items', id, patch, null);
-      return r.ok ? { ok: true, rows: { job_items: [r.row] } } : (r.code === 'changed' ? { ok: true } : r);
+      // a second claim finds it already off; a line the database kept (no right to edit it) is refused
+      const r = await updateOnce(x.db, 'job_items', id, patch, null, (row) => row.deleted_at != null || row.status === 'removed');
+      return r.ok ? { ok: true, rows: { job_items: [r.row] } } : r;
     } });
     for (const id of a.restore) out.push({ name: `restore:${id}`, run: async () => {
       const was = v.items.find((i) => i.id === id);
@@ -336,6 +339,7 @@ export const proposeWork: Tool = {
     if (untyped) return refuse('bad_args', 'Ce prix n’a pas été écrit par la personne : demande-lui le prix, ou elle le change dans l’app.');
     const j = await named(ctx.me, args.job_id);
     if (!j) return NOT_FOUND;
+    if (!editsItems(ctx.me.access, j, ctx.me.id)) return refuse('not_allowed', 'La personne ne peut pas changer le travail de ce rendez-vous : elle le fait dans l’app, ou quelqu’un qui réserve.');
     const sv = await servicesOf(ctx.me, asks, ctx.lang);
     if (sv.unknown.length) return badArgs(`Service inconnu : ${sv.unknown.join(', ')}. Les services : ${sv.names.join(', ')}.`);
     const a: WorkArgs = { job_id: j.id, add: sv.lines, remove, restore: [], price: price as { item_id: string; unit_cents: number }[], longer: args.longer !== false };
@@ -352,12 +356,8 @@ export const WALK_IN = defineKind<WalkInArgs, Shown>({
     const { data: cu, error } = await x.me.db.from('customers').select('id, first_name, last_name, company').eq('id', a.customer_id).is('deleted_at', null).maybeSingle();
     if (error) throw error;
     if (!cu) fail('not_found', 'Ce client n’existe plus (ou tu n’y as pas accès).', 404);
-    let car = '';
-    if (a.vehicle_id) {
-      const { data: v, error: e2 } = await x.me.db.from('vehicles').select('year, make, model').eq('id', a.vehicle_id).maybeSingle();
-      if (e2) throw e2;
-      car = carOf(v as Row | null);
-    }
+    // a car of THIS customer only (review-server F3: walk_in takes any vehicle_id)
+    const car = a.vehicle_id ? carOf(await ownCar(x.me, a.vehicle_id, a.customer_id)) : '';
     const fr = x.lang !== 'en';
     const prices = seesPrices(x.me.access);
     const lines = [
@@ -366,7 +366,8 @@ export const WALK_IN = defineKind<WalkInArgs, Shown>({
     ];
     return { preview: { title: fr ? `Ouvrir une job sur place pour ${nameOf(cu)}` : `Open a walk-in job for ${nameOf(cu)}`, lines, warnings: [] }, basis: null };
   },
-  basis: async () => null,
+  // the car is still this customer's, right before walk_in (which takes any vehicle_id)
+  async basis(p, x) { if (p.args.vehicle_id) await ownCar(x.me, p.args.vehicle_id, p.args.customer_id); return null; },
   steps: (p, x) => [{ name: 'job', run: async (op): Promise<StepOutcome> => {
     const a = p.args;
     const id = await opOf(p.id, 'job');

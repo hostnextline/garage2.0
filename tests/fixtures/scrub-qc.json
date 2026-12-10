@@ -315,6 +315,86 @@
       "why": "a phone number glued to an id is still a phone number",
       "in": "rappelle au 514 555-1234 pour 94889266-adaa-48bd-b439-3c33375fdc64",
       "out": "rappelle au [téléphone] pour 94889266-adaa-48bd-b439-3c33375fdc64"
+    },
+    {
+      "why": "a civic number and a street with no type, Montréal's usual way (review-server F1)",
+      "in": "Client au 4500 Papineau, sonner 2 fois",
+      "out": "Client au [adresse], sonner 2 fois"
+    },
+    {
+      "why": "the same, then the town (the town stays)",
+      "in": "Laisser l’auto au 3455 Masson, Montréal",
+      "out": "Laisser l’auto au [adresse], Montréal"
+    },
+    {
+      "why": "a direction as « O. » (the garage’s own street)",
+      "in": "chez lui au 1401 Legendre O.",
+      "out": "chez lui au [adresse]"
+    },
+    {
+      "why": "« de la » between the number and the type",
+      "in": "au 99 de la rue Fleury",
+      "out": "au [adresse]"
+    },
+    {
+      "why": "a number with long dashes (copied from a web page)",
+      "in": "son cell 514–555–1234",
+      "out": "son cell [téléphone]"
+    },
+    {
+      "why": "a number with its last four in pairs",
+      "in": "cell 514 555 12 34",
+      "out": "cell [téléphone]"
+    },
+    {
+      "why": "« Appt »",
+      "in": "Appt 4",
+      "out": "[adresse]"
+    },
+    {
+      "why": "a customer’s text: street with no type, then the apartment",
+      "in": "je suis au 4500 Papineau app 3 jeudi",
+      "out": "je suis au [adresse] [adresse] jeudi"
+    },
+    {
+      "why": "lower case after « au »",
+      "in": "je suis au 4500 papineau",
+      "out": "je suis au [adresse]"
+    },
+    {
+      "why": "a street name of two words",
+      "in": "4500 De Lorimier",
+      "out": "[adresse]"
+    },
+    {
+      "why": "keep: a year before the car (the chat profile writes cars this way)",
+      "in": "v1 : 2015 Toyota Corolla, ma 2012 Honda Civic",
+      "out": "v1 : 2015 Toyota Corolla, ma 2012 Honda Civic"
+    },
+    {
+      "why": "keep: a model’s number before its trim",
+      "in": "Ram 1500 Laramie, F-150 Lariat",
+      "out": "Ram 1500 Laramie, F-150 Lariat"
+    },
+    {
+      "why": "keep: a time before a name",
+      "in": "rendez-vous à 9 h 30 Jean Tremblay",
+      "out": "rendez-vous à 9 h 30 Jean Tremblay"
+    },
+    {
+      "why": "keep: dates, hours and measures with capitals",
+      "in": "le 17 Décembre, at 10 AM, vers 10 Heures, Batterie 650 CCA",
+      "out": "le 17 Décembre, at 10 AM, vers 10 Heures, Batterie 650 CCA"
+    },
+    {
+      "why": "keep: an invoice’s or a job’s number before a name",
+      "in": "facture 1234 Julie Tremblay, Rendez-vous 1234 Jean",
+      "out": "facture 1234 Julie Tremblay, Rendez-vous 1234 Jean"
+    },
+    {
+      "why": "keep: « au » before a date or other words",
+      "in": "jusqu’au 15 de chaque mois, au 25 décembre",
+      "out": "jusqu’au 15 de chaque mois, au 25 décembre"
     }
   ]
 }

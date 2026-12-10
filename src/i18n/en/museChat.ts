@@ -8,6 +8,7 @@ export const museChat: typeof fr = {
   written: 'Written by Muse: read it before sending',
   again: 'Redo',
   ignore: 'Ignore',
+  seeCard: 'See the card ↓',
   replaced: 'Reply replaced: the customer wrote since',
   pilotAnswers: 'Muse (auto) is answering…',
   pilotMaybe: 'Muse (auto) may have just answered this customer. Send anyway?',
@@ -118,8 +119,6 @@ export const museChat: typeof fr = {
     services: 'Its services',
     servicesAll: 'Every service with a fixed price',
     sign: 'Its signature',
-    save: 'Save',
-    saved: 'Autopilot saved.',
     bad: 'The end time must come after the start time, and at least one day.'
   }
 };

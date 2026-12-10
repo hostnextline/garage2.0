@@ -62,7 +62,7 @@ export function ShowCardView(p: { card: ShowCardT }) {
   if (!inv) return gone;
   return (
     <CardShell type="invoice" id={c.id} title={invoiceNumber(inv)}>
-      <p class="between" style={{ margin: 0 }}>
+      <p class="row between" style={{ margin: 0 }}>
         <span>{customerName(customerRow(inv.customer_id))}</span>
         <span class="num">{money(inv.total_cents, l)}</span>
       </p>

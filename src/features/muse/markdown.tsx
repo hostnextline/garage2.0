@@ -120,6 +120,15 @@ function draw(b: Block, k: number) {
   }
 }
 
+/** an answer in one run of words (a row of « Questions de l'équipe »): bold, code and links drawn as in the panel, the
+    marks of headings, quotes and tables dropped, a list's mark a bullet (review-app F10: « **demain** » was printed) */
+export function Plain(p: { text: string }) {
+  const lines = p.text.split('\n')
+    .filter((l) => !/^\s*\|?\s*:?-{3,}/.test(l))
+    .map((l) => l.replace(/^\s*(?:#{1,6}\s+|>\s?)/, '').replace(/^\s*[-*•]\s+/, '• ').replace(/^\s*\|\s*|\s*\|\s*$/g, '').replace(/\s*\|\s*/g, ' · '));
+  return <>{linesOf(lines)}</>;
+}
+
 /** an answer of Muse, drawn */
 export function Markdown(p: { text: string }) {
   return <div class="muse-md">{blocksOf(p.text).map(draw)}</div>;

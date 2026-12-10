@@ -28,6 +28,13 @@ export interface TextArgs { customer_id: string | null; job_id: string | null; k
 interface TextPreview extends Shown { message: CardMessage }
 
 const FREE_MAX = 1000;
+/** a template's words as notify would send them NOW (nothing sent, no link made: « [lien] »); its refusal passed on */
+async function templateNow(me: Caller, a: TextArgs): Promise<FnAnswer> {
+  const ans = await callFn(me.jwt, 'notify', { action: 'preview', kind: a.kind, job_id: a.job_id });
+  const no = refusedBy(ans);
+  if (no) passOn(no.code, no.error);
+  return ans;
+}
 /** who gets it: « Jean Tremblay (…1234) » */
 const toWords = (name: string, digits: unknown) => { const l4 = last4(digits); return l4 ? `${name} (…${l4})` : name; };
 
@@ -44,10 +51,8 @@ export const TEXT = defineKind<TextArgs, TextPreview>({
       message = { to: toWords(nameOf(cu), cu.phone_digits), words: a.message ?? '', editable: true, sms_ok: cu.sms_ok !== false };
       if (!cu.phone_digits) warnings.push(red(fr ? 'Ce client n’a pas de cellulaire au dossier.' : 'This customer has no cell number on file.'));
     } else {
-      // the template's exact words, as notify would send them now (nothing sent, no link made: « [lien] »)
-      const ans = await callFn(x.me.jwt, 'notify', { action: 'preview', kind: a.kind, job_id: a.job_id });
-      const no = refusedBy(ans);
-      if (no) passOn(no.code, no.error);
+      // the template's exact words, as notify would send them now
+      const ans = await templateNow(x.me, a);
       message = { to: toWords(String(ans.name ?? ''), ans.last4), words: String(ans.message ?? ''), editable: false, sms_ok: ans.sms_ok !== false };
       if (ans.already === true) warnings.push(amber(fr ? 'Ce texto est déjà parti : il partira de nouveau seulement si quelque chose a changé.' : 'This text already went: it goes again only if something changed.'));
       if (ans.kind_on === false) warnings.push(amber(fr ? 'Ce texto est éteint dans Réglages → Textos.' : 'This text is off in Settings → Texts.'));
@@ -56,9 +61,16 @@ export const TEXT = defineKind<TextArgs, TextPreview>({
     if (!message.sms_ok) warnings.push(red(fr ? 'Ce client ne veut pas de textos.' : 'This customer does not want texts.'));
     warnings.push(amber(fr ? 'Un texto envoyé ne se reprend pas.' : 'A text sent cannot be taken back.'));
     const lines: CardLine[] = [line(fr ? 'À' : 'To', null, message.to)];
-    return { preview: { title: fr ? 'Texter le client' : 'Text the customer', lines, warnings, message }, basis: null };
+    // a template: its words are the basis — « Confirmer » sends notify's words of THAT moment, so they must still be the
+    // ones on the card (a move or a price changed meanwhile: the card shows the new words first, review-server F8)
+    return { preview: { title: fr ? 'Texter le client' : 'Text the customer', lines, warnings, message }, basis: a.kind === 'free' ? null : { words: message.words } };
   },
-  basis: async () => null,
+  async basis(p, x) {
+    if (p.args.kind === 'free') return null;
+    const now = String((await templateNow(x.me, p.args)).message ?? '');
+    return now === (p.basis as { words?: string } | null)?.words ? null
+      : (x.lang === 'en' ? 'The words of this text changed: read them again.' : 'Les mots de ce texto ont changé : relis-les.');
+  },
   steps: (p, x) => [{ name: 'text', run: async (op): Promise<StepOutcome> => {
     const a = p.args;
     const ans: FnAnswer = a.kind === 'free'

@@ -7,6 +7,7 @@
 .muse-reply-head .grow { flex: 1; }
 .muse-reply-pilot { font-size: var(--t-sm); color: var(--ink-2); }
 .muse-reply-line { margin: 0; }
+.muse-reply-notes { display: flex; flex-direction: column; gap: 4px; scroll-margin-bottom: 8px; }
 .muse-reply-bad { color: var(--bad); }
 .muse-reply-flags { margin: 0; padding-left: 1.2em; color: var(--bad); font-size: var(--t-sm); }
 .muse-reply-flags li + li { margin-top: 2px; }

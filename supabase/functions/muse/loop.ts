@@ -16,7 +16,7 @@ import { monthRows, pastTurns, pruneDaily } from './history.ts';
 import { CEILING_MICROS, NO_TOKENS, addTokens, budgetState, costMicros, spendOf, tokensOf, usdOf, type Tokens } from './cost.ts';
 import { CORE, PACK_NAMES, PACK_TOOLS, choosePacks, isPack, toolNames, withPack, type PackName } from './packs.ts';
 import { clipJson, scrubDeep, scrubText } from './scrub.ts';
-import { newTaint, overLimit } from './taint.ts';
+import { inherit, kept, newTaint, overLimit } from './taint.ts';
 import { offeredTo, seen, type Ctx, type Pack, type Tool } from './tools/registry.ts';
 import { TOOLS as READ_TOOLS } from './tools/read/index.ts';
 import { TOOLS as APP_TOOLS } from './tools/app.ts';
@@ -358,10 +358,14 @@ async function answer(q: Question, emit: Emit): Promise<void> {
       ? [{ type: 'text', text: ask.question }, ...ask.photos.map((url): ContentPart => ({ type: 'image_url', image_url: { url } }))]
       : ask.question;
     const person = { name: me.access.full_name, short: me.access.short_name, roles: me.access.roles, owner, admin: ctx.admin, lang: ctx.lang };
+    const past = await pastTurns(me.id, ask.session, qid);
+    // the words an earlier turn read come back to Meta through its answer: this question starts as tainted as they were
+    // (§10.3, §10.4; review-server F4, review-chats F2)
+    inherit(ctx.taint, past.map((t) => t.taint));
     const messages: MetaMessage[] = [
       { role: 'developer', content: RULES },
       { role: 'developer', content: contextMessage(person, new Date(), q.whereLine) },
-      ...historyMessages(await pastTurns(me.id, ask.session, qid)),
+      ...historyMessages(past),
       { role: 'user', content: user }
     ];
     let calls = 0, chars = 0;
@@ -417,7 +421,7 @@ async function answer(q: Question, emit: Emit): Promise<void> {
   const micros = costMicros(tokens);
   try {
     const { error: e } = await adminDb().from('muse_questions').update({
-      answer: text || null, finish, error, tools: ran, private: ctx.question.private,
+      answer: text || null, finish, error, tools: ran, private: ctx.question.private, taint: kept(ctx.taint),
       tokens_in: tokens.in, tokens_cached: tokens.cached, tokens_out: tokens.out, tokens_reasoning: tokens.reasoning, cost_micros: micros,
       ended_at: new Date().toISOString()
     }).eq('id', qid);
