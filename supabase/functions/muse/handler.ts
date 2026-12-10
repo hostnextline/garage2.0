@@ -9,7 +9,6 @@ import * as actions from './actions.ts';
 import * as chat from './chat/draft.ts';
 import * as pilot from './pilot/run.ts';
 import * as requests from './tools/admin/requests.ts';
-import { knowStreets } from './streets.ts';
 
 /** a request's JSON body; each module validates the fields of its own actions */
 export type Body = Record<string, unknown>;
@@ -38,15 +37,10 @@ const ROUTES: Record<MuseAction, ActionRun> = {
   requests: requests.run, request_note: requests.run
 };
 
-/** the actions whose words reach Meta (a question, a draft, a pilot run): the streets of our own files are read first,
-    so the scrub knows them (streets.ts, §12) */
-const READS_STREETS: ReadonlySet<MuseAction> = new Set(['ask', 'chat_draft', 'auto']);
-
 export const handler = serve(async (req) => {
   const at = Date.now();
   const b = await body<Body>(req);
   const action = typeof b.action === 'string' && Object.hasOwn(ROUTES, b.action) ? (b.action as MuseAction) : null;
   if (!action) fail('action', 'Action inconnue.');
-  if (READS_STREETS.has(action)) await knowStreets();
   return await ROUTES[action](b, { req, at });
 });

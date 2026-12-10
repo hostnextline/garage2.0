@@ -16,6 +16,7 @@ import { monthRows, pastTurns, pruneDaily } from './history.ts';
 import { CEILING_MICROS, NO_TOKENS, addTokens, budgetState, costMicros, spendOf, tokensOf, usdOf, type Tokens } from './cost.ts';
 import { CORE, PACK_NAMES, PACK_TOOLS, choosePacks, isPack, toolNames, withPack, type PackName } from './packs.ts';
 import { clipJson, scrubDeep, scrubText } from './scrub.ts';
+import { knowStreets } from './streets.ts';
 import { inherit, kept, newTaint, overLimit } from './taint.ts';
 import { offeredTo, seen, type Ctx, type Pack, type Tool } from './tools/registry.ts';
 import { TOOLS as READ_TOOLS } from './tools/read/index.ts';
@@ -462,6 +463,8 @@ export const ask: ActionRun = async (b, { req, at }) => {
       ? `Budget du mois atteint (${s.budget_usd} $ US). Tu peux le monter dans Réglages → Muse.`
       : 'Muse a atteint son budget du mois. Il revient le 1er.', 402, me.access.owner ? { budget_usd: s.budget_usd } : undefined);
   }
+  // the streets of our own files, up to date before anything is scrubbed for Meta (§12; after the sign-in and the brakes)
+  await knowStreets();
   const qid = crypto.randomUUID();
   if (!(await take(`q:${me.id}`, qid, 150))) fail('busy_other', 'Une autre question est en cours sur ton autre appareil.', 409);
   let q: Question;

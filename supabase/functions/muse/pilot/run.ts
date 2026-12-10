@@ -22,6 +22,7 @@ import { brake, take, free } from '../lease.ts';
 import { metaConfig, safetyId } from '../meta.ts';
 import { CEILING_MICROS, monthOf } from '../cost.ts';
 import { scrubLine } from '../scrub.ts';
+import { knowStreets } from '../streets.ts';
 import { callFn } from '../callfn.ts';
 import { offerWords, type ServiceLine } from '../tools/book/moments.ts';
 import { isUuid, str, int, today, dayStartIso } from '../tools/read/common.ts';
@@ -158,6 +159,8 @@ async function decide(r: Run): Promise<End> {
   if (!ms) return { outcome: 'error', reason: 'time' };
 
   const lang = langOf(file, inbound.body ?? '');
+  // the streets of our own files, before the conversation is scrubbed into the profile (§12)
+  await knowStreets();
   const profile = await readProfile(bot.db, { file, others: files, messages: conv.messages, bot: bot.id, lang });
   const s: ChatState = {
     me: bot, kind: 'auto_booking', profile, digits: r.digits, contact: null, booked: false,

@@ -19,6 +19,7 @@ import { brake, take, free, secondsToNextWindow } from '../lease.ts';
 import { round, metaConfig, safetyId, MetaFault, type MetaMessage, type Effort } from '../meta.ts';
 import { tokensOf, addTokens, costMicros, NO_TOKENS, CEILING_MICROS, monthStart, budgetState, type Tokens } from '../cost.ts';
 import { scrubLine, scrubDeep } from '../scrub.ts';
+import { knowStreets } from '../streets.ts';
 import { callFn } from '../callfn.ts';
 import { addressWords } from '../words.ts';
 import { pointOf, servicesOf, minutesOf, plannerRows, momentsOf, offerWords, areaOf, daysAsked, type Ask, type MomentsArgs } from '../tools/book/moments.ts';
@@ -446,6 +447,8 @@ async function drafted(me: Caller, muse: MuseSettings, chat: ChatCfg, t: { digit
   const { error } = await adminDb().from('muse_questions').insert({ id: qid, staff_id: me.id, actor: 'draft', customer_id: t.file?.id ?? null, question: inboundWords(newest), model: metaConfig().model, effort: muse.effort });
   if (error) throw error;
   const lang = langOf(t.file, newest.body ?? '');
+  // the streets of our own files, before the conversation is scrubbed into the profile (§12)
+  await knowStreets();
   const profile = await readProfile(me.db, { file: t.file, others: t.files, messages, bot: chat.bot_staff, lang });
   const inbound = messages.filter((m) => m.dir === 'in').slice(-5).map((m) => m.body ?? '');
   const tainted: CardTaint = { via: 'chat', quote: scrubLine(newest.body ?? '', 140) || null };
