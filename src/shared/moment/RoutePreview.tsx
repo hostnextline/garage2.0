@@ -213,3 +213,27 @@ export function RouteHover(p: { ask: PreviewAsk; at: Rect; group?: Rect | null; 
   );
   return <MapHover at={p.at} group={p.group} title={p.title || p.ask.when} markers={markers} lines={lines} stops={strip} color={color} facts={facts} far={p.far} />;
 }
+
+/** the same map, small, inside the page (Muse's cards, contract §8.3): the real day, every vehicle's road, the new stop in
+    black, the strip of the stops of the route it joins, then what is said (its place, what it adds) and why a road is
+    not drawn yet (« Route en cours de calcul… »: nothing between two stops before the real road comes). `height`: the
+    map's, in px (a phone: the card's width × about 200 px) */
+export function RouteInline(p: { ask: PreviewAsk; height?: number; 'data-testid'?: string }) {
+  const { markers, lines, stop, adds, alone, note, color, strip } = useRouteDay(p.ask);
+  return (
+    <div class="route-inline stack" data-testid={p['data-testid'] || 'route-inline'}>
+      <MapView markers={markers} lines={lines} height={`${p.height ?? 200}px`} controls={false} label={t('booking.preview.mapLabel')} data-testid="route-inline-map" />
+      {strip.length > 0 && (
+        <ol class="bp-pop-stops" style={{ '--c': color || NEW_STOP_COLOR }} data-testid="route-inline-stops">
+          {strip.map((s) => (
+            <li key={s.id} class={`bp-pop-stop${s.fresh ? ' is-new' : ''}${s.done ? ' is-done' : ''}`}><i>{s.n}</i>{s.name && <span>{s.name}</span>}</li>
+          ))}
+        </ol>
+      )}
+      <p class="small" style={{ margin: 0 }} data-testid="route-inline-facts">
+        {alone ? t('booking.preview.noTruck') : <>{stop && <b>{stop}</b>}{stop && adds ? ' ' : ''}{adds}</>}
+      </p>
+      {note && <p class="faint small" style={{ margin: 0 }} data-testid="route-inline-road">{note}</p>}
+    </div>
+  );
+}

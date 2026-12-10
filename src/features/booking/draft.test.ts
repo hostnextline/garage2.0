@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { reduce, initialDraft, plannedCars, otherCars, workOf, NO_CAR, EMPTY_PLACE, type Action, type Draft } from './draft';
+import { reduce, initialDraft, plannedCars, otherCars, workOf, museFill, NO_CAR, EMPTY_PLACE, type Action, type Draft } from './draft';
 import type { ItemDraft } from '../../domain/moment/logic';
 
 const line = (description: string, unit_cents = 8999): ItemDraft => ({ kind: 'service', service_id: `s-${description}`, description, qty: 1, unit_cents, taxable: true, duration_min: 45 });
@@ -225,5 +225,64 @@ describe('the moment', () => {
   it('a copy’s window is a default: a moment already picked stays', () => {
     expect(run(fresh(), { t: 'presetChoice', choice: win }).choice).toEqual(win);
     expect(run(fresh(), { t: 'choice', choice: block }, { t: 'presetChoice', choice: win }).choice).toEqual(block);
+  });
+});
+
+// Part 31 (contract §8.4): « Modifier » of Muse's booking card opens #/book?muse=ID, filled from the proposal's own
+// arguments ({action:'proposal'}): the customer or the new customer's name, number and car, the car, the work at the
+// price list's prices, the problem, the notes, the day wished, the place of this appointment
+describe('the form filled from Muse’s proposal (§8.4)', () => {
+  const LIST: Record<string, { name_fr: string; name_en: string | null; price_cents: number | null; taxable: boolean; duration_min: number }> = {
+    's-oil': { name_fr: 'Changement d’huile', name_en: 'Oil change', price_cents: 8999, taxable: true, duration_min: 45 }
+  };
+  const svc = (id: string) => LIST[id];
+  const ARGS = { customer_id: 'c-1', vehicle_id: 'v-1', services: [{ service_id: 's-oil', qty: 1 }, { name: 'Bruit avant gauche', qty: 1 }],
+    problem: 'bruit en tournant', notes: 'chien dans la cour', moment: { day: '2026-12-17', block: 'pm' }, kind: 'truck' };
+  it('reads the arguments: the lines at the price list’s prices (a line not in the list keeps its words, to price)', () => {
+    const f = museFill(ARGS, svc, 'fr');
+    expect(f).toMatchObject({ customerId: 'c-1', vehicleId: 'v-1', caller: null, callCar: null, problem: 'bruit en tournant', notes: 'chien dans la cour', place: null,
+      moment: { day: '2026-12-17', block: 'pm', win: null, flex: null } });
+    expect(f.items.map((i) => `${i.description}:${i.unit_cents}:${i.service_id}:${i.duration_min}`)).toEqual(['Changement d’huile:8999:s-oil:45', 'Bruit avant gauche:0:null:null']);
+    expect(museFill(ARGS, svc, 'en').items[0].description).toBe('Oil change');
+  });
+  it('a new customer: name, the number the server holds (10 digits only), the car; a window; the place of this appointment', () => {
+    const f = museFill({ new_customer: { first_name: 'Marc', last_name: 'Roy', lang: 'fr', phone: '+1 (438) 555-0199', car: { year: 2015, make: 'Mazda', model: '3' } },
+      services: [], moment: { day: '2026-12-17', win_start: 840 }, place: { address: '1200 boul. Chomedey', city: 'Laval', lat: 45.56, lng: -73.74 } }, svc, 'fr');
+    expect(f.caller).toEqual({ first: 'Marc', last: 'Roy', phone: '4385550199' });
+    expect(f.callCar).toMatchObject({ year: '2015', make: 'Mazda', model: '3', vin: '' });
+    expect(f.moment).toEqual({ day: '2026-12-17', block: 'day', win: '840', flex: null });
+    expect(f.place).toMatchObject({ address: '1200 boul. Chomedey', city: 'Laval', lat: 45.56, lng: -73.74 });
+    // a marker the server did not resolve (« from_question ») is no number: the person types it
+    expect(museFill({ new_customer: { first_name: 'Marc', phone: 'from_question' } }, svc, 'fr').caller!.phone).toBe('');
+  });
+  it('a new customer as the server stores it (`{action:\'proposal\'}`): the car beside the customer', () => {
+    const f = museFill({ new_customer: { first_name: 'Marc', last_name: null, company: null, lang: 'fr', phone: '4385550199', to_check: false },
+      car: { year: 2015, make: 'Mazda', model: '3', vin: null }, vehicle_id: null, services: [] }, svc, 'fr');
+    expect(f.callCar).toMatchObject({ year: '2015', make: 'Mazda', model: '3', vin: '' });
+  });
+  it('never throws on anything else', () => {
+    for (const x of [null, 42, 'x', [], { services: 'x', moment: 3, place: { lat: 'a' } }]) expect(() => museFill(x, svc, 'fr')).not.toThrow();
+    expect(museFill({ place: { address: '1 rue A' } }, svc, 'fr').place).toBeNull();
+  });
+  it('the draft: the customer’s car and work, the problem, the notes; then the file’s row does not undo them', () => {
+    let d = fresh();
+    d = run(d, { t: 'muse', fill: museFill(ARGS, svc, 'fr'), mint: 'job-m', carId: 'unused' });
+    expect(d).toMatchObject({ customerId: 'c-1', car: 'v-1', notes: 'chien dans la cour', typed: false });
+    expect(workOf(d, 'v-1')).toMatchObject({ jobId: 'job-m', problem: 'bruit en tournant' });
+    d = run(d, { t: 'customerRow', id: 'c-1', cars: ['v-1', 'v-2'], place: place('1 rue A'), card: true });
+    expect(d.car).toBe('v-1');
+    expect(items(d)).toEqual(['Changement d’huile', 'Bruit avant gauche']);
+    expect(d.place.address).toBe('1 rue A');
+  });
+  it('a new customer: the « Appel entrant » panels filled (name, number, the car with its own id), the place for this appointment kept', () => {
+    const f = museFill({ new_customer: { first_name: 'Marc', phone: '4385550199', car: { year: 2015, make: 'Mazda', model: '3' } }, services: [{ service_id: 's-oil' }],
+      place: { address: '1200 boul. Chomedey', lat: 45.56, lng: -73.74 } }, svc, 'fr');
+    const d = run(fresh(), { t: 'muse', fill: f, mint: 'job-m', carId: 'car-new' });
+    expect(d.caller).toEqual({ first: 'Marc', last: '', phone: '4385550199' });
+    expect(d.callCars).toEqual([{ id: 'car-new', draft: { year: '2015', make: 'Mazda', model: '3', vin: '', extra: {} }, mode: 'ymm' }]);
+    expect(d.car).toBe('car-new');
+    expect(items(d)).toEqual(['Changement d’huile']);
+    expect(d).toMatchObject({ placeFrom: 'typed', place: { address: '1200 boul. Chomedey' } });
+    expect(plannedCars(d, mine(['car-new'])).map((c) => c.jobId)).toEqual(['job-m']);
   });
 });

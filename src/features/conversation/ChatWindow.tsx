@@ -2,7 +2,8 @@
    texts that arrived here and are not in it yet; an answer goes from the garage's number. The answer being written
    stays when the window closes (store.ts). A refresh that fails keeps the box where it is (a line says the service
    did not answer); only a conversation never read, or texts switched off, has no box. The pretend text of « Essayer »
-   has none either. */
+   has none either. ✨ Muse's strip (Part 31, contract §21.1) sits under the messages while the box is there: its words go
+   INTO the box, and this window's own « Envoyer » sends them (its guard first, then `onSent`). */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Minus, X, Send, UserRound, CalendarPlus } from 'lucide-preact';
 import { t, lang } from '../../lib/i18n';
@@ -15,6 +16,8 @@ import { IconButton, toast } from '../../ui';
 import { callLink } from '../../services/bubbles';
 import { lines, type Chat, type IncomingText } from '../../shared/customers/texts';
 import { Attachments } from '../../shared/customers/Attachments';
+import type { SendGuard, SlotApi } from '../../shared/customers/ConversationSheet';
+import { ReplyStrip } from '../../shared/muse/chat/ReplyStrip';
 import { draftOf, setDraft, opOf } from './store';
 import { isPretend, refreshEvery } from './bubbles';
 
@@ -64,15 +67,21 @@ export function ChatWindow(p: { chat: Chat; texts: IncomingText[]; who: string |
   useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [shown.length, last?.id, last?.files?.length]);
 
   const write = (v: string) => { setText(v); setDraft(phone, v); };
+  // ✨ Muse's hooks around this window's own send (contract §21.1)
+  const guard = useRef<SendGuard | null>(null);
+  const sentTo = useRef<((words: string, status: string) => void) | null>(null);
   const send = async () => {
     const m = text.trim();
     if (!m || busy) return;
     setBusy(true);
     try {
-      // the same words tapped again (the answer never came back) carry the same number: the server sends them once (R28)
-      const op = opOf(phone, m);
+      const g = guard.current ? await guard.current(m) : true;
+      if (g === false) return;
+      // the same words tapped again (the answer never came back) carry the same number: the server sends them once (R28);
+      // Muse's draft gives its own (errata 10)
+      const op = typeof g === 'string' ? g : opOf(phone, m);
       const r = p.customerId ? await sendChat(p.customerId, m, op) : await sendChatPhone(phone, m, op);
-      if (r.status === 'sent') { write(''); activity.current = Date.now(); await load(); }
+      if (r.status === 'sent') { write(''); activity.current = Date.now(); sentTo.current?.(m, r.status); await load(); }
       // the first tap is still going out: the words stay, a tap later says whether it went
       else if (r.status === 'pending') toast(t('conversation.status.pending'), { kind: 'info' });
       else toast(r.error && r.code ? r.error : t(`conversation.status.${r.status === 'off' || r.status === 'no_phone' ? r.status : 'error'}`), { kind: 'bad' });
@@ -80,6 +89,7 @@ export function ChatWindow(p: { chat: Chat; texts: IncomingText[]; who: string |
   };
   const title = p.who || formatPhone(phone);
   const canReply = !pretend && (state === 'ok' || (state === 'error' && read));
+  const slot: SlotApi = { messages: msgs, text, setText: write, guardSend: (fn) => { guard.current = fn; }, onSent: (fn) => { sentTo.current = fn; } };
   return (
     <section class="conv-win glass-strong" aria-label={t('conversation.bubble.title', { name: title })} data-testid="text-window">
       <header class="conv-win-head">
@@ -103,6 +113,7 @@ export function ChatWindow(p: { chat: Chat; texts: IncomingText[]; who: string |
         ))}
         {state !== 'ok' && <p class="small muted conv-win-note" data-testid="text-window-note">{t(`conversation.bubble.${state === 'off' ? 'off' : 'error'}`)}</p>}
         {pretend && <p class="small muted conv-win-note" data-testid="text-window-pretend">{t('conversation.bubble.pretend')}</p>}
+        {canReply && msgs != null && <ReplyStrip target={{ customerId: null, phone }} api={slot} />}
         <div ref={end} />
       </div>
       {canReply && (

@@ -7,7 +7,7 @@ export type ErrorKind = 'render' | 'error' | 'rejection' | 'chunk' | 'boot' | 'a
 export interface ErrorReport {
   at: string;
   kind: ErrorKind;
-  /** where it happened: 'root', 'screen:/job/:id', 'host:hermes', 'button'… */
+  /** where it happened: 'root', 'screen:/job/:id', 'host:muse', 'button'… */
   where: string;
   message: string;
   stack?: string;

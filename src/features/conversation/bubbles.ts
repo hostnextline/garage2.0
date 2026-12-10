@@ -11,7 +11,7 @@ export const PRETEND_PHONE = '5145550100';
 export function isPretend(phone: string): boolean { return phoneId(phone) === PRETEND_PHONE; }
 
 export interface BubblePlan {
-  /** the small window (none while the Hermes panel holds the corner) */
+  /** the small window (none while Muse's sheet covers a phone's screen) */
   win: Chat | null;
   /** the round heads drawn, the newest text first */
   round: Chat[];
@@ -21,9 +21,10 @@ export interface BubblePlan {
   peek: { chat: Chat; text: IncomingText } | null;
 }
 
-export function bubblePlan(chats: Chat[], texts: IncomingText[], hermesOpen: boolean, now = Date.now()): BubblePlan {
-  // 🤖 Hermes uses the same corner: while its panel is open, the window waits as a round head
-  const win = hermesOpen ? null : chats.find((c) => c.state === 'open') || null;
+export function bubblePlan(chats: Chat[], texts: IncomingText[], museCovers: boolean, now = Date.now()): BubblePlan {
+  // ✨ Muse's sheet covers a phone's screen: meanwhile the window waits as a round head (on a computer Muse's panel is
+  // docked and the window stays beside it: museCovers is false there, services/bubbles.ts)
+  const win = museCovers ? null : chats.find((c) => c.state === 'open') || null;
   const all = [...chats.filter((c) => c.state === 'open' && c !== win), ...heads(chats, texts)];
   // nothing may be lost from sight: when they do not all fit, the last place is « +N »
   const fit = all.length > MAX_HEADS ? MAX_HEADS - 1 : MAX_HEADS;

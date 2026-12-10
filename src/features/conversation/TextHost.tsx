@@ -12,7 +12,8 @@ import { customersList, customerName } from '../../data/select';
 import { access } from '../../data/auth';
 import { Avatar } from '../../ui';
 import { phoneOwners } from '../../shared/customers/dupes';
-import { hermesOpen, setHermesOpen, textsOn, callsOn, checkTexts } from '../../services/bubbles';
+import { wide } from '../../platform/media';
+import { museOpen, setMuseOpen, museState, museCovers, textInView, textsOn, callsOn, checkTexts } from '../../services/bubbles';
 import { openChat, minimiseChat, closeChat, unread, textsOf, phoneId, type Chat } from '../../shared/customers/texts';
 import { ChatWindow } from './ChatWindow';
 import { useIncomingTexts } from './useIncomingTexts';
@@ -33,13 +34,20 @@ export function TextHost() {
   // a tap on a text's alert while the app is open: that number's conversation opens, a bubble made for it when the text
   // came in while the app was hidden, and the texts are read at once to fill it (comms-guide-14)
   const seen = useRef(texts); seen.current = texts;
-  useEffect(() => (on ? openFromAlert((phone) => { setHermesOpen(false); setChats(openAsked(chats.value, phone, seen.current)); checkTexts(); }) : undefined), [on]);
+  // ✨ Muse's sheet covers a phone's screen: the window waits as a head, and opening one folds the sheet; a computer keeps
+  // the window beside the docked panel (contract §3.3)
+  const covered = museCovers(museOpen.value && museState() !== 'hidden', wide.value);
+  const fold = () => { if (covered) setMuseOpen(false); };
+  useEffect(() => (on ? openFromAlert((phone) => { fold(); setChats(openAsked(chats.value, phone, seen.current)); checkTexts(); }) : undefined), [on, covered]);
+  const { win, round, more, peek } = bubblePlan(chats.value, texts, covered);
+  // the customer's newest text in the window on screen: Muse's « where » (contract §5.3.3)
+  const inView = win ? textsOf(texts, win.phone).pop()?.id ?? null : null;
+  useEffect(() => { textInView.value = inView; return () => { textInView.value = null; }; }, [inView]);
   if (!on) return null;
 
   const known = (c: Chat) => phoneOwners(c.phone, customersList.value)[0] || null;
   const whoOf = (c: Chat) => { const k = known(c); return k ? customerName(k) : c.name; };
-  const { win, round, more, peek } = bubblePlan(chats.value, texts, hermesOpen.value);
-  const open = (c: Chat) => { setHermesOpen(false); setChats(openChat(chats.value, c.phone, texts)); };
+  const open = (c: Chat) => { fold(); setChats(openChat(chats.value, c.phone, texts)); };
   const moreLabel = more.length ? t('conversation.bubble.more', { n: more.length }) : '';
   return (
     <>

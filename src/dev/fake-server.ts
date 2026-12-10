@@ -7,7 +7,7 @@ import { visible, mayWrite } from './demo-rules';
 
 export type DemoRow = Record<string, unknown> & { id: string };
 export const db: Record<string, DemoRow[]> = {};
-type Handler = (args: Record<string, unknown>) => unknown | Promise<unknown>;
+type Handler = (args: Record<string, unknown>) => unknown | Promise<unknown>;   // a Response is sent as it is (a stream)
 const rpcs = new Map<string, Handler>();
 const fns = new Map<string, Handler>();
 /** a section's own pretend operation wins over the core's (core ones are registered with weak: true) */
@@ -117,7 +117,8 @@ export async function handle(url: URL, init: RequestInit): Promise<Response> {
       const name = path.slice('functions/'.length);
       const h = fns.get(name);
       const out = h ? await h((body || {}) as Record<string, unknown>) : { ok: false, code: 'demo', error: 'Pas disponible dans la démo.' };
-      return reply(200, out);
+      // a function that answers as it goes (✨ Muse streams `text/event-stream`): its own answer, as it is
+      return out instanceof Response ? out : reply(200, out);
     }
     if (path.startsWith('auth/')) {
       if (path.includes('settings')) return reply(200, { external: { google: false } });

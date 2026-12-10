@@ -1,0 +1,173 @@
+/* Les cartes de Muse (contrat §3.4, §8, §21, §22) : boutons, états, réservation, ordre de la journée. Tutoiement pour
+   l’équipe. Les lignes « avant → après » et les avertissements d’une carte `action` / `setting` sont écrits par le
+   serveur ; tout le reste est ici. */
+export const museCards = {
+  confirm: 'Confirmer',
+  modify: 'Modifier',
+  cancel: 'Annuler',
+  book: 'Réserver',
+  save: 'Enregistrer',
+  open: 'Ouvrir',
+  undo: 'Remettre comme avant',
+  /* les boutons qu’offre l’aperçu du serveur, seulement quand il les offre */
+  choice: {
+    force: 'Réserver quand même',
+    lateMove: 'Déplacer quand même',
+    lateSave: 'Enregistrer quand même',
+    earliest: 'Mettre à {time}'
+  },
+  /* la vie d’une carte (§3.4) */
+  state: {
+    waiting: 'En attente de ta confirmation',
+    running: 'J’applique…',
+    done: 'Fait ✓',
+    refused: 'Refusé : {why}',
+    changed: 'Ça a changé depuis : {what}',
+    pending: 'Déjà en cours sur ton autre appareil',
+    cancelled: 'Annulé',
+    expired: 'Expirée : redemande à Muse',
+    continued: 'Continué dans l’app',
+    shadow: 'Essai : rien n’a été fait',
+    went: 'Déjà fait avant le refus : {steps}',
+    offline: 'Pas de réseau : rien n’est parti. Réessaie quand tu as du réseau.',
+    tellMuse: 'Dis à Muse ce qu’il faut changer.'
+  },
+  /* les étapes d’une confirmation, quand un refus arrive au milieu (§8.2.4) */
+  steps: {
+    customer: 'la fiche du client', contact: 'le contact dans les textos', vehicle: 'la voiture', book: 'le rendez-vous', job: 'la job',
+    text: 'le texto', move: 'le déplacement', order: 'l’ordre de la journée', cancel: 'l’annulation', fields: 'les changements',
+    duration: 'la durée', item: 'une ligne de travail', remove: 'une ligne retirée', price: 'un prix', longer: 'le temps allongé',
+    draft: 'la facture', finish: 'la facture finale', reopen: 'la facture rouverte', pay: 'le paiement', told: 'averti',
+    note: 'la note', quote: 'l’estimation', buy: 'l’achat', expense: 'la dépense', service: 'le service', request: 'la demande',
+    day: 'des textos de la journée'
+  },
+  taint: {
+    read: 'Proposé après lecture d’un message de client ou d’une note d’un autre : vérifie bien.',
+    chat: 'Proposé à partir d’un message du client'
+  },
+  /* la carte (§8.3) */
+  map: {
+    full: 'Plein écran',
+    noAccess: 'Carte : pas d’accès',
+    ownTruck: 'Carte : seulement ton camion',
+    before: 'Avant',
+    after: 'Après',
+    area: '{label} (environ)',
+    title: 'Sur la carte'
+  },
+  /* les moments du planificateur (§7.5) */
+  moments: {
+    title: 'Places possibles',
+    best: 'Meilleur',
+    withCar: 'Avec la voiture',
+    withTruck: 'Avec le camion',
+    hours: '{from} – {to}',
+    flex: 'Dans la journée',
+    road: '+ {d} de route',
+    unmeasured: 'Route pas encore mesurée',
+    near: 'près de {label}',
+    exactLater: 'l’heure exacte avec l’adresse',
+    see: 'Voir sur la carte',
+    taken: 'Ce moment n’est plus libre. Les autres places de ce jour-là :',
+    none: 'Aucune place libre à proposer.'
+  },
+  /* la réservation (§7.5, §21.2) */
+  booking: {
+    title: 'Rendez-vous à réserver',
+    newCustomer: 'Nouveau client',
+    toCheck: 'à vérifier',
+    firstName: 'Prénom',
+    lastName: 'Nom',
+    company: 'Entreprise',
+    phone: 'Cellulaire',
+    phoneHint: 'Le numéro du client, tapé par toi.',
+    carIs: 'Voiture : {car}',
+    noCar: 'Pas de voiture choisie',
+    byHour: 'à l’heure',
+    total: 'Total : {total} + tx',
+    totalByHour: 'Total : selon les heures',
+    others: 'Autres moments',
+    text: '{name} recevra le texto de confirmation',
+    noText: 'Pas de texto : {why}',
+    place: 'Adresse du rendez-vous',
+    placeNeeded: 'Choisis l’adresse : l’heure exacte vient avec elle, puis « Réserver ».',
+    dupe: 'Déjà au dossier : {name}',
+    useDupe: 'Utiliser ce client',
+    problemIs: 'Problème : {text}',
+    notesIs: 'Notes : {text}'
+  },
+  /* pourquoi le texto de confirmation ne partira pas (le code du serveur) */
+  noTextWhy: {
+    sms_off: 'le client ne veut pas de textos',
+    no_phone: 'pas de cellulaire au dossier',
+    off: 'les textos de réservation sont éteints',
+    quiet: 'le client ne veut pas de textos',
+    other: 'le texto ne peut pas partir'
+  },
+  /* ce qu’est devenu le texto, avec les mots de l’app (§8.5) */
+  sms: {
+    sent: 'Texto de confirmation envoyé ✓',
+    sentText: 'Texto envoyé ✓',
+    already: 'Le texto avait déjà été envoyé',
+    nothing_new: 'Rien de nouveau à lui dire',
+    no_phone: 'Pas de cellulaire au dossier : pas de texto',
+    quiet: 'Le client ne veut pas de textos',
+    by_hand: 'Texto à envoyer à la main',
+    show: 'Voir le texto',
+    busy: 'Le texto est en train de partir',
+    failed: 'Le texto n’est pas parti',
+    none: 'Pas de texto envoyé'
+  },
+  /* un texto que la carte envoie (§7.3 propose_text) */
+  message: {
+    to: 'À {to}',
+    keep: 'Garder ces mots',
+    never: 'Un texto envoyé ne se reprend pas.',
+    noSms: 'Ce client ne veut pas de textos.'
+  },
+  /* la journée réorganisée (§7.3 propose_moves, propose_day_order) */
+  order: {
+    title: 'Nouvel ordre de la journée',
+    arrival: '{before} → {after}',
+    late: 'en retard de {d}',
+    over: '{truck} finit {d} après ses heures',
+    unmeasured: 'heure : trajets pas encore mesurés',
+    stale: 'La journée a changé depuis : redemande à Muse.'
+  },
+  who: {
+    title: 'Ce numéro est à plusieurs clients : c’est qui ?'
+  },
+  setting: {
+    follows: 'Ce qui suit'
+  },
+  request: {
+    title: 'Demande de changement : {title}',
+    send: 'Envoyer au développeur',
+    words: 'Tes mots',
+    summary: 'Le résumé de Muse',
+    editSummary: 'Changer le résumé',
+    shots: { one: '{n} capture d’écran', other: '{n} captures d’écran' },
+    note: 'Note ajoutée à la demande',
+    screen: 'Écran : {screen}'
+  },
+  stop: {
+    title: '{name} a écrit STOP. Mettre ce client sans textos ?'
+  },
+  show: {
+    call: 'Appeler',
+    route: 'Itinéraire',
+    gone: 'Pas sur ce téléphone.'
+  },
+  dayMap: {
+    open: 'Ouvrir la carte'
+  },
+  /* « Modifier » d’une réservation de Muse : l’écran Réserver rempli (§8.4) */
+  bookFill: {
+    failed: 'Muse n’a pas retrouvé ce rendez-vous à réserver : remplis la réservation ici.'
+  },
+  /* « Réservé par » (§9) */
+  booked: {
+    phone: '{who} avec Muse, le {when}',
+    walkIn: '{who}, sur place, avec Muse, le {when}'
+  }
+};

@@ -1,0 +1,112 @@
+/* ✨ Muse: the round button and where the panel sits (contract §3.1–§3.3, errata 5): who sees it, the red number and the
+   dot, a computer's docked panel (`muse-docked` on <html>, Échap closes), a phone's sheet that folds when a screen opens
+   and says « Muse a ouvert : … · Revenir à Muse ». */
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { render } from 'preact';
+import { act } from 'preact/test-utils';
+import { access, viewAs } from '../../data/auth';
+import { replaceLocal, clearAll } from '../../data/store';
+import type { Access } from '../../data/types';
+import type { Card } from '../../shared/muse/cardTypes';
+import { setLang } from '../../lib/i18n';
+import { wide } from '../../platform/media';
+import { navigate } from '../../platform/router';
+import { museOpen, setMuseOpen } from '../../services/bubbles';
+import { io, turns, unseen, opened, restart, turnOf } from './session';
+import { MuseHost } from './host';
+
+vi.mock('./MusePanel', () => ({ MusePanel: (p: { docked: boolean; onClose: () => void }) => <section data-testid="muse-panel" data-docked={String(p.docked)}><button type="button" onClick={p.onClose}>x</button></section> }));
+
+const box = document.createElement('div');
+document.body.appendChild(box);
+const q = (id: string) => document.querySelector(`[data-testid="${id}"]`) as HTMLElement | null;
+const wait = () => act(() => new Promise<void>((r) => setTimeout(r, 20)));
+const html = () => document.documentElement.classList;
+const person = (id: string, roles: string[]): Access => ({ id, full_name: id, short_name: id, email: null, phone: null, roles, owner: roles.includes('owner'), lang: 'fr', prefs: {}, color: null, rights: { agenda: true }, trucks: [] } as unknown as Access);
+const seed = (muse: Record<string, unknown>) => replaceLocal('settings', [{ id: '1', muse } as never]);
+const show = async () => { await act(async () => { render(<MuseHost />, box); }); await wait(); };
+
+beforeEach(() => {
+  setLang('fr');
+  io.call = (async () => ({ ok: true, turns: [] })) as typeof io.call;
+  seed({ on: true, roles: { office: true, mechanic: false, treasurer: true } });
+  access.value = person('hassan', ['owner']);
+  viewAs.value = null;
+  restart();
+  setMuseOpen(false);
+  wide.value = true;
+});
+afterEach(async () => { await act(() => render(null, box)); clearAll(); viewAs.value = null; setMuseOpen(false); });
+
+describe('who sees ✨', () => {
+  it('the owner: the button « Ouvrir Muse, ton assistant »; never while « Voir l’app comme… »', async () => {
+    await show();
+    expect(q('muse-bubble')?.getAttribute('aria-label')).toBe('Ouvrir Muse, ton assistant');
+    expect(html().contains('has-muse')).toBe(true);
+    await act(async () => { viewAs.value = person('saleh', ['mechanic']); });
+    expect(q('muse-bubble')).toBeNull();
+    expect(html().contains('has-muse')).toBe(false);
+  });
+  it('a role whose switch is off has no button; the owner keeps it while Muse is off for the team', async () => {
+    access.value = person('saleh', ['mechanic']);
+    await show();
+    expect(q('muse-bubble')).toBeNull();
+    access.value = person('nadia', ['office']);
+    await wait();
+    expect(q('muse-bubble')).not.toBeNull();
+    access.value = person('hassan', ['owner']);
+    seed({ on: false });
+    await wait();
+    expect(q('muse-bubble')).not.toBeNull();
+    access.value = person('nadia', ['office']);
+    await wait();
+    expect(q('muse-bubble')).toBeNull();
+  });
+  it('a red number when a card waits; the dot when an answer finished while closed', async () => {
+    await show();
+    await act(async () => {
+      turns.value = [turnOf({ qid: 'q', question: 'x', photos: 0, answer: 'a', finish: 'stop', error: null, at: new Date().toISOString(),
+        cards: [{ type: 'action', id: 'p1', kind: 'move', status: 'proposed', expires_at: new Date(Date.now() + 60000).toISOString() } as unknown as Card] })];
+    });
+    expect(q('muse-count')?.textContent).toBe('1');
+    expect(q('muse-bubble')?.getAttribute('aria-label')).toBe('Ouvrir Muse, ton assistant, 1 carte attend ta confirmation');
+    await act(async () => { turns.value = []; unseen.value = true; });
+    expect(q('muse-dot')).not.toBeNull();
+  });
+});
+
+describe('a computer: the panel docked, the screen beside it', () => {
+  it('open: docked, <html> says muse-docked, the button gives way; Échap closes', async () => {
+    await show();
+    await act(async () => { q('muse-bubble')!.click(); });
+    await wait();
+    expect(museOpen.value).toBe(true);
+    expect(q('muse-panel')?.dataset.docked).toBe('true');
+    expect(html().contains('muse-docked')).toBe(true);
+    expect(q('muse-bubble')).toBeNull();
+    await act(async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
+    await wait();
+    expect(museOpen.value).toBe(false);
+    expect(html().contains('muse-docked')).toBe(false);
+  });
+});
+
+describe('a phone: the full-screen sheet', () => {
+  it('open: the sheet (muse-sheet); Muse opens a screen: the sheet folds, « Muse a ouvert : … · Revenir à Muse »', async () => {
+    wide.value = false;
+    await show();
+    await act(async () => { q('muse-bubble')!.click(); });
+    await wait();
+    expect(q('muse-panel')?.dataset.docked).toBe('false');
+    expect(html().contains('muse-sheet')).toBe(true);
+    await act(async () => { opened.value = { words: 'mardi 15 décembre', path: '/agenda/2026-12-15' }; navigate('/agenda/2026-12-15?view=day'); });
+    await wait(); await wait();
+    expect(museOpen.value).toBe(false);
+    expect(html().contains('muse-sheet')).toBe(false);
+    expect(q('muse-opened')?.textContent).toContain('Muse a ouvert : mardi 15 décembre');
+    await act(async () => { q('muse-reopen')!.click(); });
+    await wait();
+    expect(museOpen.value).toBe(true);
+    expect(q('muse-opened')).toBeNull();
+  });
+});

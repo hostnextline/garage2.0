@@ -1,7 +1,13 @@
 /* « Texto entrant »: what the host draws, how often it asks (comms-guide-06, comms-guide-15, comms-guide-28). */
 import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { Chat, IncomingText } from '../../shared/customers/texts';
 import { bubblePlan, isPretend, openAsked, askEvery, sameTexts, refreshEvery, MAX_HEADS, PEEK_MS, ASK_MS, ASK_LIVE_MS, REFRESH_MS, REFRESH_QUIET_MS } from './bubbles';
+import { museCovers } from '../../services/bubbles';
+
+// the test runner empties CSS imports: the stylesheet is read from the disk
+const css = readFileSync(join(__dirname, '../../shared/customers/conversation.css'), 'utf8');
 
 const now = Date.parse('2026-11-17T15:30:00Z');
 const at = (min: number) => new Date(now - min * 60000).toISOString();
@@ -23,12 +29,21 @@ describe('the bubbles drawn', () => {
     expect(plan.round).toHaveLength(4);
     expect(plan.more).toEqual([]);
   });
-  it('the Hermes panel open: the window waits as a head', () => {
+  it('✨ Muse open: on a computer the window stays (left of the docked panel); on a phone it waits as a head (contract §3.3)', () => {
     const open: Chat = { phone: '5145550120', name: null, state: 'open', seenAt: at(1) };
-    expect(bubblePlan([open], [text(open.phone, 1)], false, now).win).toBe(open);
-    const plan = bubblePlan([open], [text(open.phone, 1)], true, now);
+    const texts = [text(open.phone, 1)];
+    expect(bubblePlan([open], texts, museCovers(false, false), now).win).toBe(open);
+    // a computer: the panel is docked beside the screen, the window stays
+    expect(museCovers(true, true)).toBe(false);
+    expect(bubblePlan([open], texts, museCovers(true, true), now).win).toBe(open);
+    // a phone: the sheet covers the screen, the window waits as a round head (a tap on it folds the sheet)
+    const plan = bubblePlan([open], texts, museCovers(true, false), now);
     expect(plan.win).toBeNull();
     expect(plan.round).toEqual([open]);
+  });
+  it('the computer keeps the window beside the panel: conversation.css moves it left of the 420 px panel (errata 5)', () => {
+    expect(css).toMatch(/html\.muse-docked \.app-wide \.conv-win\s*\{[^}]*right:\s*444px/);
+    expect(css).toMatch(/html\.muse-docked \.app-wide \.conv-heads\s*\{[^}]*right:\s*444px/);
   });
   it('a peek for a young unread text only', () => {
     const c = head('5145550130');

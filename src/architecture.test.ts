@@ -41,7 +41,8 @@ const TYPE_ONLY: Partial<Record<Layer, readonly Layer[]>> = { ui: ['data'] };
 
 /** src/shared/<concept>: a concept imports another one only when that one's rank is LOWER (equal is refused). */
 const SHARED_RANK: Record<string, number> = {
-  sign: 0, look: 0, export: 0, app: 0, places: 1, map: 2, charts: 2, vehicles: 3, customers: 4, stock: 4, moment: 5, jobs: 6, invoices: 7, guide: 8
+  sign: 0, look: 0, export: 0, app: 0, places: 1, map: 2, charts: 2, vehicles: 3, customers: 4, stock: 4, moment: 5, jobs: 6, invoices: 7, guide: 8,
+  muse: 9
 };
 
 /** src/domain holds the garage's rules and draws nothing: no JSX and none of these packages (`@preact/signals` is fine). */

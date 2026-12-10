@@ -1,0 +1,23 @@
+/* L’arrière-boutique de Muse, le compte de Hassan seulement (contrat §22) : « Demandes de changement » (⋯ du panneau de
+   Muse). Tutoiement. */
+export const museAdmin = {
+  requests: 'Demandes de changement',
+  intro: 'Ce que tu as demandé au développeur avec Muse. Le développeur met « En cours » quand il s’y met, puis « Faite » ou « Refusée ».',
+  loading: 'Je charge tes demandes…',
+  failed: 'Les demandes ne se chargent pas.',
+  retry: 'Réessayer',
+  empty: 'Aucune demande pour l’instant.',
+  emptyHow: 'Dis à Muse : « Demande de changement : … », puis « Envoyer au développeur » sur la carte.',
+  status: { nouvelle: 'Nouvelle', en_cours: 'En cours', faite: 'Faite', refusee: 'Refusée' },
+  sent: 'Envoyée le {date}',
+  done: 'Terminée le {date}',
+  screen: 'Écran : {screen}',
+  shots: { one: '{n} capture d’écran', other: '{n} captures d’écran' },
+  words: 'Tes mots',
+  summary: 'Résumé de Muse',
+  devNotes: 'Note du développeur',
+  myNotes: 'Tes notes',
+  myNotesHelp: 'Ajoute une précision pour le développeur. Il la lit avec ta demande.',
+  saveNotes: 'Enregistrer mes notes',
+  saved: 'Notes enregistrées'
+};

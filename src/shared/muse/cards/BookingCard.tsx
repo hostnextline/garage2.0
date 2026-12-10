@@ -1,0 +1,134 @@
+/* The `booking` card (contract §3.4, §7.5, §21.2): the customer (or the « Nouveau client » fields), the car, the
+   services at their list prices and « Total : … + tx » as the booking text will say it, the moment, the real map, two
+   other moments, « {prénom} recevra le texto de confirmation » (or « Pas de texto : {raison} »). An area, a new
+   customer or an address for this appointment only: « Adresse du rendez-vous » (the app's AddressField, prefilled with
+   the address WORDS the server found); a sure place picked = `revise {place}` (the moment asked again at that point,
+   its minutes now shown); « Réserver » stays off until then. « Réserver » runs the server's steps (file, car, the
+   booking, then the confirmation text at once); its outcome is said with the app's own words. */
+import { useState } from 'preact/hooks';
+import { t, lang } from '../../../lib/i18n';
+import { money } from '../../../lib/money';
+import { phoneDigits } from '../../../lib/text';
+import { customer as customerRow } from '../../../data/select';
+import { Button, Field, Input, PhoneInput, Pill } from '../../../ui';
+import type { BookingCard as BookingCardT, CardFields } from '../cardTypes';
+import { actionable, bookingMissing, choiceKey } from './state';
+import { CardShell, StateLine, TaintLine, Actions } from './parts';
+import { CardMap } from './CardMap';
+import { SmsLine } from './SmsLine';
+import { PlaceField } from './PlaceField';
+import { momentWords } from './words';
+import type { CardFlow } from './useCard';
+
+export function BookingCardView(p: { flow: CardFlow }) {
+  const f = p.flow;
+  const c = f.card as BookingCardT;
+  const l = lang.value;
+  const nc = c.new_customer;
+  const [typed, setTyped] = useState<CardFields>({});
+  const [tell, setTell] = useState(false);
+  const picked = c.place?.picked ?? null;
+  const live = actionable(f.phase);
+  const missing = bookingMissing(c, { first_name: typed.first_name, phone: typed.phone });
+  const w = momentWords(c.moment, l, !!c.area && !picked);
+  const file = c.customer ? customerRow(c.customer.id) : undefined;
+  const addressShown = picked?.address || file?.address || '';
+  const name = c.customer?.name || [nc?.first_name, nc?.last_name].filter(Boolean).join(' ');
+
+  const fields = (): CardFields | undefined => {
+    if (!nc) return undefined;
+    const out: CardFields = {};
+    if (typed.first_name != null) out.first_name = typed.first_name.trim();
+    if (typed.last_name != null) out.last_name = typed.last_name.trim() || null;
+    if (typed.company != null) out.company = typed.company.trim() || null;
+    if (!nc.phone && typed.phone) out.phone = phoneDigits(typed.phone) || typed.phone;
+    return Object.keys(out).length ? out : undefined;
+  };
+  const book = (choice?: 'force') => f.confirm({ ...(choice ? { choice } : {}), ...(fields() ? { fields: fields() } : {}) });
+  const modify = () => { if (f.modify() === 'tell') setTell(true); };
+  const set = (k: keyof CardFields) => (v: string) => setTyped((x) => ({ ...x, [k]: v }));
+
+  return (
+    <CardShell type="booking" id={c.id} title={t('museCards.booking.title')}>
+      {/* the customer */}
+      {c.customer && <p class="muse-card-who" style={{ margin: 0 }} data-testid="muse-booking-customer"><b>{c.customer.name}</b></p>}
+      {nc && (
+        <div class="stack" data-testid="muse-booking-new">
+          <p style={{ margin: 0 }}><b>{t('museCards.booking.newCustomer')}</b>{nc.to_check && <> <Pill tone="warn">{t('museCards.booking.toCheck')}</Pill></>}</p>
+          <div class="grid-2">
+            <Field label={t('museCards.booking.firstName')}><Input value={typed.first_name ?? nc.first_name} onValue={set('first_name')} disabled={!live} data-testid="muse-booking-first" /></Field>
+            <Field label={t('museCards.booking.lastName')} optional><Input value={typed.last_name ?? nc.last_name ?? ''} onValue={set('last_name')} disabled={!live} /></Field>
+          </div>
+          {(nc.company || live) && <Field label={t('museCards.booking.company')} optional><Input value={typed.company ?? nc.company ?? ''} onValue={set('company')} disabled={!live} /></Field>}
+          {!nc.phone && (
+            <Field label={t('museCards.booking.phone')} hint={t('museCards.booking.phoneHint')}>
+              <PhoneInput value={typed.phone ?? ''} onValue={set('phone')} invalid={!!typed.phone && missing === 'phone'} />
+            </Field>
+          )}
+        </div>
+      )}
+      {c.dupes.map((d) => (
+        <div key={d.id} class="row-wrap muse-card-dupe" data-testid="muse-booking-dupe">
+          <span>{t('museCards.booking.dupe', { name: d.name })}</span>
+          {live && <Button size="sm" onClick={() => f.revise({ customer_id: d.id })} data-testid="muse-booking-use">{t('museCards.booking.useDupe')}</Button>}
+        </div>
+      ))}
+      {/* the car and the work */}
+      <p class="small" style={{ margin: 0 }} data-testid="muse-booking-car">
+        {c.car ? t('museCards.booking.carIs', { car: [c.car.year, c.car.make, c.car.model].filter(Boolean).join(' ') }) : t('museCards.booking.noCar')}
+      </p>
+      <ul class="muse-card-services" data-testid="muse-booking-services">
+        {c.services.map((s, i) => (
+          <li key={s.service_id || i} class="between">
+            <span>{s.qty > 1 ? `${s.qty} × ` : ''}{s.name}</span>
+            <span class="num">{s.unit_cents == null ? t('museCards.booking.byHour') : money(s.unit_cents * s.qty, l)}</span>
+          </li>
+        ))}
+      </ul>
+      <p style={{ margin: 0 }} data-testid="muse-booking-total"><b>{c.total_cents == null ? t('museCards.booking.totalByHour') : t('museCards.booking.total', { total: money(c.total_cents, l) })}</b></p>
+      {/* the moment */}
+      <p class="muse-card-when" style={{ margin: 0 }} data-testid="muse-booking-when">
+        <b>{w.day}</b> <span class="num">{w.hours}</span>{w.kind && <> <span>{w.kind}</span></>}{w.road && <> <span class="muted" data-testid="muse-booking-road">{w.road}</span></>}
+        {c.area && !picked && <> <span class="muted">({t('museCards.moments.near', { label: c.area.label })})</span></>}
+      </p>
+      <CardMap ask={c.moment.ask} area={picked ? null : c.area} day={c.moment.day} name={name} address={addressShown} />
+      {live && c.others.length > 0 && (
+        <div class="row-wrap" data-testid="muse-booking-others" aria-label={t('museCards.booking.others')}>
+          {c.others.map((m) => { const o = momentWords(m, l, !!c.area && !picked); return <Button key={m.n} size="sm" onClick={() => f.pick(m.n)} data-testid={`muse-booking-other-${m.n}`}>{`${o.day}, ${o.hours}`}</Button>; })}
+        </div>
+      )}
+      {/* the address of this appointment */}
+      {c.place && (live || f.local.busy) && <PlaceField field={c.place} open={live} onPlace={(place) => void f.revise({ place })} />}
+      {c.problem && <p class="small" style={{ margin: 0 }}>{t('museCards.booking.problemIs', { text: c.problem })}</p>}
+      {c.notes && <p class="small" style={{ margin: 0 }}>{t('museCards.booking.notesIs', { text: c.notes })}</p>}
+      {/* the confirmation text */}
+      {!f.sms && (
+        <p class="small" style={{ margin: 0 }} data-testid="muse-booking-text">
+          {c.text.off ? t('museCards.booking.noText', { why: noTextWhy(c.text.off) }) : t('museCards.booking.text', { name: c.text.first_name })}
+        </p>
+      )}
+      <TaintLine tainted={c.tainted} />
+      <StateLine phase={f.phase} card={c} local={f.local} />
+      {f.sms && <SmsLine shown={f.sms} kind="booking" />}
+      {tell && <p class="small muted" style={{ margin: 0 }}>{f.tellWords}</p>}
+      {live && (
+        <Actions>
+          <Button variant="primary" disabled={!!missing} onClick={() => book()} data-testid="muse-booking-book">{t('museCards.book')}</Button>
+          {c.choices.filter((x) => x.choice === 'force').map((x) => (
+            <Button key={x.choice} disabled={!!missing} onClick={() => book('force')} data-testid="muse-card-choice-force">{t(choiceKey(c.kind, x))}</Button>
+          ))}
+          <Button variant="ghost" onClick={modify} data-testid="muse-card-modify">{t('museCards.modify')}</Button>
+          <Button variant="ghost" onClick={() => f.cancel()} data-testid="muse-card-cancel">{t('museCards.cancel')}</Button>
+        </Actions>
+      )}
+      {f.phase === 'done' && c.done?.href && <Actions><Button href={c.done.href} data-testid="muse-card-open">{t('museCards.open')}</Button></Actions>}
+    </CardShell>
+  );
+}
+
+/** why the confirmation will not go, from the server's code */
+export function noTextWhy(code: string): string {
+  const k = `museCards.noTextWhy.${code}`;
+  const w = t(k);
+  return w === k ? t('museCards.noTextWhy.other') : w;
+}

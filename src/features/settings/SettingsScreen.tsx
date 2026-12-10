@@ -1,8 +1,8 @@
 /* Réglages (#/settings/:section?). Computer: the list of parts on the left, the part on the right.
    Phone: the list, then the part with « Retour ». A part with changes not saved keeps them (and shows a dot) until
-   they are saved or undone. Apparence and Branchements are the owner's. */
+   they are saved or undone. Apparence, Branchements and Muse are the owner's. */
 import type { ComponentType } from 'preact';
-import { type LucideIcon, Building2, Receipt, Wrench, CalendarClock, MessageSquareText, FileSignature, Palette, PlugZap, Tags, ChevronRight, RefreshCw } from 'lucide-preact';
+import { type LucideIcon, Building2, Receipt, Wrench, CalendarClock, MessageSquareText, FileSignature, Palette, PlugZap, Tags, ChevronRight, RefreshCw, Sparkles } from 'lucide-preact';
 import { may } from '../../domain/rights';
 import { navigate, type ScreenProps } from '../../platform/router';
 import { wide } from '../../platform/media';
@@ -19,10 +19,11 @@ import { WaiverSection, waiverSaved } from './WaiverSection';
 import { LookSection, lookSaved } from './LookSection';
 import { ConnectSection } from './connect/ConnectSection';
 import { ExpensesSection, expensesSaved } from './ExpensesSection';
+import { MuseSection, museSaved } from './MuseSection';
 import { UpdatePanel } from '../../shared/app/UpdatePanel';
 import '../../shared/look/settings.css';
 
-export type SectionKey = 'company' | 'billing' | 'services' | 'booking' | 'texts' | 'waiver' | 'look' | 'connect' | 'expenses' | 'app';
+export type SectionKey = 'company' | 'billing' | 'services' | 'booking' | 'texts' | 'waiver' | 'look' | 'connect' | 'expenses' | 'muse' | 'app';
 interface SectionDef {
   key: SectionKey; icon: LucideIcon; view: ComponentType; owner?: boolean; tour?: string;
   /** for everyone on the team (no « settings » right needed) */ all?: boolean;
@@ -40,6 +41,8 @@ const SECTIONS: SectionDef[] = [
   { key: 'look', icon: Palette, view: LookSection, form: true, saved: lookSaved, owner: true, tour: 'settings-look' },
   { key: 'connect', icon: PlugZap, view: ConnectSection, owner: true, tour: 'settings-connect' },
   { key: 'expenses', icon: Tags, view: ExpensesSection, form: true, saved: expensesSaved },
+  // Muse (Part 31): the owner's (the server's guard refuses anyone else's write of `settings.muse`)
+  { key: 'muse', icon: Sparkles, view: MuseSection, form: true, saved: museSaved, owner: true },
   { key: 'app', icon: RefreshCw, view: AppSection, all: true }
 ];
 

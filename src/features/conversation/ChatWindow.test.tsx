@@ -13,6 +13,11 @@ vi.mock('../../data/api', () => ({
   sendChat: vi.fn(async (...x: unknown[]) => { api.sent.push(x); return reply(); }),
   sendChatPhone: vi.fn(async (...x: unknown[]) => { api.sent.push(x); return reply(); })
 }));
+// ✨ Muse's strip is E7's own (tested in its file): here a stub that hands the window's slot to the test
+const strip = vi.hoisted(() => ({ api: null as null | import('../../shared/customers/ConversationSheet').SlotApi, target: null as unknown }));
+vi.mock('../../shared/muse/chat/ReplyStrip', () => ({
+  ReplyStrip: (p: { target: unknown; api: import('../../shared/customers/ConversationSheet').SlotApi }) => { strip.api = p.api; strip.target = p.target; return null; }
+}));
 import { ChatWindow } from './ChatWindow';
 import { setDraft, draftOf } from './store';
 import { toasts } from '../../ui/toast';
@@ -128,5 +133,43 @@ describe('one text, one operation number (R28)', () => {
     expect((q('text-window-input') as HTMLTextAreaElement).value).toBe('Bonjour');
     expect(draftOf('5145550184')).toBe('Bonjour');
     expect(toasts.value.map((x) => ({ text: x.text, kind: x.kind }))).toEqual([{ text: t('conversation.status.pending'), kind: 'info' }]);
+  });
+});
+
+describe('✨ Muse’s strip in the window (Part 31, contract §21.1)', () => {
+  const type = async (v: string) => {
+    const input = q('text-window-input') as HTMLTextAreaElement;
+    await act(() => { input.value = v; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  };
+  const tap = async () => { await act(() => { (q('text-window-send') as HTMLButtonElement).click(); }); await flush(); };
+  it('under the messages while the box is there: the number (the server says who), GoHighLevel’s messages; its words go in the box', async () => {
+    strip.api = null;
+    api.answers.push(ok);
+    await draw('+15145550185'); await flush();
+    expect(strip.target).toEqual({ customerId: null, phone: '+15145550185' });
+    expect(strip.api!.messages!.map((m) => m.id)).toEqual(['m1']);
+    await act(() => { strip.api!.setText('Bonjour Lara, jeudi 13 h ?'); });
+    expect((q('text-window-input') as HTMLTextAreaElement).value).toBe('Bonjour Lara, jeudi 13 h ?');
+    expect(draftOf('5145550185')).toBe('Bonjour Lara, jeudi 13 h ?');
+  });
+  it('the pretend number of « Essayer »: no box, no strip', async () => {
+    strip.api = null;
+    api.answers.push(ok);
+    await draw('+15145550100'); await flush();
+    expect(strip.api).toBeNull();
+  });
+  it('the guard says no: nothing sent; its op: the text leaves with it; onSent told once after « sent »', async () => {
+    api.answers.push(ok, ok, ok);
+    await draw('+15145550186'); await flush();
+    const sent = vi.fn();
+    strip.api!.guardSend(async () => false);
+    strip.api!.onSent(sent);
+    await type('Oui');
+    await tap();
+    expect(api.sent).toHaveLength(0);
+    strip.api!.guardSend(async () => '11111111-2222-5333-8444-555555555555');
+    await tap();
+    expect((api.sent as unknown[][]).map((x) => x[2])).toEqual(['11111111-2222-5333-8444-555555555555']);
+    expect(sent.mock.calls).toEqual([['Oui', 'sent']]);
   });
 });

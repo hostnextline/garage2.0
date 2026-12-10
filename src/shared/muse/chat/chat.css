@@ -1,0 +1,16 @@
+/* ✨ Muse in a conversation (ReplyStrip.tsx): a quiet band under the messages, the flags in red, the card below it.
+   (The window beside Muse's docked panel on a computer: shared/customers/conversation.css, `html.muse-docked`.) */
+.muse-reply { display: flex; flex-direction: column; gap: var(--sp-2); margin-top: var(--sp-2); padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-md, 12px); border: 1px solid var(--line); background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.muse-reply-head { display: flex; align-items: center; gap: 6px; min-height: 32px; }
+.muse-reply-head > svg { color: var(--accent-ink, var(--accent)); flex: none; }
+.muse-reply-head .grow { flex: 1; }
+.muse-reply-pilot { font-size: var(--t-sm); color: var(--ink-2); }
+.muse-reply-line { margin: 0; }
+.muse-reply-bad { color: var(--bad); }
+.muse-reply-flags { margin: 0; padding-left: 1.2em; color: var(--bad); font-size: var(--t-sm); }
+.muse-reply-flags li + li { margin-top: 2px; }
+.muse-reply-actions { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
+/* inside the small window the card keeps to its width */
+.conv-win-body .muse-reply { font-size: 14.5px; }
+.conv-win-body .muse-reply > * { max-width: 100%; min-width: 0; }

@@ -6,6 +6,7 @@
    tap leaves the plan for good, and a second tap after a refusal sends the other cars with their own ids, never an id
    already used (`exists`). */
 import type { ItemDraft, FarInfo } from '../../domain/moment/logic';
+import type { Service } from '../../data/types';
 import type { BlockChoice, VehicleKind } from '../../domain/moment/choice';
 import { sameAsk, type SeenFor } from './far';
 import type { PlaceValue } from '../../shared/places/AddressField';
@@ -91,7 +92,8 @@ export type Action =
   | { t: 'truck'; id: string | null }
   | { t: 'card'; on: boolean }
   | { t: 'refused'; banner: string | null; windowGone?: boolean; again?: boolean }
-  | { t: 'booked'; keys: string[]; ids: string[] };
+  | { t: 'booked'; keys: string[]; ids: string[] }
+  | { t: 'muse'; fill: MuseFill; mint: string; carId: string };
 
 export function initialDraft(o: { customerId: string | null; car: string; place: PlaceValue; caller: Caller; callCar: CallCar | null; choice: BlockChoice | null }): Draft {
   return {
@@ -253,6 +255,7 @@ function step(d: Draft, a: Action): Draft {
       const reload = a.windowGone || a.again ? d.reload + 1 : d.reload;
       return a.windowGone ? { ...d, choice: null, blockError: a.banner, reload } : { ...d, blockError: a.banner, reload };
     }
+    case 'muse': return fromMuse(d, a);
     // what was booked (or kept on the phone to be sent) leaves the screen: the rest can be tried again in another moment
     case 'booked': return { ...d, work: keepOnly(d.work, (k) => !a.keys.includes(k)), bookedIds: [...d.bookedIds, ...a.ids.filter((id) => !d.bookedIds.includes(id))] };
   }
@@ -270,4 +273,76 @@ export function plannedCars(d: Draft, belongs: (key: string) => boolean): Planne
 /** the other cars of the appointment that have work (shown as « Aussi : … ») */
 export function otherCars(d: Draft, belongs: (key: string) => boolean): PlannedCar[] {
   return plannedCars(d, belongs).filter((c) => c.key !== d.car);
+}
+
+/* ---------- « Modifier » of Muse's booking card (#/book?muse=ID, contract §8.4) ---------- */
+/** what Muse's proposal fills in: a customer on file or a new one (name, cell phone, car), the car, the work at the
+    prices of the price list, the problem, the notes, the day wished (read as the address bar's), the place of this
+    appointment. Read from `{action:'proposal'}`'s `args` (§7.5 propose_booking) by museFill. */
+export interface MuseFill {
+  customerId: string | null;
+  /** a new customer: the « Appel entrant » panels are filled (their name and number, their car) */
+  caller: Caller | null;
+  callCar: AddDraft | null;
+  vehicleId: string | null;
+  items: ItemDraft[];
+  problem: string;
+  notes: string;
+  /** the moment wished, as the address bar says one (`?day=&block=&win=&flex=`) */
+  moment: { day: string; block: string; win: string | null; flex: string | null } | null;
+  /** an address for this appointment only (an area, a new customer): a sure place, or null (the file's) */
+  place: PlaceValue | null;
+}
+const str = (x: unknown): string => (typeof x === 'string' ? x.trim() : '');
+const num = (x: unknown): number | null => (typeof x === 'number' && Number.isFinite(x) ? x : null);
+const rec = (x: unknown): Record<string, unknown> | null => (x && typeof x === 'object' && !Array.isArray(x) ? x as Record<string, unknown> : null);
+
+/** reads a proposal's arguments safely (a field missing or of another type is left out). `service`: the price list on
+    this phone (the line's name, price, taxes and time from it, as the services picker does); a line the list does not
+    hold keeps its words, the price the proposal gave (else 0, to fill) and is taxable */
+export function museFill(args: unknown, service: (id: string) => Pick<Service, 'name_fr' | 'name_en' | 'price_cents' | 'taxable' | 'duration_min'> | undefined, l: 'fr' | 'en'): MuseFill {
+  const a = rec(args) || {};
+  const nc = rec(a.new_customer);
+  // the server keeps a new customer's car beside it (`args.car`); `propose_booking`'s input has it inside
+  const car = rec(nc?.car) ?? rec(a.car);
+  const digits = str(nc?.phone).replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
+  const items: ItemDraft[] = (Array.isArray(a.services) ? a.services : []).map(rec).filter((x): x is Record<string, unknown> => !!x).flatMap((x) => {
+    const id = str(x.service_id) || null;
+    const row = id ? service(id) : undefined;
+    const qty = Math.max(1, Math.round(num(x.qty) ?? 1));
+    const words = (row && ((l === 'en' && row.name_en) || row.name_fr)) || str(x.name) || str(x.words);
+    if (!words) return [];
+    return [{ kind: 'service' as const, service_id: row ? id : null, item_id: null, description: words, qty,
+      unit_cents: row ? row.price_cents ?? 0 : num(x.unit_cents) ?? 0, taxable: row ? row.taxable !== false : true, duration_min: row ? row.duration_min ?? null : null, note: null }];
+  });
+  const m = rec(a.moment);
+  const day = str(m?.day);
+  const p = rec(a.place);
+  const lat = num(p?.lat), lng = num(p?.lng);
+  return {
+    customerId: nc ? null : str(a.customer_id) || null,
+    caller: nc ? { first: str(nc.first_name), last: str(nc.last_name), phone: digits.length === 10 ? digits : '' } : null,
+    callCar: nc && car ? { year: num(car.year) != null ? String(num(car.year)) : str(car.year), make: str(car.make), model: str(car.model), vin: str(car.vin), extra: {} } : null,
+    vehicleId: nc ? null : str(a.vehicle_id) || null,
+    items,
+    problem: str(a.problem),
+    notes: str(a.notes),
+    moment: day ? { day, block: str(m?.block) || (num(m?.win_start) != null || m?.flex === true ? 'day' : ''), win: num(m?.win_start) != null ? String(num(m?.win_start)) : null, flex: m?.flex === true ? '1' : null } : null,
+    place: p && str(p.address) && lat != null && lng != null ? { address: str(p.address), unit: str(p.unit) || null, postal_code: str(p.postal_code) || null, lat, lng, city: str(p.city) || null } : null
+  };
+}
+
+/** the form filled from Muse's proposal: the customer (or the new customer's name, number and car), the car, the work,
+    the problem and notes, the place for this appointment; the moment is read as the address bar's (useBooking) */
+function fromMuse(d: Draft, a: Extract<Action, { t: 'muse' }>): Draft {
+  const f = a.fill;
+  let next: Draft = { ...d, notes: f.notes || d.notes };
+  if (f.caller) {
+    const car: CallCar = { id: a.carId, draft: f.callCar ?? { year: '', make: '', model: '', vin: '', extra: {} }, mode: 'ymm' };
+    next = { ...next, customerId: null, caller: f.caller, callCars: [car], car: car.id };
+  } else if (f.customerId) {
+    next = { ...next, customerId: f.customerId, car: f.vehicleId ?? NO_CAR };
+  }
+  if (f.place) next = { ...next, place: f.place, placeFrom: 'typed', placeOwner: next.customerId };
+  return { ...next, work: { [next.car]: { jobId: a.mint, items: f.items, dur: null, problem: f.problem } } };
 }

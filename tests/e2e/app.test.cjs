@@ -1407,13 +1407,17 @@ step('Stock du Coffre: an item of its own, bought with the Coffre’s money (no 
 });
 
 
-step('🤖 Hermes: the round button at the bottom right for everyone; a mechanic asks, his picture has no prices he may not see; the owner too', async () => {
-  h.sql(`insert into public.secrets (key, value) values ('hermes_url', 'http://127.0.0.1:8021/hermes'), ('hermes_key', 'hk-test') on conflict (key) do update set value = excluded.value`);
+step('✨ Muse: the button at the bottom right for everyone whose role has it; a mechanic asks and the answer streams in; the owner too, on a computer', async () => {
+  // Muse on for the team (as at release: SQL by the database's administrator, contract §16); the fake Muse answers
+  // « Réponse à : <question> » in the shape of the real Meta stream (tests/stack/mocks.mjs)
+  h.sql(`update public.settings set muse = muse || '{"on": true}'::jsonb where id = 1`);
+  await fetch('http://127.0.0.1:8021/control/muse', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ clear: true }) });
+  await fetch('http://127.0.0.1:8021/control?muse=ok&muse_ms=60');
   try {
     // Saleh (mechanic), on an iPhone: the button sits above the tab bar, at the right
     const { page, ctx } = await h.openW({ kind: 'phone' });
     await h.signIn(page, who.saleh.email, PW);
-    const bubble = page.getByTestId('hermes-bubble');
+    const bubble = page.getByTestId('muse-bubble');
     await bubble.waitFor({ timeout: 15000 });
     const vp = page.viewportSize();
     const bb = await bubble.boundingBox(), tb = await page.locator('.tabbar').boundingBox();
@@ -1421,59 +1425,36 @@ step('🤖 Hermes: the round button at the bottom right for everyone; a mechanic
     assert.ok(bb.y + bb.height <= tb.y, 'above the tab bar');
     await h.clearMock();
     await bubble.click();
-    await page.getByTestId('hermes-panel').waitFor();
-    assert.match(await page.getByTestId('hermes-suggest').first().innerText(), /freinage/, 'a mechanic’s questions offered');
-    assert.match(await page.getByTestId('hermes-kept').innerText(), /privée/, 'told that the owner can read the questions');
-    await page.getByTestId('hermes-ask').fill('Quoi apporter aujourd’hui ?');
-    await page.getByTestId('hermes-send').click();
-    await page.getByTestId('hermes-assistant').filter({ hasText: 'Réponse à : Quoi apporter aujourd’hui ?' }).waitFor({ timeout: 20000 });
-    let sent = (await h.mockLog()).filter((l) => l.svc === 'hermes');
-    assert.equal(sent.length, 1);
-    assert.match(sent[0].session, new RegExp(`^his-${who.saleh.id.slice(0, 8)}-[a-z0-9]+$`));
-    let sys = sent[0].body.messages[0].content;
-    assert.match(sys, /a mechanic\./); assert.match(sys, /JOBS from /);
-    assert.doesNotMatch(sys, /514 555|rue Graham/i, 'no phone numbers or addresses of customers');
-    // only what his rights show: prices with « Argent » or « Factures », the invoices with « Factures », expenses with « Trésorerie »
-    const right = (r) => h.sql(`select public.right_of(s, '${r}')::text from public.staff s where s.id = '${who.saleh.id}'`) === 'true';
-    const [money, invoices, treasury] = [right('money'), right('invoices'), right('treasury')];
-    if (!money && !invoices) assert.doesNotMatch(sys, /before tax/, 'prices only with « Argent » or « Factures »');
-    assert.equal(/INVOICES NOT FULLY PAID/.test(sys), invoices);
-    assert.equal(/EXPENSES THIS MONTH/.test(sys), treasury);
-    assert.equal(await page.getByTestId('hermes-kept').count(), 0, 'shown before the first question only');
-    assert.equal(await page.getByTestId('hermes-team-open').count(), 0, 'a mechanic has no « Questions de l’équipe »');
-    await h.shot(page, 'e2e-hermes');
-    // closed and opened again: the conversation is still there; « Nouvelle conversation » empties it
-    await bubble.click();
-    assert.equal(await page.getByTestId('hermes-panel').count(), 0);
-    await bubble.click();
-    assert.equal(await page.getByTestId('hermes-assistant').count(), 1);
-    await page.getByTestId('hermes-new').click();
-    assert.equal(await page.getByTestId('hermes-assistant').count(), 0);
+    await page.getByTestId('muse-panel').waitFor();
+    assert.match(await page.getByTestId('muse-privacy').innerText(), /ne voit pas les numéros de téléphone ni les adresses des clients/, 'what Muse never sees');
+    await page.getByTestId('muse-ask').fill('Quoi apporter aujourd’hui ?');
+    await page.getByTestId('muse-send').click();
+    // the words come in pieces, the stream ends, « Envoyer » is back
+    await page.getByTestId('muse-answer').filter({ hasText: 'Réponse à : Quoi apporter aujourd’hui ?' }).waitFor({ timeout: 20000 });
+    await page.getByTestId('muse-send').waitFor({ timeout: 10000 });
+    const sent = (await h.mockLog()).filter((l) => l.svc === 'meta');
+    assert.equal(sent.length, 1, 'one request to Meta');
+    assert.equal(sent[0].stream, true);
+    assert.equal(sent[0].body.store, false);
+    assert.equal('temperature' in sent[0].body, false);
+    assert.doesNotMatch(JSON.stringify(sent[0].body), /514 555|rue Graham|H3P/i, 'no customer’s number or street to Meta');
+    assert.equal(h.sql(`select finish from public.muse_questions where staff_id = '${who.saleh.id}' order by created_at desc limit 1`), 'stop');
+    await h.shot(page, 'e2e-muse');
     noErrors(page);
     await ctx.close();
-    // the owner, on a computer: bottom right too, and his picture has the prices and the invoices
+    // the owner, on a computer: bottom right too, the panel docked beside the screen
     const o = await h.openW({ kind: 'desktop' });
     await h.signIn(o.page, who.owner.email, PW);
-    await o.page.getByTestId('hermes-bubble').click();
-    await o.page.getByTestId('hermes-ask').fill('Et les factures ?');
-    await o.page.getByTestId('hermes-send').click();
-    await o.page.getByTestId('hermes-assistant').waitFor({ timeout: 20000 });
-    sent = (await h.mockLog()).filter((l) => l.svc === 'hermes');
-    sys = sent[sent.length - 1].body.messages[0].content;
-    assert.match(sys, /the owner\./); assert.match(sys, /INVOICES NOT FULLY PAID/);
-    // « Questions de l’équipe »: Saleh's question, read by the owner only
-    await o.page.getByTestId('hermes-team-open').click();
-    await o.page.getByTestId('hermes-team-row').filter({ hasText: 'Quoi apporter aujourd’hui ?' }).waitFor({ timeout: 15000 });
-    assert.match(await o.page.getByTestId('hermes-team-row').filter({ hasText: 'Quoi apporter' }).innerText(), /Saleh/);
-    await h.shot(o.page, 'e2e-hermes-team');
-    await o.page.getByTestId('hermes-team-back').click();
-    await o.page.getByTestId('hermes-ask').waitFor();
+    await o.page.getByTestId('muse-bubble').click();
+    await o.page.getByTestId('muse-ask').fill('Et les factures ?');
+    await o.page.getByTestId('muse-send').click();
+    await o.page.getByTestId('muse-answer').filter({ hasText: 'Réponse à : Et les factures ?' }).waitFor({ timeout: 20000 });
+    assert.ok(await o.page.getByTestId('app').isVisible(), 'the screen stays usable beside the panel');
     noErrors(o.page);
     await o.ctx.close();
   } finally {
-    h.sql(`delete from public.secrets where key in ('hermes_url', 'hermes_key')`);
-    h.sql(`delete from public.rate_limits where key like 'hermes:%'`);
-    h.sql(`delete from public.hermes_questions`);
+    h.sql(`update public.settings set muse = muse || '{"on": false}'::jsonb where id = 1`);
+    await fetch('http://127.0.0.1:8021/control?muse=ok&muse_ms=0');
   }
 });
 

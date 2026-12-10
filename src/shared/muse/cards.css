@@ -1,0 +1,51 @@
+/* Muse's cards (contract §3.4): a panel of the thread, its lines before → after, the moments, the maps. Tokens only:
+   every colour works in the six themes. The `.bp-pop-stops` strip and `.sms-bubble` come from the moment pickers' own
+   stylesheets (booking.css, notify.css), which MuseCard.tsx loads. */
+
+.muse-cv { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4); border-radius: var(--r-lg, 16px);
+  background: var(--solid, var(--sunken)); border: 1px solid var(--line); min-width: 0; }
+.muse-cv-title { margin: 0; font-size: var(--t-md); font-weight: 520; line-height: 1.3; }
+.muse-card-lines { margin: 0; display: grid; gap: 6px; }
+.muse-card-line { display: grid; grid-template-columns: minmax(90px, auto) 1fr; gap: var(--sp-2); align-items: baseline; }
+.muse-card-line dt { color: var(--ink-2); font-size: var(--t-sm); }
+.muse-card-line dd { margin: 0; overflow-wrap: anywhere; }
+.muse-before { color: var(--ink-2); text-decoration: line-through; text-decoration-color: var(--line); }
+.muse-gone { color: var(--ink-2); text-decoration: line-through; }
+.muse-after { font-weight: 520; }
+.muse-arrow { color: var(--ink-2); }
+.muse-card-state p { font-size: var(--t-sm); }
+.muse-state-ok { color: var(--ok); font-weight: 560; }
+.muse-state-bad { color: var(--bad); font-weight: 520; }
+.muse-state-warn { color: var(--warn); font-weight: 520; }
+.muse-state-muted { color: var(--ink-2); }
+.muse-card-taint { padding: var(--sp-2) var(--sp-3); border-left: 3px solid var(--warn); background: var(--sunken); border-radius: 6px; font-size: var(--t-sm); }
+.muse-card-quote { margin: 4px 0 0; color: var(--ink-2); font-style: italic; overflow-wrap: anywhere; white-space: pre-wrap; }
+.muse-card-actions { gap: var(--sp-2); }
+.muse-card-sms { gap: var(--sp-2); align-items: center; font-size: var(--t-sm); }
+.muse-card-sms.is-ok { color: var(--ok); font-weight: 560; }
+.muse-card-map { min-width: 0; }
+.route-inline { gap: 6px; }
+.route-inline .bp-pop-stops { max-height: none; }
+
+/* the moments */
+.muse-moments { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--sp-2); }
+.muse-moment { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.muse-moment-pick { flex: 1 1 220px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 48px; padding: var(--sp-2) var(--sp-3);
+  border-radius: 12px; border: 1px solid var(--line); background: var(--sunken); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.muse-moment-pick:hover:not(:disabled) { border-color: var(--ink-2); }
+.muse-moment-pick:disabled { cursor: default; opacity: 0.6; }
+.muse-moment-day { font-weight: 560; }
+.muse-moment-kind, .muse-moment-road { color: var(--ink-2); font-size: var(--t-sm); }
+
+/* the booking */
+.muse-card-services { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.muse-card-dupe { gap: var(--sp-2); align-items: center; font-size: var(--t-sm); }
+
+/* the day's order */
+.muse-order-maps { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); }
+.muse-order-map { margin: 0; min-width: 0; }
+.muse-order-map figcaption { font-size: var(--t-sm); color: var(--ink-2); margin-bottom: 4px; }
+.muse-order-stops { margin: 4px 0 0; padding-left: 1.4em; display: flex; flex-direction: column; gap: 2px; font-size: var(--t-sm); }
+.muse-order-stops .is-moved { font-weight: 560; }
+.muse-late { color: var(--warn); }
+@media (max-width: 420px) { .muse-order-maps { grid-template-columns: 1fr; } }

@@ -7,7 +7,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { sb } from '../../data/auth';
 import { REALTIME } from '../../lib/config';
 import { wide } from '../../platform/media';
-import { hermesOpen, onCheckTexts } from '../../services/bubbles';
+import { onCheckTexts } from '../../services/bubbles';
 import { nextChats, type IncomingText } from '../../shared/customers/texts';
 import { chats, setChats, since } from './store';
 import { askEvery, sameTexts } from './bubbles';
@@ -29,7 +29,8 @@ export function useIncomingTexts(on: boolean): IncomingText[] {
       if (!alive || mine !== asked || error || !data) return;
       const list = data as IncomingText[];
       if (!sameTexts(shown, list)) { shown = list; setTexts(list); }
-      setChats(nextChats(chats.value, list, since(), wide.value && !hermesOpen.value));
+      // a computer: a new text opens its window, beside Muse's docked panel too (contract §3.3); a phone: a round head
+      setChats(nextChats(chats.value, list, since(), wide.value));
     };
     const look = () => { load().catch(() => { /* no signal: the next look tries again */ }); };
     const later = () => { timer = setTimeout(() => { look(); later(); }, askEvery(live)); };

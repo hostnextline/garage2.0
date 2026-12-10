@@ -2,7 +2,7 @@
    - The bubbles (open / round head / closed, read up to when) are kept on the device (`his-text-chats`), and the day this
      device started looking (`his-text-since`): only a text newer than that wakes a bubble the first time.
    - The answers being written, one per number, are kept while the app is open: « Réduire », « Sa fiche », another head or
-     the Hermes panel close the window, not the answer.
+     Muse's sheet close the window, not the answer.
    - When the account changes (sign-out, another person signing in in the same tab) the answers being written are
      dropped, and the alert of this browser is switched off: the customers' texts must not keep popping up on a device
      the owner left (the server forgets this device at its next alert, when the push service says it is gone). */

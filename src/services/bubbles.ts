@@ -1,13 +1,60 @@
-/* What the floating hosts of the frame share (🤖 Hermes, « Appel entrant », « Texto entrant »), and what Réglages asks them.
-   The hosts themselves stay in their sections (features/hermes/host.tsx, features/booking/CallBanner.tsx,
+/* What the floating hosts of the frame share (✨ Muse, « Appel entrant », « Texto entrant »), and what Réglages asks them.
+   The hosts themselves stay in their sections (features/muse/host.tsx, features/booking/CallBanner.tsx,
    features/conversation/TextHost.tsx). No screen here. */
 import { signal } from '@preact/signals';
 import { isOwner, preview, access } from '../data/auth';
+import { settings } from '../data/select';
 
-/* ---------- 🤖 Hermes ---------- */
-export const hermesOpen = signal(false);
-const remember = (v: boolean) => { try { localStorage.setItem('his-hermes-open', v ? '1' : '0'); } catch { /* private window */ } };
-export function setHermesOpen(v: boolean) { hermesOpen.value = v; remember(v); }
+/* ---------- ✨ Muse ---------- */
+const OPEN = 'his-muse-open';
+function stored(k: string): string | null { try { return localStorage.getItem(k); } catch { return null; } }
+// Hermes is gone (Part 31): its choices kept on the device go with it (nothing of Hermes is kept)
+try { for (const k of ['his-hermes-open', 'his-hermes-lang', 'his-hermes-voice']) localStorage.removeItem(k); } catch { /* private window */ }
+
+/** the panel (computer) or the sheet (phone) is open; kept on the device, so a reload comes back to Muse */
+export const museOpen = signal(stored(OPEN) === '1');
+export function setMuseOpen(v: boolean) {
+  museOpen.value = v;
+  try { localStorage.setItem(OPEN, v ? '1' : '0'); } catch { /* private window: until the app closes */ }
+}
+
+/** the switches of `settings.muse` the app reads (Réglages → Muse, contract §14.1): on for the team, each role's switch
+    (missing = on), the admin's account (Hassan's, set by SQL only), the month's budget */
+export interface MuseSwitch { on: boolean; roles: Record<string, boolean>; admin: string | null; budget: number | null }
+export function museSwitchOf(v: unknown): MuseSwitch {
+  const m = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
+  const roles = m.roles && typeof m.roles === 'object' ? m.roles as Record<string, unknown> : {};
+  return {
+    on: m.on === true,
+    roles: Object.fromEntries(Object.entries(roles).map(([k, x]) => [k, x !== false])),
+    admin: typeof m.admin_staff === 'string' && m.admin_staff ? m.admin_staff : null,
+    budget: typeof m.budget_usd === 'number' && Number.isFinite(m.budget_usd) ? m.budget_usd : null
+  };
+}
+const museSwitch = () => museSwitchOf(settings.value.muse);
+
+/** who sees ✨ (contract §3.1, §11): `on` = everyone whose role has Muse on (an owner always, when Muse is on); `off` = an
+    owner while Muse is off for the team (the button stays and says where to switch it on); `hidden` = nobody signed in,
+    « Voir l'app comme… », or a role with Muse off. The server decides in the end. */
+export type MuseState = 'hidden' | 'off' | 'on';
+export function museState(): MuseState {
+  const a = access.value;
+  if (!a || preview.value) return 'hidden';
+  const s = museSwitch();
+  if (a.owner) return s.on ? 'on' : 'off';
+  return s.on && a.roles.some((r) => r !== 'owner' && s.roles[r] !== false) ? 'on' : 'hidden';
+}
+/** Hassan's account (`settings.muse.admin_staff`, §22.1): « Demandes de changement »; the server checks it again */
+export function isMuseAdmin(): boolean { const a = access.value; return !!a?.owner && !preview.value && museSwitch().admin === a.id; }
+/** the month's ceiling in US dollars (the owner's words of « budget atteint ») */
+export function museBudget(): number | null { return museSwitch().budget; }
+
+/** Muse's sheet covers the screen (a phone): the « Texto entrant » window waits as a head meanwhile. On a computer the panel
+    is docked beside the screen and the window stays, left of it (contract §3.3). */
+export function museCovers(open: boolean, isWide: boolean): boolean { return open && !isWide; }
+
+/** the customer's text in the conversation window on screen (its `incoming_texts` id), for Muse's « where » (§5.3.3) */
+export const textInView = signal<string | null>(null);
 
 /* ---------- « Appel entrant » ---------- */
 export interface IncomingCall { id: string; phone: string; name: string | null; at: string }

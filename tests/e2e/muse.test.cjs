@@ -1,0 +1,427 @@
+// Muse (Part 31, contract v2 §15.4; Hassan: « i want an assistant to the application, access to everything, can do
+// everything, can help, can book, can edit appointements, can suggest places ») end to end: the real app (production
+// build, real sign-in) in a real browser against the real local server and its function `muse`, the fake Muse of
+// tests/stack/mocks.mjs answering in the shape of the real Meta streams recorded on 2026-12-10. French; a phone (iPhone
+// 13, 390 × 844, touch) and a computer (1280 × 800). « Plages d'arrivée » on (as live), « Vraies routes » off.
+// The world: Hassan (owner, Muse's admin), Ibrahim (owner + treasurer, not the admin), Nadia (office), Saleh (mechanic,
+// Camion Complet); Camion Complet and Voiture work 8 h – 20 h from today to 14 days ahead; Jean (a 90-minute appointment
+// on day D2 = today + 2), Marc (a car on file, no appointment), Alice, Benoit and Chloé (three stops of the Camion
+// tomorrow; Chloé told 12 h – 16 h, arriving 15 h 30: Jean put at 15 h before her makes her late). Each step
+// starts from that world and leaves it as it found it (a snapshot put back after every step); the database is saved
+// before the file and put back exactly as it was after (harness.cjs). The oracle: what the fake Muse was asked (its
+// log), the rows, the fake GoHighLevel's log. Every request of a browser to a host that is not 127.0.0.1 and not faked
+// fails the step (routes.helpers.cjs fakeWorld).
+//   bash tests/stack/mac/e2e-file.sh muse   (a Mac; in all.sh, not in CI)   ·   node --test tests/e2e/muse.test.cjs   (Linux stack)
+// then FRESH=1 bash tests/stack/mac/db-tests.sh. Pictures in tests/out/muse-*.png.
+const { test, before, after } = require('node:test');
+const M = require('./muse.helpers.cjs');
+const { x, h, assert, PHONE, COMPUTER } = M;
+const { PW, randomUUID, flat, until } = x;
+
+const T = { complet: '7c1a0000-0000-4000-8000-000000000001', voiture: '7c1a0000-0000-4000-8000-000000000002' };
+const SVC_OIL = '5e7a0000-0000-4000-8000-000000000001';
+const who = {};
+const C = {};          // customers: first name → id
+const J = {};          // appointments: first name → job id
+let TODAY, TOMORROW, D2, THURSDAY, TUESDAY;
+let originalCounts;
+
+const step = (name, fn) => test(name, async () => {
+  try { await fn(); } catch (e) { await M.onFail(name); throw e; } finally { await M.endStep(); }
+});
+/** the next day of the week (1 Monday … 7 Sunday) after today */
+const nextDow = (isodow) => h.sql(`select (public.local_today() + ((${isodow} - extract(isodow from public.local_today())::int + 7) % 7 + case when extract(isodow from public.local_today())::int = ${isodow} then 7 else 0 end))::text`);
+const customer = (first, last, phone, address, lat, lng) => {
+  C[first] = h.sql(`insert into public.customers (first_name, last_name, phone, address, city, lat, lng, lang, sms_ok)
+    values ('${first}', '${last}', '${phone}', '${address}', 'Montréal', ${lat}, ${lng}, 'fr', true) returning id`);
+  return C[first];
+};
+const stop = (first, truck, day, order, eta, ws) => {
+  J[first] = h.sql(`insert into public.jobs (customer_id, day, block, status, truck_id, duration_min, stop_order, eta_min, travel_min, win_start, win_end, win_flex, address, lat, lng,
+      confirm_sent_at, told_day, told_start, told_end, told_at, told_how)
+    select id, '${day}', 'day', 'booked', '${truck}', 45, ${order}, ${eta}, 10, ${ws}, ${ws + 240}, false, address, lat, lng, now(), '${day}', ${ws}, ${ws + 240}, now(), 'install'
+    from public.customers where id = '${C[first]}' returning id`);
+  return J[first];
+};
+/** signs a person in on a fresh page of that kind */
+async function as(person, o = PHONE) {
+  const r = await M.openM(o);
+  await h.signIn(r.page, who[person].email, PW);
+  return r;
+}
+
+before(async () => {
+  originalCounts = h.rowCounts();
+  h.saveDb();
+  h.seed();
+  const n = Date.now().toString(36);
+  const person = async (key, name, short, roles, truck = null) => {
+    const email = `${key}-mu-${n}@test.local`;
+    who[key] = { email, id: await h.makePerson({ email, password: PW, name, short, roles, truck }) };
+    who[key].jwt = await x.jwtOf(email);
+  };
+  await person('owner', 'Hassan Jeha', 'Hassan', ['owner']);
+  await person('ibrahim', 'Ibrahim Jeha', 'Ibrahim', ['owner', 'treasurer']);
+  await person('nadia', 'Nadia Bureau', 'Nadia', ['office']);
+  await person('saleh', 'Saleh Ismail', 'Saleh', ['mechanic'], 'Camion Complet');
+  // the texts go out through GoHighLevel (the fake one keeps them); « Vraies routes » off; « Plages d'arrivée » on (live)
+  h.sql(`insert into public.secrets (key, value) values ('ghl_token', 'pit-abcdef1234567890'), ('ghl_location', 'LOC12345678') on conflict (key) do update set value = excluded.value`);
+  if (x.roadsOn()) x.forceRoads(false);
+  await x.calm();
+  await M.calmMuse();
+  const sw = await x.rpcAs(who.owner.jwt, 'windows_switch', { p_op: randomUUID(), p_on: true });
+  assert.equal(sw.on, true, JSON.stringify(sw));
+  h.sql(`delete from public.truck_days where truck_id in ('${T.complet}', '${T.voiture}') and day between public.local_today() and public.local_today() + 14`);
+  h.sql(`insert into public.truck_days (truck_id, day, ranges)
+    select t::uuid, d::date, '[[480,1200]]'::jsonb from generate_series(public.local_today(), public.local_today() + 14, interval '1 day') d, unnest(array['${T.complet}', '${T.voiture}']) t`);
+  TODAY = h.sql(`select public.local_today()::text`);
+  TOMORROW = h.sql(`select (public.local_today() + 1)::text`);
+  D2 = h.sql(`select (public.local_today() + 2)::text`);
+  THURSDAY = nextDow(4);
+  TUESDAY = nextDow(2);
+  customer('Jean', 'Tremblay', '514 555-0801', '1250 rue Graham, Mont-Royal, QC', 45.5205, -73.6489);
+  customer('Marc', 'Roy', '514 555-0802', '400 rue Jarry Est, Montréal, QC', 45.5450, -73.6260);
+  customer('Alice', 'Côté', '514 555-0803', '10 rue Saint-Denis, Montréal, QC', 45.5120, -73.5640);
+  customer('Benoit', 'Gagnon', '514 555-0804', '80 av. Laurier, Montréal, QC', 45.5230, -73.5900);
+  customer('Chloé', 'Martin', '514 555-0805', '200 rue Fleury Ouest, Montréal, QC', 45.5560, -73.6600);
+  h.sql(`insert into public.vehicles (customer_id, year, make, model) values ('${C.Marc}', 2015, 'Mazda', '3')`);
+  stop('Jean', T.complet, D2, 1, 540, 480);
+  stop('Alice', T.complet, TOMORROW, 1, 540, 480);
+  stop('Benoit', T.complet, TOMORROW, 2, 660, 600);
+  stop('Chloé', T.complet, TOMORROW, 3, 930, 720);
+  h.sql(`update public.jobs set duration_min = 90 where id = '${J.Jean}'`);
+  // Muse on for the team, Hassan the admin (as at release: SQL by the database's administrator, §16 step 5)
+  M.museOn();
+  M.museSet({ admin_staff: who.owner.id });
+  x.snapshot('muse');
+  h.buildApp();
+  await h.startApp();
+});
+after(async () => {
+  await h.closeAll();
+  h.stopApp();
+  h.restoreDb();
+  const now = h.rowCounts();
+  const diff = Object.keys(originalCounts).filter((k) => originalCounts[k] !== now[k]);
+  assert.deepEqual(diff, [], 'the database is back exactly as it was');
+});
+
+step('1. The button: a mechanic and the owner have it, bottom right; never while « Voir l’app comme… »; Muse off: gone', async () => {
+  const s = await as('saleh', PHONE);
+  const bubble = s.page.getByTestId('muse-bubble');
+  await bubble.waitFor({ timeout: 15000 });
+  const vp = s.page.viewportSize(), bb = await bubble.boundingBox(), tb = await s.page.locator('.tabbar').boundingBox();
+  assert.ok(bb.x + bb.width > vp.width - 40, 'at the right');
+  assert.ok(bb.y + bb.height <= tb.y, 'above the tab bar');
+  await h.shot(s.page, 'muse-1-phone');
+  const o = await as('owner', COMPUTER);
+  await o.page.getByTestId('muse-bubble').waitFor({ timeout: 15000 });
+  // « Voir l'app comme… » Saleh: no Muse (the owner's preview)
+  await o.page.goto(h.APP + '#/team');
+  await o.page.getByTestId(`person-${who.saleh.id}`).click({ timeout: 15000 });
+  await o.page.getByTestId('person-preview').click();
+  await o.page.getByTestId('preview-banner').waitFor({ timeout: 10000 });
+  await o.page.waitForTimeout(800);
+  assert.equal(await o.page.getByTestId('muse-bubble').count(), 0, 'never while « Voir l’app comme… »');
+  // Muse off for the mechanics: his button goes
+  M.museSet({ roles: { office: true, mechanic: false, treasurer: true } });
+  await s.page.reload();
+  await s.page.getByTestId('app').waitFor({ timeout: 15000 });
+  await s.page.waitForTimeout(1500);
+  assert.equal(await s.page.getByTestId('muse-bubble').count(), 0, 'the mechanics’ switch off');
+  x.nothingLeft(s);
+  x.noErrors(s.page);
+});
+
+step('2. A mechanic asks: the words grow while they come; « Arrêter » keeps them and the question ends « stopped »', async () => {
+  const s = await as('saleh', PHONE);
+  await x.clearMock();
+  const long = 'Pour un bruit de frein à l’avant, vérifie d’abord les plaquettes, puis les disques, puis les étriers. ' .repeat(6);
+  await M.turns({ text: long });
+  await x.control('muse_ms=250');
+  await M.ask(s.page, 'Le frein avant gauche fait du bruit : par où commencer ?', { wait: false });
+  const first = await until(() => M.lastAnswer(s.page), (v) => v.length > 10, 20000);
+  const second = await until(() => M.lastAnswer(s.page), (v) => v.length > first.length + 10, 20000);
+  assert.ok(second.length > first.length, `the words grow (${first.length} → ${second.length})`);
+  await s.page.getByTestId('muse-stop').click();
+  await s.page.getByTestId('muse-send').waitFor({ timeout: 10000 });
+  const kept = await M.lastAnswer(s.page);
+  assert.ok(kept.startsWith(second.slice(0, 20)), 'the words so far stay');
+  assert.ok(kept.length < long.length, 'stopped before the end');
+  // the stop is asked first, then the request aborted; the row says « stopped »
+  assert.ok(s.page.muse.some((b) => b.action === 'stop'), '{action:"stop"} sent');
+  const row = await until(() => M.museQuestion(who.saleh.id), (r) => r && r.finish === 'stopped', 15000);
+  assert.equal(row?.finish, 'stopped');
+  await h.shot(s.page, 'muse-2-stop');
+  x.noErrors(s.page);
+});
+
+step('3. A 3000 × 2000 photo leaves as a JPEG of 1600 px at most', async () => {
+  const s = await as('saleh', PHONE);
+  await x.clearMock();
+  await M.openPanel(s.page);
+  await s.page.getByTestId('muse-photo-input').setInputFiles({ name: 'moteur.png', mimeType: 'image/png', buffer: M.bigPng(3000, 2000) });
+  await s.page.getByTestId('muse-pics').waitFor({ timeout: 15000 });
+  await M.ask(s.page, 'C’est quoi cette pièce ?');
+  const sent = (await M.metaLog()).at(-1);
+  const pics = M.picturesOf(sent);
+  assert.equal(pics.length, 1, 'one picture');
+  assert.equal(pics[0].mime, 'image/jpeg');
+  const size = M.jpegSize(pics[0].bytes);
+  assert.ok(size && Math.max(size.w, size.h) <= 1600, `≤ 1600 px (${JSON.stringify(size)})`);
+  assert.ok(pics[0].bytes.length <= 1.5 * 1024 * 1024, '≤ 1.5 MB');
+  x.noErrors(s.page);
+});
+
+step('4. Dictation and read-aloud (the browser’s speech pretended)', async () => {
+  const s = await M.openM({ ...PHONE, speech: true });
+  await h.signIn(s.page, who.saleh.email, PW);
+  await M.openPanel(s.page);
+  // « Lire les réponses à voix haute » on (⋯)
+  await s.page.getByTestId('muse-more').click();
+  await s.page.getByTestId('muse-menu-voice').click();
+  await s.page.getByTestId('muse-mic').click();
+  assert.ok(await s.page.evaluate(() => window.museSpeech.hear('Quelle huile pour une Civic 2012')), 'the microphone listens');
+  // a phone sends by itself after « Envoi dans 3 s » (open question 11), unless « Annuler »
+  await s.page.getByTestId('muse-countdown').waitFor({ timeout: 5000 });
+  await s.page.getByTestId('muse-send').waitFor({ timeout: 30000 });
+  await until(() => M.lastAnswer(s.page), (v) => /Réponse à : Quelle huile pour une Civic 2012/.test(v), 20000);
+  const said = await until(() => s.page.evaluate(() => window.museSpeech.said.join(' ')), (v) => /Quelle huile/.test(v), 10000);
+  assert.match(said, /Réponse à : Quelle huile pour une Civic 2012/, 'read aloud');
+  x.noErrors(s.page);
+});
+
+step('5. The owner « montre-moi mardi »: the computer opens the day; the phone folds its sheet and shows the banner', async () => {
+  const o = await as('owner', COMPUTER);
+  await M.turns({ tools: [{ name: 'open_screen', arguments: { screen: 'agenda_day', day: TUESDAY } }] }, { text: 'Voilà mardi.' });
+  await M.ask(o.page, 'montre-moi mardi');
+  await until(() => o.page.url(), (u) => u.includes(`#/agenda/${TUESDAY}?view=day`), 15000);
+  assert.ok(o.page.url().includes(`#/agenda/${TUESDAY}?view=day`), o.page.url());
+  assert.ok(await o.page.getByTestId('muse-panel').isVisible(), 'the docked panel stays beside the screen');
+  const p = await as('owner', PHONE);
+  await M.turns({ tools: [{ name: 'open_screen', arguments: { screen: 'agenda_day', day: TUESDAY } }] }, { text: 'Voilà mardi.' });
+  await M.ask(p.page, 'montre-moi mardi', { wait: false });
+  await p.page.getByTestId('muse-opened').waitFor({ timeout: 20000 });
+  assert.ok(p.page.url().includes(`#/agenda/${TUESDAY}`), p.page.url());
+  assert.equal(await p.page.getByTestId('muse-panel').isVisible().catch(() => false), false, 'the sheet folded');
+  await h.shot(p.page, 'muse-5-banner');
+  await p.page.getByTestId('muse-reopen').click();
+  await p.page.getByTestId('muse-panel').waitFor();
+  x.noErrors(o.page);
+});
+
+step('6. « déplace Jean à demain 15 h »: the card (map, who gets late) → « Confirmer » → the agenda; « Texter … ? »: « Pas maintenant » sends nothing, then « Texter » sends one', async () => {
+  const o = await as('owner', COMPUTER);
+  await x.clearMock();
+  await M.turns({ tools: [{ name: 'propose_move', arguments: { job_id: J.Jean, day: TOMORROW, at: 900 } }] }, { text: 'Je te propose de déplacer Jean demain à 15 h : confirme sur la carte.' });
+  await M.ask(o.page, 'déplace Jean à demain 15 h');
+  const card = M.cardOf(o.page, 'action');
+  await card.waitFor({ timeout: 20000 });
+  assert.equal(await card.getByTestId('muse-map').count(), 1, 'the real map on the card');
+  // who gets late: the server's own preview (move_preview), worded on the card; « Déplacer quand même » offered
+  assert.match(flat(await card.getByTestId('muse-card-warnings').innerText()), /Chloé.*retard/);
+  assert.equal(await M.stateOf(card), 'En attente de ta confirmation');
+  // nothing moved before « Confirmer »
+  assert.equal(h.sql(`select day::text from public.jobs where id = '${J.Jean}'`), D2);
+  await h.shot(o.page, 'muse-6-card');
+  await card.getByTestId('muse-card-choice-late_ok').click();
+  await until(() => M.stateOf(card), (v) => v === 'Fait ✓', 20000);
+  assert.equal(h.sql(`select day::text from public.jobs where id = '${J.Jean}'`), TOMORROW);
+  assert.equal(h.sql(`select count(*) from public.activity where via = 'muse' and entity_id = '${J.Jean}'`) !== '0', true, 'the history says « avec Muse »');
+  // the app's ONE « Texter … ? »: « Pas maintenant » → no text
+  await h.textAsk(o.page, { send: false });
+  assert.deepEqual((await M.ghlTexts()).filter((m) => /Jean/.test(m)), [], 'no text before « Texter »');
+  // the agenda shows it
+  await o.page.goto(h.APP + `#/agenda/${TOMORROW}?view=day`);
+  await o.page.getByTestId(`grid-job-${J.Jean}`).waitFor({ timeout: 20000 });
+  // again, to a time he was NOT told (back to 9 h would be his 8 h – 12 h of before: nothing to tell, notify sends
+  // nothing): D2 at 15 h → « Texter » → one text
+  await M.turns({ tools: [{ name: 'propose_move', arguments: { job_id: J.Jean, day: D2, at: 900 } }] }, { text: 'Je te propose de le mettre à 15 h : confirme.' });
+  await M.ask(o.page, 'remets Jean à après-demain 15 h');
+  const back = M.cardOf(o.page, 'action');
+  await back.getByTestId('muse-card-confirm').click();
+  await h.textAsk(o.page, { send: true });
+  const sent = await until(() => M.ghlTexts(), (l) => l.filter((m) => /Jean/.test(m)).length >= 1, 20000);
+  assert.equal(sent.filter((m) => /Jean/.test(m)).length, 1, 'one text');
+  x.noErrors(o.page);
+});
+
+step('7. « trouve une place jeudi à Laval pour Marc »: places without minutes → a tap → the booking card, « Réserver » off → the address → minutes → « Réserver »: the job, « Réservé par … avec Muse », ONE confirmation text', async () => {
+  const p = await as('owner', PHONE);
+  // the address field asks Photon (no TomTom key in this build): one door in Laval
+  await p.ctx.route('https://photon.komoot.io/**', (route) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' },
+    body: JSON.stringify({ type: 'FeatureCollection', features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: [-73.7400, 45.5600] },
+      properties: { osm_id: 1, osm_type: 'N', housenumber: '1200', street: 'Boulevard Chomedey', city: 'Laval', postcode: 'H7V 2X1', state: 'Québec', country: 'Canada', countrycode: 'CA', type: 'house' } }] }) }));
+  await x.clearMock();
+  await M.turns({ tools: [{ name: 'suggest_moments', arguments: { customer_id: C.Marc, area: 'Laval', services: [{ service_id: SVC_OIL, qty: 1 }], from: THURSDAY, days: 1, day: THURSDAY } }] },
+    { text: 'Voici les places de jeudi près de Laval.' });
+  await M.ask(p.page, 'trouve une place jeudi à Laval pour Marc');
+  const moments = M.cardOf(p.page, 'moments');
+  await moments.waitFor({ timeout: 20000 });
+  assert.match(flat(await moments.getByTestId('muse-moments-area').innerText()), /près de Laval/);
+  assert.equal(await moments.getByTestId('muse-moment-road').count(), 0, 'no minutes for an area');
+  assert.doesNotMatch(flat(await moments.innerText()), /Saleh|Camion Complet/, 'never a mechanic’s or a vehicle’s name');
+  const metaBefore = (await M.metaLog()).length;
+  await moments.locator('.muse-moment-pick').first().click();
+  const card = M.cardOf(p.page, 'booking');
+  await card.waitFor({ timeout: 20000 });
+  assert.equal((await M.metaLog()).length, metaBefore, 'a tap: no model round');
+  assert.equal(await card.getByTestId('muse-booking-book').isDisabled(), true, '« Réserver » off until the address');
+  // the address of this appointment
+  const field = card.getByTestId('muse-booking-address').locator('input').first();
+  await field.fill('1200 boul. Chomedey, Laval');
+  await p.page.locator('[role=option]').first().click({ timeout: 15000 });
+  await until(() => card.getByTestId('muse-booking-book').isDisabled(), (v) => v === false, 20000);
+  // the moment asked again at that door: its minutes said now (« + N min de route », or « pas encore mesurée »)
+  await card.getByTestId('muse-booking-road').waitFor({ timeout: 15000 });
+  assert.match(flat(await card.getByTestId('muse-booking-text').innerText()), /Marc recevra le texto de confirmation/);
+  await h.shot(p.page, 'muse-7-booking');
+  await card.getByTestId('muse-booking-book').click();
+  await until(() => M.stateOf(card), (v) => v === 'Fait ✓', 30000);
+  const job = x.json(`select json_build_object('id', id, 'via', via, 'day', day::text, 'address', address) from public.jobs where customer_id = '${C.Marc}' and deleted_at is null`);
+  assert.equal(job.via, 'muse');
+  assert.equal(job.day, THURSDAY);
+  assert.match(job.address, /Chomedey/);
+  const texts = await until(() => M.ghlTexts(), (l) => l.filter((m) => /Marc/.test(m)).length >= 1, 20000);
+  assert.equal(texts.filter((m) => /Marc/.test(m)).length, 1, 'ONE booking text');
+  assert.equal(flat(await card.getByTestId('muse-card-sms').innerText()), 'Texto de confirmation envoyé ✓');
+  // « Réservé par Hassan avec Muse »
+  await p.page.goto(h.APP + `#/job/${job.id}`);
+  await p.page.getByText(/Hassan avec Muse, le /).first().waitFor({ timeout: 15000 });
+  x.noErrors(p.page);
+});
+
+step('8. « mets tout le camion de demain dans la voiture »: ONE card, « Avant » / « Après » maps → « Enregistrer » → « Envoyer les heures aux clients de ce jour », nothing sent before its tap', async () => {
+  const o = await as('owner', COMPUTER);
+  await x.clearMock();
+  await M.turns({ tools: [{ name: 'propose_moves', arguments: { day: TOMORROW, from_truck: T.complet, to_truck: T.voiture } }] }, { text: 'Je te propose ce nouvel ordre : confirme sur la carte.' });
+  await M.ask(o.page, 'mets tout le camion de demain dans la voiture');
+  const card = M.cardOf(o.page, 'order');
+  await card.waitFor({ timeout: 20000 });
+  assert.equal(await o.page.locator('[data-testid="muse-cv"][data-card="order"]').count(), 1, 'ONE card');
+  assert.equal(await card.getByTestId('muse-order-before').count(), 1);
+  assert.equal(await card.getByTestId('muse-order-after').count(), 1);
+  await h.shot(o.page, 'muse-8-order');
+  await card.getByTestId('muse-card-confirm').click();
+  await until(() => M.stateOf(card), (v) => v === 'Fait ✓', 20000);
+  assert.equal(h.sql(`select string_agg(distinct truck_id::text, ',') from public.jobs where id in ('${J.Alice}', '${J.Benoit}', '${J['Chloé']}')`), T.voiture);
+  const follow = M.cardOf(o.page, 'action');
+  await follow.waitFor({ timeout: 15000 });
+  assert.match(flat(await follow.innerText()), /Envoyer les heures aux clients de ce jour/);
+  assert.deepEqual((await M.ghlTexts()).filter((m) => /Alice|Benoit|Chloé/.test(m)), [], 'nothing sent before its tap');
+  x.noErrors(o.page);
+});
+
+step('9. The mechanic’s « combien on a fait ce mois »: no figures (no money tool offered; called anyway: refused)', async () => {
+  const s = await as('saleh', PHONE);
+  await x.clearMock();
+  await M.turns({ tools: [{ name: 'money', arguments: { month: TODAY.slice(0, 7) } }] }, { text: 'Je n’ai pas accès aux chiffres de l’argent.' });
+  await M.ask(s.page, 'combien on a fait ce mois');
+  const log = await M.metaLog();
+  assert.ok(log.length >= 1);
+  for (const e of log) assert.ok(!M.toolsOf(e).some((n) => ['money', 'invoices', 'treasury', 'coffre'].includes(n)), 'no money tool offered');
+  const answer = await M.lastAnswer(s.page);
+  assert.doesNotMatch(answer, /\d+[,.]\d{2}\s?\$/, 'no figures');
+  // the tool called anyway was refused (its result to the model)
+  assert.match(JSON.stringify(log.at(-1).body.messages.filter((m) => m.role === 'tool')), /not_allowed/);
+  x.noErrors(s.page);
+});
+
+step('10. A customer texts: the owner’s window opens, Muse prepares the reply and a booking card; the window’s « Envoyer » sends one message; « Réserver » books with one confirmation', async () => {
+  // the conversations' strip is E7's (§21): its browser helpers drive the window
+  const chat = require('./muse-chat.helpers.cjs');
+  await chat.customerTexts({ M, x, h, who, C, PW, THURSDAY });
+});
+
+step('11. The admin « mets le changement d’huile à 94,99 $ »: the `setting` card → « Confirmer » → Réglages → Services shows it → « Remettre comme avant »; another owner: « Seul le compte de Hassan… »', async () => {
+  const o = await as('owner', COMPUTER);
+  await M.turns({ tools: [{ name: 'propose_setting', arguments: { part: 'services', service_id: SVC_OIL, price_cents: 9499 } }] }, { text: 'Je te propose ce prix : confirme sur la carte.' });
+  await M.ask(o.page, 'mets le changement d’huile à 94,99 $');
+  const card = M.cardOf(o.page, 'setting');
+  await card.waitFor({ timeout: 20000 });
+  assert.match(flat(await card.getByTestId('muse-card-lines').innerText()), /80,00.*94,99/);
+  await card.getByTestId('muse-card-confirm').click();
+  await until(() => M.stateOf(card), (v) => v === 'Fait ✓', 20000);
+  assert.equal(h.sql(`select price_cents from public.services where id = '${SVC_OIL}'`), '9499');
+  await o.page.goto(h.APP + '#/settings/services');
+  await o.page.getByText(/94,99/).first().waitFor({ timeout: 15000 });
+  await M.openPanel(o.page);
+  await card.getByTestId('muse-card-undo').click();
+  const undo = M.cardOf(o.page, 'setting');
+  await undo.getByTestId('muse-card-confirm').click();
+  await until(() => h.sql(`select price_cents from public.services where id = '${SVC_OIL}'`), (v) => v === '8000', 20000);
+  // another owner (Ibrahim): Muse refuses the settings
+  const i = await as('ibrahim', PHONE);
+  await M.turns({ tools: [{ name: 'propose_setting', arguments: { part: 'services', service_id: SVC_OIL, price_cents: 9499 } }] }, { text: 'Seul le compte de Hassan change les réglages avec Muse. Ouvre Réglages.' });
+  await M.ask(i.page, 'mets le changement d’huile à 94,99 $');
+  assert.match(await M.lastAnswer(i.page), /Seul le compte de Hassan/);
+  assert.equal(await i.page.locator('[data-testid="muse-cv"][data-card="setting"]').count(), 0, 'no card for another owner');
+  x.noErrors(o.page);
+});
+
+step('12. The admin « est-ce que la sauvegarde a roulé ? » (a manual run today, never the nightly one); a change request with a screenshot → « Envoyer » → « Demandes de changement », « nouvelle »', async () => {
+  h.sql(`insert into public.ops_backup_runs (at, ok, source) values (now() - interval '1 hour', true, 'workflow_dispatch')`);
+  const o = await as('owner', COMPUTER);
+  await M.turns({ tools: [{ name: 'health', arguments: { part: 'backups' } }] }, { text: 'La sauvegarde de nuit (automatique) n’a jamais roulé. Dernière sauvegarde à la main : aujourd’hui.' });
+  await M.ask(o.page, 'est-ce que la sauvegarde a roulé ?');
+  const sent = (await M.metaLog()).at(-1);
+  assert.match(JSON.stringify(sent.body.messages.filter((m) => m.role === 'tool')), /n.a jamais roulé/, 'the health words of §22.3 reached the model');
+  await M.openPanel(o.page);
+  await o.page.getByTestId('muse-photo-input').setInputFiles({ name: 'ecran.png', mimeType: 'image/png', buffer: M.bigPng(800, 600, [40, 160, 60]) });
+  await M.turns({ tools: [{ name: 'propose_request', arguments: { title: 'Le bouton Réserver en vert', summary: 'Mettre le bouton « Réserver » en vert.', turns: 1 } }] }, { text: 'Voici la demande : envoie-la.' });
+  await M.ask(o.page, 'Demande de changement : le bouton Réserver devrait être vert');
+  const card = M.cardOf(o.page, 'request');
+  await card.waitFor({ timeout: 20000 });
+  assert.match(flat(await card.innerText()), /Demande de changement : Le bouton Réserver en vert/);
+  assert.equal(flat(await card.getByTestId('muse-request-shots').innerText()), '1 capture d’écran');
+  await card.getByTestId('muse-card-confirm').click();
+  await until(() => M.stateOf(card), (v) => v === 'Fait ✓', 20000);
+  assert.equal(h.sql(`select status from public.muse_requests where title = 'Le bouton Réserver en vert'`), 'nouvelle');
+  await o.page.getByTestId('muse-more').click();
+  await o.page.getByTestId('muse-menu-requests').click();
+  await o.page.getByText('Le bouton Réserver en vert').first().waitFor({ timeout: 15000 });
+  x.noErrors(o.page);
+});
+
+step('13. « Questions de l’équipe »: the mechanic’s question, the move and the booking in « Actions »; no menu for the mechanic; the other owner sees none of the admin’s private rows', async () => {
+  // the team's rows, as Muse writes them (the steps before put their world back)
+  const qid = randomUUID();
+  h.sql(`insert into public.muse_questions (id, staff_id, question, answer, finish) values ('${qid}', '${who.saleh.id}', 'Quoi apporter aujourd’hui ?', 'Des plaquettes.', 'stop')`);
+  h.sql(`insert into public.muse_actions (id, staff_id, kind, args, status) values ('${randomUUID()}', '${who.owner.id}', 'move', '{}'::jsonb, 'done'), ('${randomUUID()}', '${who.owner.id}', 'booking', '{}'::jsonb, 'done')`);
+  h.sql(`insert into public.muse_questions (id, staff_id, question, answer, finish, private) values ('${randomUUID()}', '${who.owner.id}', 'est-ce que la sauvegarde a roulé ?', 'Non.', 'stop', true)`);
+  h.sql(`insert into public.muse_actions (id, staff_id, kind, args, status, private) values ('${randomUUID()}', '${who.owner.id}', 'request', '{"title":"Bouton vert"}'::jsonb, 'done', true)`);
+  const o = await as('owner', COMPUTER);
+  await M.openPanel(o.page);
+  await o.page.getByTestId('muse-more').click();
+  await o.page.getByTestId('muse-menu-team').click();
+  await o.page.getByTestId('muse-log-row').filter({ hasText: 'Quoi apporter aujourd’hui ?' }).waitFor({ timeout: 15000 });
+  const s = await as('saleh', PHONE);
+  await M.openPanel(s.page);
+  await s.page.getByTestId('muse-more').click();
+  assert.equal(await s.page.getByTestId('muse-menu-team').count(), 0, 'no « Questions de l’équipe » for the mechanic');
+  await s.page.keyboard.press('Escape');
+  const i = await as('ibrahim', COMPUTER);
+  await M.openPanel(i.page);
+  await i.page.getByTestId('muse-more').click();
+  await i.page.getByTestId('muse-menu-team').click();
+  await i.page.getByTestId('muse-log-row').filter({ hasText: 'Quoi apporter' }).waitFor({ timeout: 15000 });
+  assert.equal(await i.page.getByTestId('muse-log-row').filter({ hasText: 'sauvegarde' }).count(), 0, 'not the admin’s private question');
+  assert.doesNotMatch(flat(await i.page.getByTestId('muse-team').innerText()), /Bouton vert/, 'not the admin’s request');
+  x.noErrors(o.page);
+});
+
+step('14. Offline: the banner, « Envoyer » off; Meta’s billing refused (402): the owner’s words', async () => {
+  const o = await as('owner', PHONE);
+  await M.openPanel(o.page);
+  await o.ctx.setOffline(true);
+  await o.page.getByTestId('muse-offline').waitFor({ timeout: 10000 });
+  assert.match(flat(await o.page.getByTestId('muse-offline').innerText()), /Pas de réseau : Muse répond seulement en ligne\./);
+  await o.page.getByTestId('muse-ask').fill('Qu’est-ce qui est important aujourd’hui ?');
+  assert.equal(await o.page.getByTestId('muse-send').isDisabled(), true);
+  await o.ctx.setOffline(false);
+  await x.control('muse=billing');
+  await M.ask(o.page, 'Qu’est-ce qui est important aujourd’hui ?');
+  await o.page.getByText('Le compte Meta n’a plus de crédit : ajoute du crédit sur dev.meta.ai.').first().waitFor({ timeout: 20000 });
+  await h.shot(o.page, 'muse-14-billing');
+  x.noErrors(o.page);
+});

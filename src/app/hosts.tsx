@@ -1,5 +1,5 @@
 /* What floats over every screen, mounted once by the frame: the « + » and sync sheets, « Reconnecte-toi », the Coffre
-   sheet, the shortcut menu, 🤖 Hermes, « Appel entrant », « Texto entrant ». Each one in its own error boundary: a host
+   sheet, the shortcut menu, ✨ Muse, « Appel entrant », « Texto entrant ». Each one in its own error boundary: a host
    that throws disappears (reported) and comes back at the next screen; it never takes the screen or the others down. */
 import type { ComponentType } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
@@ -11,7 +11,7 @@ import { SyncSheet } from './sync';
 import { ReconnectSheet } from './ReconnectSheet';
 // their looks stay in the first download, in the same place as before (only their code waits): every screen's own
 // stylesheet still comes after them, as it always did
-import '../features/hermes/hermes.css';
+import '../features/muse/muse.css';
 import '../shared/moment/booking.css';
 import '../shared/customers/conversation.css';
 
@@ -37,7 +37,7 @@ function lazyHost(load: () => Promise<ComponentType>): { C: ComponentType; load:
   return { C: LazyHost, load: fetchIt };
 }
 const coffre = lazyHost(() => import('../shared/invoices/CoffreHost').then((m) => m.CoffreHost));
-const hermes = lazyHost(() => import('../features/hermes/host').then((m) => m.HermesHost));
+const muse = lazyHost(() => import('../features/muse/host').then((m) => m.MuseHost));
 const calls = lazyHost(() => import('../features/booking/CallBanner').then((m) => m.CallHost));
 const texts = lazyHost(() => import('../features/conversation/TextHost').then((m) => m.TextHost));
 
@@ -47,13 +47,13 @@ const HOSTS: { name: string; C: ComponentType }[] = [
   { name: 'reconnect', C: ReconnectSheet },
   { name: 'coffre', C: coffre.C },
   { name: 'menu', C: ContextMenuHost },
-  { name: 'hermes', C: hermes.C },
+  { name: 'muse', C: muse.C },
   { name: 'calls', C: calls.C },
   { name: 'texts', C: texts.C }
 ];
 
 /** the floating hosts' code, asked at start (while the session is checked), so they are there with the first screen */
-export function preloadHosts(): void { for (const h of [coffre, hermes, calls, texts]) void h.load(); }
+export function preloadHosts(): void { for (const h of [coffre, muse, calls, texts]) void h.load(); }
 
 export function Hosts() {
   const path = route.value.path;

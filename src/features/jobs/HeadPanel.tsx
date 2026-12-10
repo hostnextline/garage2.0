@@ -14,6 +14,7 @@ import { isOpen } from '../../domain/jobs/billing';
 import { mapsHref } from '../../domain/jobs/directions';
 import type { JobRights } from '../../domain/jobs/rights';
 import { ConversationSheet } from '../../shared/customers/ConversationSheet';
+import { ReplyStrip } from '../../shared/muse/chat/ReplyStrip';
 import { VehiclePicker } from '../../shared/vehicles/VehiclePicker';
 import { locateMissing } from '../../shared/customers/locator';
 import { km } from '../../shared/vehicles/vehicleText';
@@ -83,7 +84,8 @@ export function HeadPanel(p: { job: Job; rights: JobRights; onEditNotes: () => v
         <Button class="jobs-contact" href={maps || undefined} target="_blank" disabled={!maps} icon={<Navigation />} data-testid="job-maps">{t('common.directions')}</Button>
         <Button class="jobs-contact" onClick={() => setChat(true)} disabled={!c} icon={<MessagesSquare />} data-testid="job-conversation">{t('conversation.open')}</Button>
       </div>
-      <ConversationSheet customerId={c?.id} open={chat} onClose={() => setChat(false)} />
+      <ConversationSheet customerId={c?.id} open={chat} onClose={() => setChat(false)}
+        extra={c ? (api) => <ReplyStrip target={{ customerId: c.id, phone: null }} api={api} /> : undefined} />
       {c && <Sheet open={pickCar} onClose={() => setPickCar(false)} title={t('jobs.head.carTitle')} sub={jobName(j)} data-testid="job-car-sheet">
         {/* never the only car by itself: the sheet may have been opened to add another one */}
         <VehiclePicker customerId={c.id} value={j.vehicle_id} onPick={pickTheCar} autoPick={false} />

@@ -137,16 +137,32 @@ export const errors = {
   too_long: 'Ce message est trop long (1000 caractères au plus).',
   test_number: 'C’est le numéro de l’essai : personne ne recevrait ce texto.',
 
-  // Hermes
-  owner_only: 'Seul le propriétaire voit les questions de l’équipe.',
-  hermes_off: 'Hermes n’est pas encore branché sur le serveur.',
-  hermes_down: 'Hermes ne répond pas. Réessaie dans un instant.',
-  hermes_error: 'Hermes a un problème. Réessaie dans un instant.',
-  hermes_empty: 'Hermes n’a rien répondu. Réessaie.',
-  bad_url: 'L’adresse de Hermes doit commencer par https.',
-  bad_pair: 'Ce code de branchement n’est pas le bon. Vérifie-le.',
-  no_pair: 'Aucun branchement de Hermes n’est attendu : recommence le branchement.',
-  pair_expired: 'Le code de branchement a expiré : demandes-en un nouveau.',
+  // ✨ Muse (Part 31): the function `muse` and its cards (contract §3.5, §5.1; the words with a number, a time or the owner's
+  // own sentence are the panel's: src/i18n/fr/muse.ts)
+  owner_only: 'Seul le propriétaire peut voir ou changer ça.',
+  muse_off: 'Muse est éteint pour l’équipe.',
+  muse_role_off: 'Muse n’est pas ouvert pour ton rôle. Parle au propriétaire.',
+  muse_key: 'Muse n’est pas branché correctement. Le propriétaire est averti.',
+  muse_billing: 'Muse est en pause (compte Meta).',
+  muse_budget: 'Muse a atteint son budget du mois. Il revient le 1er.',
+  muse_down: 'Muse ne répond pas. Réessaie dans un instant.',
+  busy_other: 'Une autre question est en cours sur ton autre appareil.',
+  pending: 'C’est déjà en cours sur ton autre appareil.',
+  photo_type: 'Ce format de photo n’est pas lu. Prends la photo avec l’appareil photo.',
+  photo_too_big: 'Cette photo est trop lourde, même réduite. Essaie une autre photo.',
+  photos_many: '3 photos au plus par question.',
+  photo_refused: 'Meta a refusé cette photo.',
+  not_yours: 'Cette proposition a été faite pour quelqu’un d’autre de l’équipe.',
+  not_admin: 'Seul le compte de Hassan change les réglages avec Muse. Ouvre Réglages.',
+  bad_sig: 'Cet appel n’est pas signé correctement.',
+  chat_off: 'Muse ne prépare pas de réponses aux textos pour toi en ce moment.',
+  area_unknown: 'Je ne trouve pas cet endroit dans notre secteur : donne l’adresse ou une autre ville.',
+  bad_args: 'Muse a mal préparé sa demande. Redemande-lui autrement.',
+  tainted_target: 'Nomme toi-même le client ou le rendez-vous à changer.',
+  cancelled: 'Cette proposition a été annulée.',
+  taken: 'Ce moment n’est plus libre : choisis-en un autre.',
+  one_booking: 'Une seule carte de réservation par réponse.',
+  no_place: 'Pas encore d’adresse : demande au client sa ville ou son quartier.',
 
   // online booking (the customer's page has its own words for these; here for the team)
   web_off: 'La réservation en ligne est fermée pour le moment.',
@@ -180,7 +196,7 @@ export const errors = {
   /** a code that means something else when this SQL function or server function raises it */
   at: {
     conversation: { empty: 'Écris le message.' },
-    hermes: { empty: 'Écris ta question.' },
+    muse: { empty: 'Écris ta question.', too_long: 'Ta question est trop longue (4000 caractères au plus).' },
     extra_answer: { signature: 'La signature ne correspond pas à cette job.' },
     notify: { not_booked: 'Ce rendez-vous n’est plus à venir.', nothing: 'Rien à envoyer : ajoute le travail d’abord.' },
     windows_switch: { bad_mode: 'Choisis : les plages d’arrivée, ou les blocs.' },

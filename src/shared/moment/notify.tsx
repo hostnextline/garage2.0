@@ -74,29 +74,49 @@ async function sendOnce(kind: NotifyKind, jobId: string) {
   }
 }
 
-/** sends the customer's text and says what happened (never throws) */
-export async function notifyCustomer(kind: NotifyKind, jobId: string, opts: { customerId?: string | null; when?: string | null } = {}): Promise<void> {
+/** what the person was told of a text's answer (Muse's card shows the same outcome in its own line, contract §8.5):
+    sent; already sent (`nothing_new`: what he was told still holds); no number; he takes no texts or that kind is off;
+    to send by hand (the texts are off, or failed, with the words to send: `open` shows the sheet); the same send still
+    going on; failed; `none`: the answer said nothing the person is told (the texts off with no words) */
+export type NotifyOutcome = 'sent' | 'already' | 'nothing_new' | 'no_phone' | 'quiet' | 'by_hand' | 'busy' | 'failed' | 'none';
+export interface NotifyShown { outcome: NotifyOutcome; /** the « texto à envoyer à la main » sheet, when there are words to send */ open: (() => void) | null }
+/** `notify`'s answer (data/api.ts notify) */
+type NotifyAnswer = Awaited<ReturnType<typeof notify>>;
+
+/** says what happened to a text the server answered (split out of notifyCustomer for Muse's cards, contract §8.5: the
+    same words and sheets; nothing changes for the app). `quiet`: no toast (the card says it in its own line) */
+export function showNotifyOutcome(kind: NotifyKind, jobId: string, r: NotifyAnswer | undefined, opts: { customerId?: string | null; when?: string | null; quiet?: boolean } = {}): NotifyShown {
   const c = customerRow(opts.customerId ?? jobRow(jobId)?.customer_id);
   const name = c ? (c.first_name || c.company || c.last_name || '') : '';
+  const say = opts.quiet ? () => undefined : toast;
+  const status = String(r?.status || (r?.ok === false ? 'error' : ''));
+  // the window as the server has it now (the job's row), else the one just chosen on the screen
+  const open = () => openMessage({ name, phone: r?.phone ?? c?.phone ?? null, message: r?.message || '', link: r?.link || null, when: windowSaid(jobRow(jobId)) ?? opts.when ?? null,
+    ...(r?.told ? { told: r.told, kind: r.kind ?? kind, jobId: r.job_id ?? jobId } : {}) });
+  if (status === 'sent') { say(t(`booking.sms.sent.${kind}`), { kind: 'ok' }); return { outcome: 'sent', open: null }; }
+  // nothing new to tell him (what he was told still holds) is not « already sent » (review R0)
+  if (status === 'already') {
+    say(r?.why === 'told' ? t('booking.sms.nothingNew', { name }) : t('booking.sms.already'));
+    return { outcome: r?.why === 'told' ? 'nothing_new' : 'already', open: null };
+  }
+  if (status === 'no_phone') { say(t('booking.sms.noPhone')); return { outcome: 'no_phone', open: null }; }
+  // the customer does not want texts, or this kind is switched off: nothing failed
+  if (status === 'quiet') { say(t('booking.momentPickers.smsQuiet')); return { outcome: 'quiet', open: null }; }
+  if ((status === 'off' || status === 'error') && (r?.message || r?.link)) {
+    say(t(status === 'off' ? 'booking.sms.off' : 'booking.sms.error'), { kind: status === 'error' ? 'bad' : 'info', ms: 12000, action: { label: t('booking.sms.show'), run: open } });
+    return { outcome: 'by_hand', open };
+  }
+  // the same send still going on on the server: its outcome is not known yet (the customer may have the text), never
+  // « n'est pas parti »; the server's own words, calmly
+  if (r?.code === 'busy') { say(errorMessage(r)); return { outcome: 'busy', open: null }; }
+  if (r?.ok === false || status === 'error') { say(t('booking.sms.failed', { msg: r?.error || '' }).trim(), { kind: 'bad' }); return { outcome: 'failed', open: null }; }
+  return { outcome: 'none', open: null };
+}
+
+/** sends the customer's text and says what happened (never throws) */
+export async function notifyCustomer(kind: NotifyKind, jobId: string, opts: { customerId?: string | null; when?: string | null } = {}): Promise<void> {
   try {
-    const r = await sendOnce(kind, jobId);
-    const status = String(r?.status || (r?.ok === false ? 'error' : ''));
-    // the window as the server has it now (the job's row), else the one just chosen on the screen
-    const open = () => openMessage({ name, phone: r?.phone ?? c?.phone ?? null, message: r?.message || '', link: r?.link || null, when: windowSaid(jobRow(jobId)) ?? opts.when ?? null,
-      ...(r?.told ? { told: r.told, kind: r.kind ?? kind, jobId: r.job_id ?? jobId } : {}) });
-    if (status === 'sent') toast(t(`booking.sms.sent.${kind}`), { kind: 'ok' });
-    // nothing new to tell him (what he was told still holds) is not « already sent » (review R0)
-    else if (status === 'already') toast(r?.why === 'told' ? t('booking.sms.nothingNew', { name }) : t('booking.sms.already'));
-    else if (status === 'no_phone') toast(t('booking.sms.noPhone'));
-    // the customer does not want texts, or this kind is switched off: nothing failed
-    else if (status === 'quiet') toast(t('booking.momentPickers.smsQuiet'));
-    else if ((status === 'off' || status === 'error') && (r?.message || r?.link)) {
-      toast(t(status === 'off' ? 'booking.sms.off' : 'booking.sms.error'), { kind: status === 'error' ? 'bad' : 'info', ms: 12000, action: { label: t('booking.sms.show'), run: open } });
-    }
-    // the same send still going on on the server: its outcome is not known yet (the customer may have the text), never
-    // « n'est pas parti »; the server's own words, calmly
-    else if (r?.code === 'busy') toast(errorMessage(r));
-    else if (r?.ok === false || status === 'error') toast(t('booking.sms.failed', { msg: r?.error || '' }).trim(), { kind: 'bad' });
+    showNotifyOutcome(kind, jobId, await sendOnce(kind, jobId), opts);
   } catch (e) {
     toast(t('booking.sms.failed', { msg: errorMessage(e) }), { kind: 'bad' });
   }
