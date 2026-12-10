@@ -1,5 +1,5 @@
 {
-  "about": "Muse’s scrub (supabase/functions/muse/scrub.ts, contract §7.0, §12): real texts the app sends (notify’s templates filled as notify fills them, the links of _shared/links.ts), what customers text, notes of the team. « in » → exactly « out »; a case whose why starts with « keep: » must come out unchanged. Read by src/features/muse/muse-server.test.ts. « known » = addresses of our own files (customers’, jobs’) the server knows when it scrubs (setKnownStreets); none = only the generic rules.",
+  "about": "Muse’s scrub (supabase/functions/muse/scrub.ts, contract §7.0, §12): real texts the app sends (notify’s templates filled as notify fills them, the links of _shared/links.ts), what customers text, notes of the team. « in » → exactly « out »; a case whose why starts with « keep: » must come out unchanged. Read by src/features/muse/muse-server.test.ts. « known » = addresses of our own files (customers’, jobs’) the server knows when it scrubs (setKnownStreets); none = only the generic rules. « leak » (verify2's forms): the words of the form that must reach Meta nowhere (tests/api/muse-privacy.test.mjs searches every Meta body for them).",
   "cases": [
     {
       "why": "booking text (fr), the estimate link",
@@ -352,9 +352,9 @@
       "out": "[adresse]"
     },
     {
-      "why": "a customer’s text: street with no type, then the apartment",
+      "why": "a customer’s text: street with no type, then the apartment (the unit goes with the street: one « [adresse] », fix3 A5)",
       "in": "je suis au 4500 Papineau app 3 jeudi",
-      "out": "je suis au [adresse] [adresse] jeudi"
+      "out": "je suis au [adresse] jeudi"
     },
     {
       "why": "lower case after « au »",
@@ -420,9 +420,9 @@
       "out": "[adresse]"
     },
     {
-      "why": "« je suis au » + « de » + the apartment",
+      "why": "« je suis au » + « de » + the apartment (the unit goes with the street: one « [adresse] », fix3 A5)",
       "in": "je suis au 4500 de lorimier app 3",
-      "out": "je suis au [adresse] [adresse]"
+      "out": "je suis au [adresse]"
     },
     {
       "why": "« de » + a direction as « O. »",
@@ -473,9 +473,9 @@
       ]
     },
     {
-      "why": "all capitals, on file, with its apartment",
+      "why": "all capitals, on file, with its apartment (the unit goes with the street: one « [adresse] », fix3 A5)",
       "in": "MARC TREMBLAY 4500 PAPINEAU APP 12",
-      "out": "MARC TREMBLAY [adresse] [adresse]",
+      "out": "MARC TREMBLAY [adresse]",
       "known": [
         "1200, avenue Papineau, Montréal, QC H2K 4J1"
       ]
@@ -591,9 +591,9 @@
       "out": "[adresse]"
     },
     {
-      "why": "rue + de la + the apartment after a comma",
+      "why": "rue + de la + the apartment after a comma (the unit goes with the street: one « [adresse] », fix3 A5)",
       "in": "4500, rue de la Roche, app. 2",
-      "out": "[adresse], [adresse]"
+      "out": "[adresse]"
     },
     {
       "why": "unit-civic, « de » and no type",
@@ -641,9 +641,9 @@
       "out": "Adresse:[adresse]"
     },
     {
-      "why": "the whole of it: type, direction, apartment, town, postal code",
+      "why": "the whole of it: type, direction, apartment, town, postal code (the unit goes with the street: one « [adresse] », fix3 A5)",
       "in": "Habite au 1050, avenue du Mont-Royal Est, app 6, Montréal H2J 1X3",
-      "out": "Habite au [adresse], [adresse], Montréal [code postal]"
+      "out": "Habite au [adresse], Montréal [code postal]"
     },
     {
       "why": "« O. », the town, « (QC) », the postal code",
@@ -656,14 +656,14 @@
       "out": "[adresse]"
     },
     {
-      "why": "« I live at », lower case, then apt",
+      "why": "« I live at », lower case, then apt (the unit goes with the street: one « [adresse] », fix3 A5)",
       "in": "I live at 77 maple avenue apt 4",
-      "out": "I live at [adresse] [adresse]"
+      "out": "I live at [adresse]"
     },
     {
-      "why": "Street West, then the unit",
+      "why": "Street West, then the unit (the unit goes with the street: one « [adresse] », fix3 A5)",
       "in": "I'm at 1500 Sherbrooke Street West, Unit 1204",
-      "out": "I'm at [adresse], [adresse]"
+      "out": "I'm at [adresse]"
     },
     {
       "why": "« my address is », blvd east",
@@ -807,6 +807,479 @@
       "why": "keep: minutes of road, a percentage",
       "in": "C’est 45 min de route, au 100 %",
       "out": "C’est 45 min de route, au 100 %"
+    },
+    {
+      "why": "verify2 f1 (customer note): the street, its unit and its postal code go (fix3 A)",
+      "in": "Travaille au 2340 boulevard des Laurentides, Laval",
+      "out": "Travaille au [adresse], Laval",
+      "leak": [
+        "2340",
+        "Laurentides"
+      ]
+    },
+    {
+      "why": "verify2 f2 (customer note): the street, its unit and its postal code go (fix3 A)",
+      "in": "Sa mère : 1850 ch. de Chambly, Longueuil J4H 3L1",
+      "out": "Sa mère : [adresse], Longueuil [code postal]",
+      "leak": [
+        "1850",
+        "Chambly",
+        "J4H"
+      ]
+    },
+    {
+      "why": "verify2 f3 (customer note): the street, its unit and its postal code go (fix3 A)",
+      "in": "Chalet de son frère au 755 rue Saint-Charles O., Longueuil",
+      "out": "Chalet de son frère au [adresse], Longueuil",
+      "leak": [
+        "755",
+        "Saint-Charles"
+      ]
+    },
+    {
+      "why": "verify2 f4 (customer note): the street, its unit and its postal code go (fix3 A)",
+      "in": "4200 boul. Taschereau app. 3, Greenfield Park",
+      "out": "[adresse], Greenfield Park",
+      "leak": [
+        "4200",
+        "Taschereau",
+        "app. 3"
+      ]
+    },
+    {
+      "why": "verify2 f5 (customer note): the street, its unit and its postal code go (fix3 A)",
+      "in": "son ancien logement 3-4500 Wellington, Verdun",
+      "out": "son ancien logement [adresse], Verdun",
+      "leak": [
+        "3-4500",
+        "Wellington"
+      ]
+    },
+    {
+      "why": "verify2 f6 (customer note): the street, its unit and its postal code go (fix3 A)",
+      "in": "4501 rue Ontario Est #204",
+      "out": "[adresse]",
+      "leak": [
+        "4501",
+        "Ontario",
+        "#204"
+      ]
+    },
+    {
+      "why": "verify2 f7 (customer note): the street, its unit and its postal code go (fix3 A)",
+      "in": "Le garage de son fils, 6100 avenue du Boisé",
+      "out": "Le garage de son fils, [adresse]",
+      "leak": [
+        "6100",
+        "Boisé"
+      ]
+    },
+    {
+      "why": "verify2 f8 (customer note): the street, its unit and its postal code go (fix3 A)",
+      "in": "le 925 de Bleury, 3e étage",
+      "out": "le [adresse], 3e étage",
+      "leak": [
+        "925",
+        "Bleury"
+      ]
+    },
+    {
+      "why": "verify2 f9 (customer note): the street, its unit and its postal code go (fix3 A)",
+      "in": "Ancienne adresse 2020 d'Iberville",
+      "out": "Ancienne adresse [adresse]",
+      "leak": [
+        "2020",
+        "Iberville"
+      ]
+    },
+    {
+      "why": "verify2 f10 (customer note): the street, its unit and its postal code go (fix3 A)",
+      "in": "Elle déménage le 1er au 1680 des Érables, Saint-Bruno",
+      "out": "Elle déménage le 1er au [adresse], Saint-Bruno",
+      "leak": [
+        "1680",
+        "Érables"
+      ]
+    },
+    {
+      "why": "verify2 f11 (job note): the street, its unit and its postal code go (fix3 A)",
+      "in": "Stationnement derrière le 2150 Mont-Royal E.",
+      "out": "Stationnement derrière le [adresse]",
+      "leak": [
+        "2150",
+        "Mont-Royal"
+      ]
+    },
+    {
+      "why": "verify2 f12 (job note): the street, its unit and its postal code go (fix3 A)",
+      "in": "voisin 8770 LANGELIER a la clé",
+      "out": "voisin [adresse] a la clé",
+      "leak": [
+        "8770",
+        "LANGELIER"
+      ]
+    },
+    {
+      "why": "verify2 f13 (job note): the street, its unit and its postal code go (fix3 A)",
+      "in": "le char est stationné 1455 boul de maisonneuve ouest",
+      "out": "le char est stationné [adresse]",
+      "leak": [
+        "1455",
+        "maisonneuve"
+      ]
+    },
+    {
+      "why": "verify2 f14 (job note): the street, its unit and its postal code go (fix3 A)",
+      "in": "Laisser les clés au 3175 Côte-Sainte-Catherine",
+      "out": "Laisser les clés au [adresse]",
+      "leak": [
+        "3175",
+        "Côte-Sainte-Catherine"
+      ]
+    },
+    {
+      "why": "verify2 f15 (job note): the street, its unit and its postal code go (fix3 A)",
+      "in": "aller chercher la pièce au 1200 McGill College Ave., Suite 1100",
+      "out": "aller chercher la pièce au [adresse]",
+      "leak": [
+        "1200",
+        "McGill",
+        "Suite 1100"
+      ]
+    },
+    {
+      "why": "verify2 f16 (job note): the street, its unit and its postal code go (fix3 A)",
+      "in": "pick-up at 350 Victoria Ave, Saint-Lambert",
+      "out": "pick-up at [adresse], Saint-Lambert",
+      "leak": [
+        "350",
+        "Victoria"
+      ]
+    },
+    {
+      "why": "verify2 f17 (job note): the street, its unit and its postal code go (fix3 A)",
+      "in": "88 lakeshore rd, pointe-claire",
+      "out": "[adresse], pointe-claire",
+      "leak": [
+        "88",
+        "lakeshore"
+      ]
+    },
+    {
+      "why": "verify2 f18 (job note): the street, its unit and its postal code go (fix3 A)",
+      "in": "5 Place du Commerce, Brossard",
+      "out": "[adresse], Brossard",
+      "leak": [
+        "Commerce"
+      ]
+    },
+    {
+      "why": "verify2 f19 (web booking): the street, its unit and its postal code go (fix3 A)",
+      "in": "Bruit aux freins quand je freine fort. Je travaille au 1000 rue De La Gauchetière Ouest bureau 2300, venir au stationnement P2 svp",
+      "out": "Bruit aux freins quand je freine fort. Je travaille au [adresse], venir au stationnement P2 svp",
+      "leak": [
+        "1000",
+        "Gauchetière",
+        "bureau 2300"
+      ]
+    },
+    {
+      "why": "verify2 f20 (web booking): the street, its unit and its postal code go (fix3 A)",
+      "in": "Auto stationnée en arrière du 1111 boul. Jacques-Cartier E., Longueuil, J4M 2J6, la clé est sous le tapis",
+      "out": "Auto stationnée en arrière du [adresse], Longueuil, [code postal], la clé est sous le tapis",
+      "leak": [
+        "1111",
+        "Jacques-Cartier",
+        "J4M"
+      ]
+    },
+    {
+      "why": "verify2 f21 (web booking): the street, its unit and its postal code go (fix3 A)",
+      "in": "Je suis au 66 Ste-Catherine O, entrée par la ruelle",
+      "out": "Je suis au [adresse], entrée par la ruelle",
+      "leak": [
+        "Ste-Catherine"
+      ]
+    },
+    {
+      "why": "verify2 f22 (web booking): the street, its unit and its postal code go (fix3 A)",
+      "in": "Adresse :\n2875 boul. Lévesque E\nLaval H7E 2B9",
+      "out": "Adresse :\n[adresse]\nLaval [code postal]",
+      "leak": [
+        "2875",
+        "Lévesque",
+        "H7E"
+      ]
+    },
+    {
+      "why": "verify2 f23 (web booking): the street, its unit and its postal code go (fix3 A)",
+      "in": "On est au 1600\nboul. Saint-Martin Ouest, Laval",
+      "out": "On est au [adresse], Laval",
+      "leak": [
+        "1600",
+        "Saint-Martin"
+      ]
+    },
+    {
+      "why": "verify2 f24 (customer text): the street, its unit and its postal code go (fix3 A)",
+      "in": "salut c'est jo, venez au 245 st-jean à longueuil svp",
+      "out": "salut c'est jo, venez au [adresse] à longueuil svp",
+      "leak": [
+        "245",
+        "st-jean"
+      ]
+    },
+    {
+      "why": "verify2 f25 (customer text): the street, its unit and its postal code go (fix3 A)",
+      "in": "allo ma nouvelle adresse c'est 3901 de la Pérade app 7",
+      "out": "allo ma nouvelle adresse c'est [adresse]",
+      "leak": [
+        "3901",
+        "Pérade",
+        "app 7"
+      ]
+    },
+    {
+      "why": "verify2 f26 (customer text): the street, its unit and its postal code go (fix3 A)",
+      "in": "I'm at 2100 crescent street, apt 5",
+      "out": "I'm at [adresse]",
+      "leak": [
+        "2100",
+        "crescent",
+        "apt 5"
+      ]
+    },
+    {
+      "why": "verify2 f27 (customer text): the street, its unit and its postal code go (fix3 A)",
+      "in": "Hi, my place is 4-300 Grand Boulevard, Île-Perrot",
+      "out": "Hi, my place is [adresse], Île-Perrot",
+      "leak": [
+        "4-300",
+        "Grand Boulevard"
+      ]
+    },
+    {
+      "why": "verify2 f28 (customer text): the street, its unit and its postal code go (fix3 A)",
+      "in": "venez chez nous 7070 henri-julien, la porte en arrière",
+      "out": "venez chez nous [adresse], la porte en arrière",
+      "leak": [
+        "7070",
+        "henri-julien"
+      ]
+    },
+    {
+      "why": "verify2 f29 (customer text): the street, its unit and its postal code go (fix3 A)",
+      "in": "1500B Marie-Victorin, Longueuil",
+      "out": "[adresse], Longueuil",
+      "leak": [
+        "1500B",
+        "Marie-Victorin"
+      ]
+    },
+    {
+      "why": "verify2 f30 (customer text): the street, its unit and its postal code go (fix3 A)",
+      "in": "c'est le 3456 ch du coteau-rouge a longueuil",
+      "out": "c'est le [adresse] a longueuil",
+      "leak": [
+        "3456",
+        "coteau-rouge"
+      ]
+    },
+    {
+      "why": "verify2 f31 (customer note): the street, its unit and its postal code go (fix3 A)",
+      "in": "Bureau : 3030 boul. Le Carrefour, Laval H7T 1C8",
+      "out": "Bureau : [adresse], Laval [code postal]",
+      "leak": [
+        "3030",
+        "Carrefour",
+        "H7T"
+      ]
+    },
+    {
+      "why": "verify2 f32 (job note): the street, its unit and its postal code go (fix3 A)",
+      "in": "250 montée des Pionniers, Terrebonne",
+      "out": "[adresse], Terrebonne",
+      "leak": [
+        "250",
+        "Pionniers"
+      ]
+    },
+    {
+      "why": "verify2 f33 (customer text): the street, its unit and its postal code go (fix3 A)",
+      "in": "Livrer les pneus : 5400, boul. des Rossignols, Laval (H7L 5W6)",
+      "out": "Livrer les pneus : [adresse], Laval ([code postal])",
+      "leak": [
+        "5400",
+        "Rossignols",
+        "H7L"
+      ]
+    },
+    {
+      "why": "verify2 f34 (job note): the street, its unit and its postal code go (fix3 A)",
+      "in": "prendre l'auto 2875 beaubien puis revenir",
+      "out": "prendre l'auto [adresse] puis revenir",
+      "leak": [
+        "2875",
+        "beaubien"
+      ]
+    },
+    {
+      "why": "verify2 f35 (customer note): the street, its unit and its postal code go (fix3 A)",
+      "in": "Codes postaux: h 2 x 3 a 7, H3Z.2Y7, j4k2l 3, H2J3K 1",
+      "out": "Codes postaux: [code postal], [code postal], [code postal], [code postal]",
+      "leak": [
+        "h 2 x 3 a 7",
+        "H3Z.2Y7",
+        "j4k2l 3",
+        "H2J3K 1"
+      ]
+    },
+    {
+      "why": "verify2 f36 (customer text): the street, its unit and its postal code go (fix3 A)",
+      "in": "je reste 1270 jarry est",
+      "out": "je reste [adresse]",
+      "leak": [
+        "1270",
+        "jarry"
+      ]
+    },
+    {
+      "why": "verify2 f37 (customer text): the street, its unit and its postal code go (fix3 A)",
+      "in": "c au 4870 de la roche",
+      "out": "c au [adresse]",
+      "leak": [
+        "4870",
+        "roche"
+      ]
+    },
+    {
+      "why": "verify2 f38 (job note): the street, its unit and its postal code go (fix3 A)",
+      "in": "Client: Luc Gagnon, 1890 rue Fullum, app 2, Montréal",
+      "out": "Client: Luc Gagnon, [adresse], Montréal",
+      "leak": [
+        "1890",
+        "Fullum",
+        "app 2"
+      ]
+    },
+    {
+      "why": "verify2 f39 (customer text): the street, its unit and its postal code go (fix3 A)",
+      "in": "Mon adresse:\n3200\nrue Hochelaga",
+      "out": "Mon adresse:\n[adresse]",
+      "leak": [
+        "3200",
+        "Hochelaga"
+      ]
+    },
+    {
+      "why": "verify2 f40 (customer text): the street, its unit and its postal code go (fix3 A)",
+      "in": "meet me at 1 Place Ville-Marie or 200 René-Lévesque West",
+      "out": "meet me at [adresse] or [adresse]",
+      "leak": [
+        "Ville-Marie",
+        "200",
+        "René-Lévesque"
+      ]
+    },
+    {
+      "why": "keep: verify2 k1, shop talk (fix3 A)",
+      "in": "Sa Mazda 3 2014 fait un bruit de roulement à 80 km/h",
+      "out": "Sa Mazda 3 2014 fait un bruit de roulement à 80 km/h"
+    },
+    {
+      "why": "keep: verify2 k2, shop talk (fix3 A)",
+      "in": "2019 Kia Soul, 85 000 km, prochaine vidange à 93 000 km",
+      "out": "2019 Kia Soul, 85 000 km, prochaine vidange à 93 000 km"
+    },
+    {
+      "why": "keep: verify2 k3, shop talk (fix3 A)",
+      "in": "Silverado 2500 HD, moteur 6,6 L Duramax",
+      "out": "Silverado 2500 HD, moteur 6,6 L Duramax"
+    },
+    {
+      "why": "keep: verify2 k4, shop talk (fix3 A)",
+      "in": "4 pneus d'hiver 225/65R17 Michelin X-Ice sur jantes 18 Pirelli Scorpion",
+      "out": "4 pneus d'hiver 225/65R17 Michelin X-Ice sur jantes 18 Pirelli Scorpion"
+    },
+    {
+      "why": "keep: verify2 k5, shop talk (fix3 A)",
+      "in": "3 h 45 de main-d'oeuvre à 120 $ de l'heure",
+      "out": "3 h 45 de main-d'oeuvre à 120 $ de l'heure"
+    },
+    {
+      "why": "keep: verify2 k6, shop talk (fix3 A)",
+      "in": "environ 250 km aller-retour jusqu'à Sherbrooke",
+      "out": "environ 250 km aller-retour jusqu'à Sherbrooke"
+    },
+    {
+      "why": "keep: verify2 k7, shop talk (fix3 A)",
+      "in": "Total 1 245,30 $ taxes incluses, payé 600 $ comptant",
+      "out": "Total 1 245,30 $ taxes incluses, payé 600 $ comptant"
+    },
+    {
+      "why": "keep: verify2 k8, shop talk (fix3 A)",
+      "in": "Rendez-vous mardi 15 h 30 à Longueuil, après 16 h Laval",
+      "out": "Rendez-vous mardi 15 h 30 à Longueuil, après 16 h Laval"
+    },
+    {
+      "why": "keep: verify2 k9, shop talk (fix3 A)",
+      "in": "Il conduit un 1500 Silverado 2017",
+      "out": "Il conduit un 1500 Silverado 2017"
+    },
+    {
+      "why": "keep: verify2 k10, shop talk (fix3 A)",
+      "in": "On a fait 12 Civic et 14 Corolla ce mois-ci",
+      "out": "On a fait 12 Civic et 14 Corolla ce mois-ci"
+    },
+    {
+      "why": "keep: verify2 k11, shop talk (fix3 A)",
+      "in": "Batterie 650 CCA, alternateur 140 A, 13,8 V au ralenti",
+      "out": "Batterie 650 CCA, alternateur 140 A, 13,8 V au ralenti"
+    },
+    {
+      "why": "keep: verify2 k12, shop talk (fix3 A)",
+      "in": "prendre la 20 Ouest puis la 132 Est, sortie 76",
+      "out": "prendre la 20 Ouest puis la 132 Est, sortie 76"
+    },
+    {
+      "why": "keep: verify2 k13, shop talk (fix3 A)",
+      "in": "Rappel : vidange aux 8 000 km ou 6 mois",
+      "out": "Rappel : vidange aux 8 000 km ou 6 mois"
+    },
+    {
+      "why": "keep: verify2 k14, shop talk (fix3 A)",
+      "in": "2 hrs labour at $95, 150 Miles round trip, 2015 Ford F-150",
+      "out": "2 hrs labour at $95, 150 Miles round trip, 2015 Ford F-150"
+    },
+    {
+      "why": "keep: verify2 k15, shop talk (fix3 A)",
+      "in": "Entre 13 h et 17 h, il arrive 45 Minutes avant",
+      "out": "Entre 13 h et 17 h, il arrive 45 Minutes avant"
+    },
+    {
+      "why": "verify2 k16: « 350 Victoria » is a street of the region: when in doubt, scrub (errata 13); the invoice's number stays",
+      "in": "Facture 2045 Wellington Motors, 350 Victoria payée",
+      "out": "Facture 2045 Wellington Motors, [adresse] payée"
+    },
+    {
+      "why": "keep: verify2 k17, shop talk (fix3 A)",
+      "in": "j'ai 2 Toyota et 3 Honda, la 2012 Civic Si",
+      "out": "j'ai 2 Toyota et 3 Honda, la 2012 Civic Si"
+    },
+    {
+      "why": "keep: verify2 k18, shop talk (fix3 A)",
+      "in": "Le 25 Décembre on ferme, le 2 Janvier on rouvre",
+      "out": "Le 25 Décembre on ferme, le 2 Janvier on rouvre"
+    },
+    {
+      "why": "keep: verify2 k19, shop talk (fix3 A)",
+      "in": "Prix : 89,99 $ + tx, 15 % de rabais pour 2 Pneus",
+      "out": "Prix : 89,99 $ + tx, 15 % de rabais pour 2 Pneus"
+    },
+    {
+      "why": "keep: verify2 k20, shop talk (fix3 A)",
+      "in": "Il reste 450 Ouest à faire ce soir, 30 Nord demain",
+      "out": "Il reste 450 Ouest à faire ce soir, 30 Nord demain"
     }
   ]
 }

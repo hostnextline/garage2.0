@@ -3,14 +3,15 @@
    The stream is parsed as Meta really sends it (the streams recorded on 2026-12-10: tests/fixtures/meta-stream.txt, and
    the two others below); the scrub on real texts of the app (tests/fixtures/scrub-qc.json); what reaches Meta, who is
    offered which tool, the taint rules, the packs, the cost. */
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeAll, afterAll } from 'vitest';
 import serverEvents from '../../../supabase/functions/muse/events.ts?raw';
 import appEvents from '../../shared/muse/events.ts?raw';
 import metaStream from '../../../tests/fixtures/meta-stream.txt?raw';
 import scrubQc from '../../../tests/fixtures/scrub-qc.json';
 import { StreamReader, readAnswer, requestBody, museModel, faultOf, retryAfterOf, round, safetyId, MetaFault, type RoundInput } from '../../../supabase/functions/muse/meta';
 import { tokensOf, costMicros, addTokens, monthStart, monthOf, budgetState, spendOf, usdOf, NO_TOKENS } from '../../../supabase/functions/muse/cost';
-import { scrubText, scrubLine, scrubDeep, clipJson, fileWord, DENY_KEYS, setKnownStreets, streetCore, addressSpans, fold } from '../../../supabase/functions/muse/scrub';
+import { scrubText, scrubLine, scrubDeep, clipJson, fileWord, DENY_KEYS, setKnownStreets, setRegionStreets, streetCore, addressSpans, fold } from '../../../supabase/functions/muse/scrub';
+import { REGION_STREETS } from '../../../supabase/functions/muse/data/region-streets';
 import { COLUMNS, NEVER_MODEL, cutActivity, modelOf, cardOf, selectOf, type Entity } from '../../../supabase/functions/muse/columns';
 import { wordsOf, mark, newTaint, namedBy, mayPropose, overLimit, isTainted, inherit, kept } from '../../../supabase/functions/muse/taint';
 import { RULES, contextMessage, historyMessages, nowWords } from '../../../supabase/functions/muse/prompt';
@@ -272,6 +273,9 @@ describe('what Muse costs (cost.ts, §13)', () => {
 
 describe('the scrub (scrub.ts, §7.0, §12) on real texts of the app: tests/fixtures/scrub-qc.json', () => {
   const cases = (scrubQc as { cases: { why: string; in: string; out: string; known?: string[] }[] }).cases;
+  // as on the server: the region's streets are always there (region.ts, errata 13); the streets on file per case
+  beforeAll(() => { setRegionStreets(REGION_STREETS); });
+  afterAll(() => { setRegionStreets(''); });
   afterEach(() => { setKnownStreets([]); });
   it('holds 40 Québec cases at least, links of every kind among them', () => {
     expect(cases.length).toBeGreaterThanOrEqual(40);
@@ -289,13 +293,16 @@ describe('the scrub (scrub.ts, §7.0, §12) on real texts of the app: tests/fixt
     expect(scrubText(c.in)).toBe(c.out);
     if (c.why.startsWith('keep:')) expect(c.out).toBe(c.in);
   });
-  it('a street of our own files is read in any case and any spelling once the server knows it; not before', () => {
-    const text = 'Marc 4500 papineau, puis 4500 PAPINEAU AVE, puis 4500 av. Papineau app 2';
-    expect(scrubText(text)).not.toBe('Marc [adresse], puis [adresse], puis [adresse] [adresse]');
-    expect(setKnownStreets(['1200, avenue Papineau, Montréal, QC H2K 4J1', null, '', 'Montréal'])).toBe(1);
-    expect(scrubText(text)).toBe('Marc [adresse], puis [adresse], puis [adresse] [adresse]');
-    setKnownStreets([]);
-    expect(scrubText('Marc 4500 papineau')).toBe('Marc 4500 papineau');
+  it('a street of our own files is read in any case and any spelling once the server knows it; not before (the first layer alone: no region list)', () => {
+    setRegionStreets('');
+    try {
+      const text = 'Marc 4500 papineau, puis 4500 PAPINEAU AVE, puis 4500 av. Papineau app 2';
+      expect(scrubText(text)).not.toBe('Marc [adresse], puis [adresse], puis [adresse]');
+      expect(setKnownStreets(['1200, avenue Papineau, Montréal, QC H2K 4J1', null, '', 'Montréal'])).toBe(1);
+      expect(scrubText(text)).toBe('Marc [adresse], puis [adresse], puis [adresse]');
+      setKnownStreets([]);
+      expect(scrubText('Marc 4500 papineau')).toBe('Marc 4500 papineau');
+    } finally { setRegionStreets(REGION_STREETS); }
   });
   it('the street of a file\'s address: no number, type, « de / du / de la », direction, unit, town; « St » is « Saint »', () => {
     expect(streetCore('1200, avenue Papineau, Montréal, QC H2K 4J1')).toEqual(['papineau']);

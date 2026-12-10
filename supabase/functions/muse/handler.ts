@@ -2,6 +2,8 @@
 // the engineer who owns it (§20.2); `version` (POST `{action:'version'}` or GET `?version`) is answered by serve().
 // Every module checks who is asking itself: the person's token (`caller()`), or the pilot's signature (`auto`, §21.5).
 // Owner: E1.
+// the region's street names first: nothing of this instance is scrubbed without them (§12, errata 13)
+import './region.ts';
 import { serve, body, fail } from '../_shared/http.ts';
 import * as loop from './loop.ts';
 import * as history from './history.ts';

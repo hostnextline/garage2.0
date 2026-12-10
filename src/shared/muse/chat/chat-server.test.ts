@@ -251,7 +251,8 @@ describe('what the model is given (§21.3, §12): the conversation scrubbed, the
     ], now, 'fr');
     const all = lines.join('\n');
     expect(all).not.toMatch(/4500|Papineau|1401|Legendre|Appt 4|514|555|12 34/);
-    expect(lines[0]).toBe('[14 h] Client : Bonjour, une vidange jeudi svp, je suis au [adresse] [adresse]');
+    // the unit goes with its street: one « [adresse] » (fix3 A5)
+    expect(lines[0]).toBe('[14 h] Client : Bonjour, une vidange jeudi svp, je suis au [adresse]');
   });
   it('the last 20 messages only', () => {
     const many = Array.from({ length: 30 }, (_, i) => msg(`m${i}`, 'in', `texte ${i}`, '2026-12-15T18:00:00Z'));
