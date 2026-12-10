@@ -248,6 +248,29 @@ test('offers, then the customer’s « jeudi »: the pilot books it (`created_by
   assert.deepEqual([a.status, a.target.job_id], ['done', jobs[0].id]);
 });
 
+test('« Essai » after an offer sent in « En vrai »: the customer’s « jeudi » → the booking stays a `shadow` proposal, NOTHING booked, nothing sent (build-verify gap)', async () => {
+  await pilotMode('on');
+  const thu = await nextDow(4);
+  const c = await customer('Essaijeudi');
+  await queue({ tools: [{ name: 'moments', arguments: { services: ['s1'], day: thu } }] }, { text: 'Bonjour, nous avons jeudi après-midi avec le camion. Ça vous va ?' });
+  const r1 = await ended(await texted(c.phone, 'Une place jeudi pour l’huile ?'));
+  assert.equal(r1.outcome, 'replied', JSON.stringify(r1));
+  assert.equal((await textsTo(c.digits)).length, 1, 'the offer went (« En vrai »)');
+  // the owner puts the pilot back in « Essai » before the customer answers
+  await pilotMode('shadow');
+  await clearLog();
+  await queue({ tools: [{ name: 'book', arguments: { offer: 1 } }] });
+  const r2 = await ended(await texted(c.phone, 'Oui jeudi c’est parfait'));
+  assert.deepEqual([r2.outcome, r2.reason], ['shadow', 'book'], JSON.stringify(r2));
+  assert.match(r2.answer ?? '', /^Réservation : /, 'what it WOULD have booked is kept in the log');
+  const rows = await q(`select status, target from public.muse_actions where kind = 'auto_booking' and staff_id = $1 and target->>'customer_id' = $2`, [bot, c.id]);
+  assert.deepEqual(rows.map((r) => r.status), ['shadow'], JSON.stringify(rows));
+  assert.equal(rows[0].target.job_id ?? null, null);
+  assert.equal((await q(`select count(*)::int n from public.jobs where customer_id = $1`, [c.id]))[0].n, 0, 'nothing booked');
+  assert.equal((await textsTo(c.digits)).length, 0, 'nothing sent');
+  assert.equal((await log()).filter((x) => x.svc === 'push').length, 0, '« Essai » pushes nothing');
+});
+
 test('STOP: nothing sent, one card per owner who takes the texts; the first « Confirmer » → sms_ok false, the other card cancelled', async () => {
   await pilotMode('on');
   const c = await customer('Stop');

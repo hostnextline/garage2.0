@@ -63,6 +63,14 @@ async function fn(name, body, jwt) {
 }
 const muse = (body, jwt) => fn('muse', body, jwt);
 const draft = (jwt, body) => muse({ action: 'chat_draft', base: BASE, ...body }, jwt);
+/** a question to Muse as the person (its stream read whole): its cards */
+async function ask(question, jwt, where) {
+  const r = await fetch(`${API}/functions/v1/muse`, { method: 'POST', headers: headers(jwt),
+    body: JSON.stringify({ action: 'ask', base: BASE, lang: 'fr', session: randomUUID(), question, ...(where ? { where } : {}) }) });
+  if (!(r.headers.get('content-type') || '').startsWith('text/event-stream')) return { status: r.status, refusal: await r.json(), cards: [] };
+  const events = (await r.text()).split('\n\n').filter((b) => b.startsWith('event:')).map((b) => ({ event: /^event: (\w+)$/m.exec(b)[1], data: JSON.parse(/^data: (.*)$/m.exec(b)[1]) }));
+  return { status: r.status, cards: events.filter((e) => e.event === 'card').map((e) => e.data.card) };
+}
 const queue = (...turns) => fetch(`${MOCK}/control/muse`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ turns }) });
 const control = (qs) => fetch(`${MOCK}/control?${qs}`);
 const log = async () => (await fetch(`${MOCK}/log`)).json();
@@ -255,6 +263,40 @@ test('« Réserver » on the booking card: one job and one booking confirmation 
   assert.equal(again.ok, true);
   assert.equal((await q(`select count(*)::int n from public.jobs where customer_id = $1`, [c.id]))[0].n, 1);
   assert.equal((await textsTo(c.digits)).length, 1, 'nothing more');
+});
+
+test('a chat booking never offers « Réserver quand même » (§21.2, review-server F7): its moment gone → « changed » with no `force`, a `force` sent anyway is refused, nothing booked; the person’s own card offers it', async () => {
+  const thu = await nextDow(4);
+  const c = await customer('Fanny', 'Forcée');
+  await q(`insert into public.vehicles (customer_id, year, make, model) values ($1, 2014, 'Mazda', '3')`, [c.id]);
+  await reply(c.phone, 'Bonjour, un changement d’huile jeudi svp');
+  await queue({ tools: [{ name: 'moments', arguments: { services: ['s1'], day: thu } }] }, { tools: [{ name: 'propose_booking', arguments: { offer: 1 } }] },
+    { text: 'Bonjour Fanny, jeudi ça vous va ?' });
+  const d = await draft(owner.jwt, { customer_id: c.id });
+  assert.equal(d.card?.kind, 'chat_booking', JSON.stringify(d));
+  assert.deepEqual(d.card.choices ?? [], []);
+  // the contrast: the owner's own booking of the same moment, asked to Muse while it is free
+  await queue({ tools: [{ name: 'propose_booking', arguments: { customer_id: c.id, services: [{ words: 'Vidange chat' }], moment: { day: thu, block: d.card.moment.block } } }] },
+    { text: 'Je te propose ça.' });
+  const own = (await ask('réserve Fanny jeudi pour une vidange', owner.jwt, { path: `#/customer/${c.id}`, customer_id: c.id })).cards.find((x) => x.type === 'booking');
+  assert.ok(own, 'the person’s booking card');
+  // nobody works that day any more: the moment is gone
+  const trucks = (await q(`select id from public.trucks where active`)).map((r) => r.id);
+  for (const t of trucks) await q(`insert into public.truck_days (truck_id, day, ranges) values ($1, $2, '[]')`, [t, thu]);
+  try {
+    const x = await muse({ action: 'confirm', id: d.card.id, base: BASE }, owner.jwt);
+    assert.deepEqual([x.http, x.code], [409, 'changed'], JSON.stringify(x));
+    assert.ok(!(x.card?.choices ?? []).some((ch) => ch.choice === 'force'), `a chat's card offered « Réserver quand même »: ${JSON.stringify(x.card?.choices)}`);
+    const forced = await muse({ action: 'confirm', id: d.card.id, base: BASE, choice: 'force' }, owner.jwt);
+    assert.deepEqual([forced.http, forced.code], [400, 'bad_args'], JSON.stringify(forced));
+    const y = await muse({ action: 'confirm', id: own.id, base: BASE }, owner.jwt);
+    assert.deepEqual([y.http, y.code], [409, 'changed'], JSON.stringify(y));
+    assert.ok((y.card?.choices ?? []).some((ch) => ch.choice === 'force'), `the person's own card offers it (the owner): ${JSON.stringify(y.card?.choices)}`);
+    assert.equal((await q(`select count(*)::int n from public.jobs where customer_id = $1`, [c.id]))[0].n, 0, 'nothing booked');
+    assert.equal((await textsTo(c.digits)).length, 0, 'nothing sent');
+  } finally {
+    await q(`delete from public.truck_days where day = $1 and truck_id = any($2)`, [thu, trucks]);
+  }
 });
 
 test('a number with no file: the owner’s draft and ONE card (file + car + booking, the confirmation at once); the office is refused', async () => {
