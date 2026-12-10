@@ -4,19 +4,23 @@
    comes the first time it opens; the conversation (session.ts) comes with the button, so a change of account empties it
    even if the panel never opened.
    - A computer (≥ 960 px): the panel is docked on the right (`muse-docked` on <html>: the « Texto entrant » window sits
-     left of it, errata 5). From 1 680 px the page makes room beside it (`muse-push`); narrower, the panel floats over
-     the page's right side and the screens keep their own layout (review-app F3). Échap closes it.
+     left of it, errata 5) and the page makes room beside it, so nothing of the screen sits under it (muse.css; fix2 B).
+     From 1 680 px the screen keeps its whole computer layout there (`muse-push`); narrower, its two columns go one
+     under the other as on a narrower computer (container queries on #main), and when Muse opens a screen (or a card's
+     « Modifier » does) the panel folds into ✨ with « Muse a ouvert : … · Revenir à Muse », as on the phone. The classes
+     are set before the browser paints (a layout effect: no frame where the « Texto entrant » window is under the panel).
+     Échap closes it.
    - A phone: a full-screen sheet with its own step in the history (the back button closes it). When Muse opens a screen
      (or a card's « Modifier » does), the sheet folds and a banner says « Muse a ouvert : … » with « Revenir à Muse ». */
 import type { ComponentType } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Sparkles, X } from 'lucide-preact';
 import { t } from '../../lib/i18n';
 import { wide, dockRoom } from '../../platform/media';
 import { route } from '../../platform/router';
 import { openLayer } from '../../platform/history';
 import { onEscape } from '../../platform/escape';
-import { museOpen, setMuseOpen, museState } from '../../services/bubbles';
+import { museOpen, setMuseOpen, museState, museFolded } from '../../services/bubbles';
 import { Button, IconButton } from '../../ui';
 import { busy, unseen, waiting, opened } from './session';
 import './muse.css';
@@ -36,7 +40,7 @@ export function MuseHost() {
   const [back, setBack] = useState<{ words: string | null; at: number } | null>(null);
   const close = () => setMuseOpen(false);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const h = document.documentElement.classList;
     h.toggle('has-muse', shown); h.toggle('muse-docked', docked); h.toggle('muse-push', push); h.toggle('muse-sheet', sheet);
   }, [shown, docked, push, sheet]);
@@ -65,6 +69,21 @@ export function MuseHost() {
     });
     return () => layer.release();
   }, [sheet]);
+  // a computer narrower than 1 680 px: a screen Muse opens folds the panel, with the banner (as the phone's sheet does)
+  const shownScreen = opened.value;
+  useEffect(() => {
+    if (!shownScreen || !docked || dockRoom.value) return;
+    opened.value = null;
+    close();
+    setBack({ words: shownScreen.words, at: Date.now() });
+  }, [shownScreen, docked]);
+  // folded by a card's « Modifier » (useCard) or above: the banner
+  const folded = museFolded.value;
+  useEffect(() => {
+    if (!folded) return;
+    museFolded.value = null;
+    setBack(folded);
+  }, [folded]);
   const path = route.value.path;
   const seen = useRef(path);
   useEffect(() => {

@@ -40,6 +40,8 @@ import { replaceLocal, clearAll } from '../../../data/store';
 import type { Access } from '../../../data/types';
 import type { ActionCard, BookingCard, Card, CardMoment, MomentsCard, OrderCard } from '../cardTypes';
 import { MuseCard } from './MuseCard';
+import { wide, dockRoom } from '../../../platform/media';
+import { museOpen, setMuseOpen, museFolded } from '../../../services/bubbles';
 
 const box = document.createElement('div');
 document.body.appendChild(box);
@@ -361,6 +363,21 @@ describe('the `booking` card (§7.5)', () => {
     await tap('muse-card-modify');
     expect(seen.nav).toEqual([`/book?muse=${ID}`]);
     expect(q('muse-card-state')!.textContent).toBe('Continué dans l’app');
+  });
+  it('« Modifier » on a computer narrower than 1 680 px: the panel folds into ✨ with « Revenir à Muse » (fix2 B); wider, it stays', async () => {
+    const was = [wide.value, dockRoom.value];
+    try {
+      wide.value = true; dockRoom.value = false; setMuseOpen(true); museFolded.value = null;
+      await show(booking());
+      await tap('muse-card-modify');
+      expect(museOpen.value).toBe(false);
+      expect(museFolded.peek()).toEqual(expect.objectContaining({ words: null }));
+      museFolded.value = null; dockRoom.value = true; setMuseOpen(true);
+      await show(booking());
+      await tap('muse-card-modify');
+      expect(museOpen.value).toBe(true);
+      expect(museFolded.value).toBeNull();
+    } finally { [wide.value, dockRoom.value] = was; setMuseOpen(false); museFolded.value = null; }
   });
 });
 

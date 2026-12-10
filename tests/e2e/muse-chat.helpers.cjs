@@ -68,11 +68,13 @@ async function customerTexts({ M, x, h, who, C, PW, THURSDAY }) {
   const confirmations = await until(() => M.ghlTexts(), (l) => booked(l).length >= 1, 20000);
   assert.equal(booked(confirmations).length, 1, 'one confirmation text: ' + JSON.stringify(confirmations));
 
-  // 4. the window stays beside the open Muse panel (a computer: left of it, never under it)
+  // 4. the window stays beside the open Muse panel (a computer: left of it, never under it). The host sets `muse-docked`
+  //    before the browser paints (a layout effect); the measure is polled anyway, so a slow frame never reads as a fault
+  //    (build-verify: one frame between the panel and the class made this step red 2 of 2)
   await M.openPanel(o.page);
-  const panel = await o.page.locator('.muse-panel').boundingBox();
-  const w = await win.boundingBox();
-  assert.ok(w && panel && w.x + w.width <= panel.x + 1, `the window left of the panel: ${JSON.stringify({ w, panel })}`);
+  const at = await until(async () => ({ w: await win.boundingBox(), panel: await o.page.locator('.muse-panel').boundingBox() }),
+    (v) => !!v.w && !!v.panel && v.w.x + v.w.width <= v.panel.x + 1, 5000);
+  assert.ok(at.w && at.panel && at.w.x + at.w.width <= at.panel.x + 1, `the window left of the panel: ${JSON.stringify(at)}`);
 
   // 5. a number on two files: « C’est qui ? » first, then the draft for the one picked
   const shared = '514 555-0899';

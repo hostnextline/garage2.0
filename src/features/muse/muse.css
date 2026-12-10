@@ -107,9 +107,67 @@ html.has-muse .page { padding-bottom: calc(160px + env(safe-area-inset-bottom));
 /* a phone: the screens' bars stuck at the bottom (« Réserver », the settings' « Enregistrer ») keep their buttons clear of
    ✨ (review-app F7; a computer's booking bar already leaves it room: .book-bar.is-wide) */
 @media (max-width: 959px) { html.has-muse .book-bar, html.has-muse .settings-savebar { padding-right: 64px; } }
-/* the page makes room beside the docked panel only when it keeps its computer layout there (≥ 1680 px, html.muse-push);
-   narrower, the panel floats over the page's right side (review-app F3) */
-html.muse-push .app-wide #main { padding-right: 432px; }
+/* ———— a computer: the page makes room beside the docked panel (fix2 B, §3.3 « the screen beside it usable ») ————
+   Nothing of the screen sits under the panel, its sticky bars (« Réserver », « Enregistrer ») included. From 1 680 px
+   (html.muse-push) the screen keeps its whole computer layout there. Narrower, #main is a size container and each screen
+   takes the layout the app gives a narrower computer: every rule below is the twin of a screen's own
+   « @media (min-width: W) », undone under W − 248 px of page (the menu's width) — one column instead of two squeezed
+   ones (review-app F3: squeezed to 600 px, two columns overlapped). The phone's own layouts (< 960 px) are untouched. */
+html.muse-docked .app-wide #main { padding-right: 432px; }
+html.muse-docked:not(.muse-push) .app-wide #main { container: main / inline-size; }
+/* (W = 900) the treasury's entry form, the services' two lists */
+@container main (max-width: 651.98px) {
+  html.muse-docked .tre-form { grid-template-columns: minmax(0, 1fr); }
+  html.muse-docked .tre-photo { position: static; }
+  html.muse-docked .settings-svc-grid { grid-template-columns: minmax(0, 1fr); }
+}
+/* (W = 960) the page's margins and head, the day's three blocks, the figures; the week's table keeps its room and slides
+   sideways */
+@container main (max-width: 711.98px) {
+  html.muse-docked .page { padding-left: var(--sp-4); padding-right: var(--sp-4); padding-top: var(--sp-4); gap: var(--sp-4); }
+  html.muse-docked .shell-banners { padding: 0 var(--sp-4); }
+  html.muse-docked .page-head { flex-wrap: wrap; }
+  html.muse-docked .page-titles { flex: 1 1 14rem; }
+  html.muse-docked .agenda-blocks { display: flex; flex-direction: column; }
+  html.muse-docked .agenda-weekwrap { overflow-x: auto; }
+  html.muse-docked .agenda-week { min-width: 640px; }
+  html.muse-docked .dash-hero, html.muse-docked .dash-cols { grid-template-columns: minmax(0, 1fr); }
+  html.muse-docked .dash-hero-side { border-left: 0; padding-left: 0; }
+}
+/* the screens whose side column has a fixed width (the booking screen 380–460 px, an estimate 380, the customers' file and
+   search, Réglages' list 300, Vue d'ensemble's list 340, Horaires 340): two columns only with 900 px of page — narrower,
+   the main column would be squeezed under 360 px (at 1 440 px with the panel, the booking form had 216) */
+@container main (max-width: 899.98px) {
+  html.muse-docked .book-wide { grid-template-columns: minmax(0, 1fr); }
+  html.muse-docked .book-wide .book-side { position: static; max-height: none; }
+  html.muse-docked .quote-layout { display: flex; flex-direction: column; gap: var(--sp-4); }
+  html.muse-docked .customers-top, html.muse-docked .customers-file { display: flex; flex-direction: column; }
+  html.muse-docked .settings-layout { grid-template-columns: minmax(0, 1fr); }
+  html.muse-docked .settings-aside { position: static; }
+  html.muse-docked .overview-layout { grid-template-columns: minmax(0, 1fr); }
+  html.muse-docked .overview-side { position: static; }
+  html.muse-docked .hours-layout.is-wide { display: flex; flex-direction: column; }
+  html.muse-docked .hours-layout.is-wide .hours-side { position: static; }
+}
+/* (W = 1100) Aujourd'hui, Mon compte, an invoice, « Départ des camions » */
+@container main (max-width: 851.98px) {
+  html.muse-docked .today-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: var(--sp-4); }
+  html.muse-docked .today-main, html.muse-docked .today-side { grid-column: auto; grid-row: auto; }
+  html.muse-docked .account-grid { grid-template-columns: minmax(0, 1fr); }
+  html.muse-docked .inv-doc-layout { display: flex; flex-direction: column; }
+  html.muse-docked .settings-centrale { grid-template-columns: minmax(0, 1fr); }
+}
+/* (W = 1180) Équipe, Trésorerie */
+@container main (max-width: 931.98px) {
+  html.muse-docked .team-layout { grid-template-columns: minmax(0, 1fr); }
+  html.muse-docked .tre-grid { display: flex; flex-direction: column; }
+}
+/* (W = 1200) an appointment */
+@container main (max-width: 951.98px) {
+  html.muse-docked .jobs-layout { grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); }
+}
+/* the banner « Muse a ouvert : … · Revenir à Muse » on a computer: over the screen's top, beside the menu */
+.app-wide .muse-back { left: calc(var(--sidebar) + 24px); right: 24px; top: 16px; max-width: 640px; margin: 0 auto; }
 /* the phone's sheet covers the screen: what is under it is not drawn (its glass shows the scene behind, never a screen's
    words through it; a screen reader stays in the sheet); the page keeps its place for when the sheet folds */
 html.muse-sheet #main, html.muse-sheet .topbar, html.muse-sheet .tabbar { visibility: hidden; }

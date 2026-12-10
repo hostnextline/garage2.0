@@ -17,6 +17,14 @@ export function setMuseOpen(v: boolean) {
   museOpen.value = v;
   try { localStorage.setItem(OPEN, v ? '1' : '0'); } catch { /* private window: until the app closes */ }
 }
+/** the panel folded into ✨ because a screen was opened for the person (a card's « Modifier », Muse's own `open_screen` on
+    a computer narrower than 1 680 px): Muse's host shows « Muse a ouvert : {words} · Revenir à Muse » (`words` null: the
+    plain « Revenir à Muse »), as the phone's sheet does (contract §3.2, §3.3; fix2 B) */
+export const museFolded = signal<{ words: string | null; at: number } | null>(null);
+export function foldMuse(words: string | null) {
+  setMuseOpen(false);
+  museFolded.value = { words, at: Date.now() };
+}
 
 /** the switches of `settings.muse` the app reads (Réglages → Muse, contract §14.1): on for the team, each role's switch
     (missing = on), the admin's account (Hassan's, set by SQL only), the month's budget */

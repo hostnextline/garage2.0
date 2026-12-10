@@ -9,9 +9,9 @@ import { replaceLocal, clearAll } from '../../data/store';
 import type { Access } from '../../data/types';
 import type { Card } from '../../shared/muse/cardTypes';
 import { setLang } from '../../lib/i18n';
-import { wide } from '../../platform/media';
+import { wide, dockRoom } from '../../platform/media';
 import { navigate } from '../../platform/router';
-import { museOpen, setMuseOpen } from '../../services/bubbles';
+import { museOpen, setMuseOpen, foldMuse } from '../../services/bubbles';
 import { io, turns, unseen, opened, restart, turnOf } from './session';
 import { MuseHost } from './host';
 
@@ -35,6 +35,7 @@ beforeEach(() => {
   restart();
   setMuseOpen(false);
   wide.value = true;
+  dockRoom.value = false;
 });
 afterEach(async () => { await act(() => render(null, box)); clearAll(); viewAs.value = null; setMuseOpen(false); });
 
@@ -88,6 +89,47 @@ describe('a computer: the panel docked, the screen beside it', () => {
     await wait();
     expect(museOpen.value).toBe(false);
     expect(html().contains('muse-docked')).toBe(false);
+  });
+});
+
+describe('a computer narrower than 1 680 px (fix2 B, §3.3): a screen Muse opens, or a card\'s « Modifier », folds the panel with the banner', () => {
+  it('Muse opens a screen: the panel folds into ✨, « Muse a ouvert : mardi 15 décembre · Revenir à Muse »; « Revenir à Muse » docks it again', async () => {
+    await show();
+    await act(async () => { q('muse-bubble')!.click(); });
+    await wait();
+    expect(html().contains('muse-docked')).toBe(true);
+    expect(html().contains('muse-push')).toBe(false);
+    await act(async () => { opened.value = { words: 'mardi 15 décembre', path: '/agenda/2026-12-15' }; navigate('/agenda/2026-12-15?view=day'); });
+    await wait(); await wait();
+    expect(museOpen.value).toBe(false);
+    expect(html().contains('muse-docked')).toBe(false);
+    expect(q('muse-opened')?.textContent).toContain('Muse a ouvert : mardi 15 décembre');
+    expect(q('muse-bubble')).not.toBeNull();
+    await act(async () => { q('muse-reopen')!.click(); });
+    await wait();
+    expect(museOpen.value).toBe(true);
+    expect(q('muse-panel')?.dataset.docked).toBe('true');
+    expect(q('muse-opened')).toBeNull();
+  });
+  it('a card\'s « Modifier » (foldMuse): folded, the banner without words of Muse\'s (« Revenir à Muse »)', async () => {
+    await show();
+    await act(async () => { q('muse-bubble')!.click(); });
+    await wait();
+    await act(async () => { foldMuse(null); navigate('/book?customer=c-julie'); });
+    await wait(); await wait();
+    expect(museOpen.value).toBe(false);
+    expect(q('muse-opened')?.textContent).toContain('Revenir à Muse');
+  });
+  it('1 680 px and more: the screen keeps its whole layout beside the panel (muse-push); a screen Muse opens leaves it open', async () => {
+    dockRoom.value = true;
+    await show();
+    await act(async () => { q('muse-bubble')!.click(); });
+    await wait();
+    expect(html().contains('muse-push')).toBe(true);
+    await act(async () => { opened.value = { words: 'mardi 15 décembre', path: '/agenda/2026-12-15' }; navigate('/agenda/2026-12-15?view=day'); });
+    await wait(); await wait();
+    expect(museOpen.value).toBe(true);
+    expect(q('muse-opened')).toBeNull();
   });
 });
 

@@ -191,13 +191,28 @@ step('4. Dictation and read-aloud (the browser’s speech pretended)', async () 
   x.noErrors(s.page);
 });
 
-step('5. The owner « montre-moi mardi »: the computer opens the day; the phone folds its sheet and shows the banner', async () => {
+step('5. The owner « montre-moi mardi »: a computer narrower than 1 680 px (here 1 280) folds the panel with « Muse a ouvert : … · Revenir à Muse », as the phone folds its sheet; the panel open, « Réserver » is never under it', async () => {
   const o = await as('owner', COMPUTER);
+  // the panel open beside the booking screen: its « Réserver » is reachable, nothing of the screen under the panel (fix2 B)
+  await o.page.goto(h.APP + `#/book?customer=${C.Marc}`);
+  await o.page.getByTestId('book-screen').waitFor({ timeout: 20000 });
+  await M.openPanel(o.page);
+  const book = o.page.getByTestId('book-confirm');
+  await book.scrollIntoViewIfNeeded();
+  const hit = await book.evaluate((el) => { const b = el.getBoundingClientRect(); const at = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2); return !!at && (at === el || el.contains(at)); });
+  const panel = await o.page.getByTestId('muse-panel').boundingBox(), bb = await book.boundingBox();
+  assert.ok(hit && bb.x + bb.width <= panel.x, `« Réserver » beside the panel, not under it: ${JSON.stringify({ bb, panel })}`);
   await M.turns({ tools: [{ name: 'open_screen', arguments: { screen: 'agenda_day', day: TUESDAY } }] }, { text: 'Voilà mardi.' });
-  await M.ask(o.page, 'montre-moi mardi');
+  await M.ask(o.page, 'montre-moi mardi', { wait: false });
   await until(() => o.page.url(), (u) => u.includes(`#/agenda/${TUESDAY}?view=day`), 15000);
   assert.ok(o.page.url().includes(`#/agenda/${TUESDAY}?view=day`), o.page.url());
-  assert.ok(await o.page.getByTestId('muse-panel').isVisible(), 'the docked panel stays beside the screen');
+  await o.page.getByTestId('muse-opened').waitFor({ timeout: 20000 });
+  assert.match(flat(await o.page.getByTestId('muse-opened').innerText()), /Muse a ouvert : .*Revenir à Muse/);
+  assert.equal(await o.page.getByTestId('muse-panel').isVisible().catch(() => false), false, 'the panel folded into ✨');
+  await h.shot(o.page, 'muse-5-banner-computer');
+  await o.page.getByTestId('muse-reopen').click();
+  await o.page.getByTestId('muse-panel').waitFor();
+  await o.page.getByTestId('muse-send').waitFor({ timeout: 20000 });
   const p = await as('owner', PHONE);
   await M.turns({ tools: [{ name: 'open_screen', arguments: { screen: 'agenda_day', day: TUESDAY } }] }, { text: 'Voilà mardi.' });
   await M.ask(p.page, 'montre-moi mardi', { wait: false });
