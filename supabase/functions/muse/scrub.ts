@@ -2,7 +2,8 @@
 // included) and every conversation body is scrubbed here first. A customer's or a team member's number, e-mail, street
 // address, postal code, position, link and secret token NEVER leave; « 5W-30 », « P0420 », a 17-character VIN, years,
 // prices, names, cities, the 3-character postal area and the ids the model needs to call a tool stay.
-// Corpus: tests/fixtures/scrub-qc.json (real texts the app sends, Québec forms), read by src/features/muse/muse-server.test.ts.
+// Corpus: tests/fixtures/scrub-qc.json (real texts the app sends, Québec forms, the street forms customers type), read by
+// src/features/muse/muse-server.test.ts. The streets of our own files come from the server (streets.ts → setKnownStreets).
 // Owner: E1. No import: the app's unit tests read this file.
 
 /** keys dropped at ANY depth of a `model` part whatever their value (§7.0 second guard; no result uses these names for
@@ -18,79 +19,502 @@ export const DENY_KEYS: ReadonlySet<string> = new Set([
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// a word of a street's name after its type: letters (accents too), digits, ' . - ; a stop word ends the name (« 1234 rue
-// des Érables jeudi matin » keeps « jeudi matin »)
-const STOP = String.raw`(?:et|à|a|au|pour|svp|merci|demain|aujourd'hui|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|matin|soir|je|j'|on|nous|vous|il|elle|and|for|on|at|please|monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|today)(?![\wÀ-ÿ'’])`;
-const NAME_WORD = String.raw`[ \t]+(?!${STOP})[A-Za-zÀ-ÿ0-9'’.-]+`;
-// « Est », « O. », « N. »… (« 1401 Legendre O. »); a lone letter needs its period
-const DIRECTIONS = String.raw`(?:Est|Ouest|Nord|Sud|East|West|North|South)(?![\wÀ-ÿ])|[EONSW]\.`;
-const DIRECTION = String.raw`(?:[ \t]+(?:${DIRECTIONS}))?`;
-// French order: number + type + name (« 4500, boul. Saint-Laurent », « 3 ch. de la Côte-Sainte-Catherine »); « ch » alone
-// is horsepower (« 400 ch »), so the short form needs its period
-const FR_TYPE = String.raw`(?:rue|boulevard|boul\.?|blvd\.?|bd\.?|avenue|av\.|ave\.?|chemin|ch\.|rang|mont[ée]e|croissant|terrasse|impasse|all[ée]e|c[ôo]te|route|rte\.?|autoroute|promenade|carr[ée]|square|sentier)`;
-const UNIT_FIRST = String.raw`(?:#?\d{1,5}[A-Za-z]?[ \t]?[-–][ \t]?)?`;
-const CIVIC = String.raw`(?<![\w#-])${UNIT_FIRST}\d{1,6}[A-Za-z]?,?`;
-// « au 99 de la rue Fleury »: « de la » / « du » / « de » between the number and the type
-const FR_ADDRESS = new RegExp(String.raw`${CIVIC}[ \t]+(?:(?:de[ \t]+la|de[ \t]+l['’]|du|de|des)[ \t]+)?${FR_TYPE}(?![\wÀ-ÿ])(?:${NAME_WORD}){0,4}${DIRECTION}`, 'gi');
-// « place » is also « one spot » (« il reste 1 place jeudi »): a square only with its name (« 7 place Ville-Marie »,
-// « 2 place d’Youville »)
-const PLACE_ADDRESS = new RegExp(String.raw`${CIVIC}[ \t]+(?:place|pl\.)[ \t]+(?:d['’]|du[ \t]+|de[ \t]+|des[ \t]+)?[A-ZÀ-Ý][A-Za-zÀ-ÿ0-9'’.-]*(?:${NAME_WORD}){0,3}`, 'g');
-// English order: number + 1–3 names + type (« 1401 Main Street », « 55 Elm St. »)
-const EN_ADDRESS = new RegExp(String.raw`${CIVIC}(?:[ \t]+[A-ZÀ-Ý][\wÀ-ÿ'’-]*){1,3}[ \t]+(?:Street|St\.?|Road|Rd\.?|Avenue|Ave\.?|Boulevard|Blvd\.?|Drive|Dr\.?|Lane|Ln\.?|Court|Ct\.?|Crescent|Way|Place|Pl\.?)(?![\wÀ-ÿ])${DIRECTION}`, 'g');
-// Montréal's spoken forms with no type: « 1234 Sherbrooke Est », « 4500 St-Laurent »
-const SAINT_ADDRESS = new RegExp(String.raw`${CIVIC}[ \t]+(?:Saint|Sainte|St|Ste)-[A-Za-zÀ-ÿ'’-]+${DIRECTION}`, 'gi');
-const DIR_ADDRESS = new RegExp(String.raw`${CIVIC}[ \t]+[A-ZÀ-Ý][\wÀ-ÿ'’-]+[ \t]+(?:${DIRECTIONS})`, 'g');
-// an apartment alone (« app 3 », « apt. 12B ») and a unit-civic alone (« #3-1401 »)
+/* ———————————— street addresses (§12): ONE reader, for the scrub and for the card's address box (words.ts) ————————————
+   Read in any case, accents or not, in two layers (review-server F1, build-verify: « 4500 papineau », « 4500 de
+   lorimier », « au 5555 du Parc », « 10 Place Ville Marie » went to Meta):
+   1. the streets of OUR OWN files (the customers' and the jobs' addresses, the trucks' starts: `streets.ts` loads them on
+      the server, `setKnownStreets`): « <civic number> [type] [de / du / de la / des / d'] <a street on file> [English
+      type] [direction] », whatever stands before it (« Marc 4500 Papineau », « 4500 PAPINEAU AVE »);
+   2. the generic forms: a civic number (1–5 digits, « 4500A », « 4500-A », « 3-1401 », « #3-1401 ») then a street type
+      (« 12 av. du parc », « 55 elm st », « 15 Oak Drive », « 144 58e Avenue »), or « de / du / de la / des / d' » and a
+      name (« 4500 de lorimier »), or « Saint- » (« 1234 st-denis »), or a name and a direction (« 1234 sherbrooke est »),
+      or after « adresse / au / chez / at / habite / live at… » (« adresse: 4500 papineau »), or capitalised words (« 4500
+      Papineau »).
+   Never an address (the « keep: » cases of tests/fixtures/scrub-qc.json): a year before a car (« 2012 Honda Civic »), a
+   model's number (« Ram 1500 Laramie », « F-150 »), a time (« 3 h 30 de route »), an amount (« 40 $ », « 150 de
+   pièces »), a mileage (« 120 000 km »), a count (« 4 pneus », « 1 place libre »), a date (« le 15 de chaque mois », « au
+   25 décembre »), an invoice's or a job's number (« facture 1234 Julie »). The text is read FOLDED, one character for
+   one, so a span found in the folded text is the same span in the text. */
+
+const set = (s: string): ReadonlySet<string> => new Set(s.split(/\s+/).filter(Boolean));
+/** street types, French order (the type first: « rue Fleury ») */
+const FR_TYPE = set('rue boulevard boul blvd bd avenue av ave chemin ch rang montee croissant crois terrasse place pl allee cote carre promenade route rte autoroute impasse square sentier ruelle esplanade');
+/** a short type that is also a word needs its period (« 400 ch » is horsepower, « pl » is « plus ») */
+const NEEDS_DOT = set('ch pl crois');
+/** English order (the type last: « Elm St ») */
+const EN_TYPE = set('street st road rd avenue ave boulevard blvd drive dr lane ln court ct way crescent cres place pl terrace circle parkway pkwy highway hwy');
+/** English types that are words too (« my 2 kids drive »): only after names that start with a capital (« 15 Oak Drive ») */
+const EN_LOOSE = set('drive dr lane ln court ct way crescent cres place pl terrace circle');
+/** a number may be the name after these (« route 132 ») */
+const NUMBERED = set('route rte autoroute rang highway hwy');
+/** words whose period is theirs (« boul. », « St. », « O. ») */
+const ABBR = set('boul blvd bd av ave ch crois pl rte st ste rd dr ln ct cres pkwy hwy o e n s w');
+const DIRECTION = set('est ouest nord sud east west north south');
+const DIR_LETTER = set('o e n s w');
+const ARTICLE = set('le la les');
+/** words that end a street's name (« 55 rue des Érables jeudi matin » keeps « jeudi matin ») and never begin one */
+const STOP = set(
+  'et a au aux pour par sur sous dans avec sans chez svp stp merci bonjour salut allo oui non ok okay pis puis donc alors ' +
+  'demain aujourd hui hier lundi mardi mercredi jeudi vendredi samedi dimanche matin soir midi minuit ' +
+  'je j tu on nous vous il elle ils elles me m te se y en ne pas tres bien deja encore aussi sinon ou mais si quand car ' +
+  'vers entre avant apres depuis pendant jusqu c ca ce cet cette ces mon ma mes ton ta tes son sa ses notre nos votre vos ' +
+  'leur leurs un une le la les qui que quoi dont ici sonner sonnez sonne appelez appelle appeler texte textez laisser laissez ' +
+  'laisse coin pres proche ' +
+  'the an and or but for at to from of in on by with without near please thanks thank hi hello yes no then so if when is ' +
+  'are was be i you he she we they it my your his her our their this that these those here there call text leave drop ' +
+  'corner monday tuesday wednesday thursday friday saturday sunday tomorrow today tonight yesterday until till');
+/** what follows a count, a measure or a date: never a street's name (any case), and it ends one */
+const NOT_STREET = set(
+  'janvier fevrier mars avril mai juin juillet aout septembre octobre novembre decembre janv fevr avr juil sept oct nov dec ' +
+  'january february march april may june july august september october november december jan feb mar apr jun jul aug sep ' +
+  'km kms kilometres kilometers kmh mph miles mile h hr hrs heure heures hour hours min mins minute minutes seconde secondes ' +
+  'seconds sec jour jours day days semaine semaines week weeks mois month months an ans annee annees year years fois times ' +
+  'litre litres liter liters l volt volts amp amps amperes watts dollars dollar bucks piasses piastres cents sous percent ' +
+  'pourcent places place personnes gens people clients client pneus pneu tires tire roues wheels pieds feet pouces inches ' +
+  'lb lbs livres kg psi ch hp cv am pm noon degres degrees etage etages floor floors chambres chambre rooms room portes ' +
+  'doors coins tiers quart quarts endroits locations spots stops shops stores garages amis autos voitures chars camions ' +
+  'trucks cars kids enfants guys gars jobs rendez rdv factures invoices pieces parts distance o\'clock clock appointments ' +
+  'appointment bookings booking customers calls visits visites appels textos texts messages costs ' +
+  'app appt apt appartement suite unite unit logement');
+/** never the first word of a street's name */
+const FIRST_NOT = set(
+  'plus moins trop ici loin libre libres dispo dispos disponible disponibles available free left open vide vides restante ' +
+  'restantes different differents differente differentes other others more less same autre autres meme seul seule seuls ' +
+  'seules premier premiere dernier derniere first last next prochain prochaine nouveau nouvelle new old ancien ancienne ' +
+  'right just only about environ');
+/** after « de / du / des » with no street type, these say an amount, a share or a time, not a street (« 150 de pièces »,
+    « 100 de plus », « le 15 de chaque mois ») */
+const DE_NOT = set(
+  'chaque tout tous toute toutes rien personne eux ceux celles celle celui moi toi lui rabais reduction retard avance ' +
+  'temps suite abord heure large haut long longueur largeur diametre jante depot pourboire taxe taxes piece main oeuvre ' +
+  'travail travaux reparation reparations difference credit frais extra surplus mieux base depart retour garantie compte ' +
+  'facture liste semaine jour annee gang job serie fin debut pneus huile');
+/** makes and models: « 2015 de Toyota », and never a street of our files (« 2012 Honda ») */
+const MAKES = set(
+  'honda toyota ford mazda nissan hyundai kia chevrolet chevy dodge ram jeep gmc bmw audi volkswagen vw subaru mitsubishi ' +
+  'lexus acura infiniti tesla volvo buick cadillac chrysler lincoln mercedes benz porsche fiat mini jaguar genesis pontiac ' +
+  'saturn suzuki civic corolla camry accord');
+/** an address follows these (« adresse: 4500 papineau », « au 4500 papineau », « I live at 55 elm »), in any case */
+const LEADS = set('adresse address addr au chez at habite habites habitez habitons habitent habitais habitait demeure demeurent live lives living reside resides domicile travail bureau maison home situe situee located livraison delivery');
+/** between the lead and the number (« mon adresse est 4500 », « c'est », « my address is ») */
+const LEAD_SKIP = set('est is c');
+/** a number right after these is not a civic number (« facture 1234 Julie », « pneus 225 Michelin ») */
+const NUMBER_LEADS = set('facture factures invoice rendez-vous rdv job camion truck code poste ext n no numero number num commande order piece pieces part model modele pneu pneus tire tires batterie battery huile oil filtre filter porte door chambre room dossier ticket vol');
+/** a year after these is a car's or a date's (« ma 2012 de Toyota », « depuis 2019 ») */
+const YEAR_LEADS = set('en depuis annee an since in model modele ma mon sa son une un la le the my a of de du');
+
+/** a string folded for reading, ONE character for one: lower case, no accent, ’ → ', every dash → -, a non-breaking space
+    → a space (so a match's place in it is its place in the text) */
+export function fold(s: string): string {
+  let o = '';
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i], n = c.charCodeAt(0);
+    if (n < 0x80) o += c.toLowerCase();
+    else if (n >= 0xd800 && n <= 0xdfff) o += c;
+    else if ('’‘ʼ´'.includes(c)) o += "'";
+    else if ('‐‑‒–—―−'.includes(c)) o += '-';
+    else if (c === ' ' || c === ' ' || c === ' ' || c === ' ') o += ' ';
+    else {
+      const d = c.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+      o += d.length === 1 ? d : c;
+    }
+  }
+  return o;
+}
+
+/** a run of letters / digits of the folded text; `cap` = written « Papineau » (a capital, then a small letter); `up` = it
+    starts with a capital (« PAPINEAU » too) */
+interface Tok { w: string; s: number; e: number; cap: boolean; up: boolean }
+interface Text { f: string; T: Tok[] }
+function read(text: string): Text {
+  const f = fold(text);
+  const T: Tok[] = [];
+  for (const m of f.matchAll(/[\p{L}\p{N}]+/gu)) {
+    const s = m.index!, two = text.slice(s, s + 2);
+    T.push({ w: m[0], s, e: s + m[0].length, cap: /^\p{Lu}\p{Ll}/u.test(two), up: /^\p{Lu}/u.test(two) });
+  }
+  return { f, T };
+}
+type Gap = 'join' | 'space' | 'comma' | 'hard' | 'end';
+/** what lies between token i and the next: « - », « ' » or « . » inside a name (« Saint-Laurent », « d'Youville »,
+    « St.Laurent »), spaces, a comma, anything else (a sentence's end, a bracket, a line), or the end. An abbreviation's
+    own period is not a sentence's end (« boul. Saint-Laurent ») */
+function gap(x: Text, i: number): Gap {
+  const t = x.T[i], n = x.T[i + 1];
+  let g = x.f.slice(t.e, n ? n.s : x.f.length);
+  if (ABBR.has(t.w) && g.startsWith('.')) g = g.slice(1);
+  if (!n) return 'end';
+  if (g === '' || g === '-' || g === "'" || g === '.') return 'join';
+  if (/^[ \t]+$/.test(g)) return 'space';
+  if (/^[ \t]*,[ \t]*$/.test(g)) return 'comma';
+  return 'hard';
+}
+const raw = (x: Text, i: number) => x.f.slice(x.T[i].e, x.T[i + 1]?.s ?? x.f.length);
+const letters = (w: string) => (w.match(/\p{L}/gu) ?? []).length;
+const saint = (w: string) => (w === 'st' ? 'saint' : w === 'ste' ? 'sainte' : w);
+/** the last token of the word that starts at k (« saint-laurent », « cote-des-neiges ») */
+function runEnd(x: Text, k: number): number {
+  let j = k;
+  while (j + 1 < x.T.length && gap(x, j) === 'join') j++;
+  return j;
+}
+const runText = (x: Text, k: number, q: number) => x.f.slice(x.T[k].s, x.T[q].e);
+/** past « de la / de l' / du / des / de / d' / l' » at k (none: k) */
+function skipPrefix(x: Text, k: number): number {
+  const t = x.T[k];
+  if (!t || k + 1 >= x.T.length) return k;
+  if ((t.w === 'd' || t.w === 'l') && raw(x, k) === "'") return k + 1;
+  if (t.w === 'de' && gap(x, k) === 'space') {
+    const n = x.T[k + 1];
+    if (n.w === 'la' && k + 2 < x.T.length && gap(x, k + 1) === 'space') return k + 2;
+    if (n.w === 'l' && k + 2 < x.T.length && raw(x, k + 1) === "'") return k + 2;
+    return k + 1;
+  }
+  if ((t.w === 'du' || t.w === 'des') && gap(x, k) === 'space') return k + 1;
+  return k;
+}
+/** a direction at k: a word (« Est », « West ») or a letter with its period or at the end (« O. », « jean-talon o ») */
+function isDirection(x: Text, k: number): boolean {
+  const t = x.T[k];
+  if (!t) return false;
+  if (DIRECTION.has(t.w)) return gap(x, k) !== 'join';
+  return DIR_LETTER.has(t.w) && (x.f[t.e] === '.' || ['end', 'comma', 'hard'].includes(gap(x, k)));
+}
+/** where a token ends, its abbreviation's period included */
+const endOf = (x: Text, k: number) => x.T[k].e + (ABBR.has(x.T[k].w) && x.f[x.T[k].e] === '.' ? 1 : 0);
+/** a word that may be part of a street's name */
+const nameTok = (t: Tok, numOk = false) => (numOk ? /^[\p{L}\p{N}]/u : /^\p{L}/u).test(t.w) && !STOP.has(t.w) && !NOT_STREET.has(t.w);
+
+/** the end of a street's name that starts at k: « de / du / de la / des / d' » first, then up to `max` words (a word =
+    joined runs), closed by a direction or (`en`) an English type; `first` decides on its first word; -1 = no name */
+function nameFrom(x: Text, k: number, max: number, first: (run: string, t: Tok) => boolean, o: { numOk?: boolean; en?: boolean } = {}): number {
+  let p = skipPrefix(x, k);
+  // « boul. Le Corbusier », « rue La Fontaine »: an article that starts a name (never « 1 place le matin »: the word after
+  // it must be a name too)
+  if (ARTICLE.has(x.T[p]?.w ?? '') && p === k && gap(x, p) === 'space' && x.T[p + 1] && nameTok(x.T[p + 1]) && !FIRST_NOT.has(x.T[p + 1].w)) p++;
+  const t = x.T[p];
+  if (!t || !nameTok(t, o.numOk)) return -1;
+  let q = runEnd(x, p);
+  const run = runText(x, p, q);
+  if (NOT_STREET.has(run) || !first(run, t)) return -1;
+  let end = endOf(x, q), words = 1;
+  while (gap(x, q) === 'space' && q + 1 < x.T.length) {
+    const n = q + 1, w = x.T[n].w;
+    if (isDirection(x, n) && (w !== 'est' || ['end', 'comma', 'hard'].includes(gap(x, n)) || STOP.has(x.T[n + 1]?.w ?? ''))) { end = endOf(x, n); break; }
+    if (o.en && EN_TYPE.has(w) && gap(x, n) !== 'join') {
+      end = endOf(x, n);
+      if (gap(x, n) === 'space' && isDirection(x, n + 1)) end = endOf(x, n + 1);
+      break;
+    }
+    if (words >= max) break;
+    const p2 = skipPrefix(x, n);
+    if (p2 > n && !nameTok(x.T[p2])) break;
+    if (!nameTok(x.T[p2], o.numOk)) break;
+    q = runEnd(x, p2); end = endOf(x, q); words++;
+  }
+  return end;
+}
+
+/** a civic number at token i and what stands right before it */
+interface Civic {
+  /** its first and last tokens (« 3-1401 », « 4500-A »: two), where its span starts (« #3-1401 »: at « # ») */
+  i: number; last: number; start: number;
+  digits: number; year: boolean;
+  /** after « adresse / au / chez / at / habite… » */
+  lead: boolean;
+  /** the word before it (folded, joined), and whether it starts with a capital */
+  prev: string | null; prevUp: boolean;
+  /** after « 9 h », « facture », « pneus »… */
+  time: boolean; numLead: boolean;
+}
+const CIVIC = /^[1-9]\d{0,4}[a-d]?$/;
+function civicAt(x: Text, i: number): Civic | null {
+  const t = x.T[i];
+  if (!CIVIC.test(t.w)) return null;
+  const before = x.f[t.s - 1] ?? '';
+  let start = t.s, last = i;
+  const n = x.T[i + 1];
+  if (n && raw(x, i) === '-' && CIVIC.test(n.w)) { last = i + 1; if (before === '#') start = t.s - 1; }
+  else if (n && raw(x, i) === '-' && /^[a-d]$/.test(n.w) && gap(x, i + 1) !== 'join') last = i + 1;
+  if (start === t.s) {
+    // « F-150 », « 1,234 », « #1234 », « $40 », « 14:30 »
+    if (/[\p{L}\p{N}$#.,/_+*%=&@-]/u.test(before)) return null;
+    if (before === ':' && /\d/.test(x.f[t.s - 2] ?? '')) return null;
+  }
+  const p = i > 0 ? x.T[i - 1] : null;
+  const pg = p ? x.f.slice(p.e, t.s) : '';
+  // a group of thousands (« 120 000 km », « 1 234,56 $ »)
+  if (p && /^\d+$/.test(p.w) && /^[ \t]$/.test(pg)) return null;
+  // the word before: its whole run (« rendez-vous »)
+  let prev: string | null = null, prevUp = false;
+  if (p && /^[ \t]+$/.test(pg)) {
+    let k = i - 1;
+    while (k > 0 && gap(x, k - 1) === 'join') k--;
+    prev = runText(x, k, i - 1); prevUp = x.T[k].up;
+  }
+  const time = !!prev && (prev === 'h' || /^\d{1,2}h$/.test(prev));
+  // « adresse: 4500 », « mon adresse est 4500 », « je suis au 4500 », never « jusqu'au 15 »
+  let lead = false;
+  if (p && /^[\s:–-]*$/.test(pg)) {
+    let k = i - 1;
+    for (let n2 = 0; n2 < 2 && k > 0 && LEAD_SKIP.has(x.T[k].w) && /^[\s:'–-]*$/.test(raw(x, k - 1)); n2++) k--;
+    lead = LEADS.has(x.T[k].w) && !(x.T[k].w === 'au' && k > 0 && raw(x, k - 1) === "'") && !LEAD_SKIP.has(x.T[k].w);
+  }
+  const w = x.T[last].w;
+  return { i, last, start, digits: w.replace(/\D/g, '').length, year: last === i && /^(?:19|20)\d\d$/.test(w), lead, prev, prevUp, time, numLead: !!prev && NUMBER_LEADS.has(prev) };
+}
+/** the token right after the civic number: after spaces, or after a comma (« 4500, boul. … ») */
+function after(x: Text, c: Civic): { j: number; comma: boolean } | null {
+  const g = gap(x, c.last);
+  return g === 'space' || g === 'comma' ? { j: c.last + 1, comma: g === 'comma' } : null;
+}
+
+/** 1 a street on file */
+function onFile(x: Text, c: Civic): number {
+  if (!KNOWN.size) return -1;
+  const a = after(x, c);
+  if (!a) return -1;
+  // the street right after the number (« 4500 st laurent », « 5000 cote-des-neiges »: words that are also a type), else
+  // after its type and « de / du / de la / des / d' »
+  let p = a.j, typed = false, m = matchCore(x, p);
+  if (m < 0) {
+    let k = a.j;
+    const t = x.T[k];
+    if ((FR_TYPE.has(t.w) || EN_TYPE.has(t.w)) && (!NEEDS_DOT.has(t.w) || x.f[t.e] === '.') && k + 1 < x.T.length && ['space', 'join'].includes(gap(x, k))) k++;
+    p = skipPrefix(x, k);
+    typed = p > a.j;
+    m = typed ? matchCore(x, p) : -1;
+  }
+  if (m < 0) return -1;
+  // « connecteur 4 pins » is no address even with « avenue des Pins » on file: a short number needs a type, « de » or a capital
+  if (!typed && c.digits < 3 && !x.T[p].cap) return -1;
+  if (gap(x, m) === 'join') return -1;
+  let q = m, end = x.T[m].e;
+  if (gap(x, q) === 'space' && EN_TYPE.has(x.T[q + 1]?.w ?? '') && gap(x, q + 1) !== 'join') { q++; end = endOf(x, q); }
+  if (gap(x, q) === 'space' && isDirection(x, q + 1)) end = endOf(x, q + 1);
+  return end;
+}
+/** 2a a French type, then the name (« 12 av. du Parc », « 99 de la rue Fleury », « 7 place Ville-Marie ») */
+function frenchTyped(x: Text, c: Civic): number {
+  const a = after(x, c);
+  if (!a) return -1;
+  const p = skipPrefix(x, a.j);
+  const k = FR_TYPE.has(x.T[a.j].w) ? a.j : p > a.j && FR_TYPE.has(x.T[p]?.w ?? '') ? p : -1;
+  if (k < 0 || k + 1 >= x.T.length) return -1;
+  const ty = x.T[k].w, dotted = x.f[x.T[k].e] === '.';
+  if (NEEDS_DOT.has(ty) && !dotted) return -1;
+  const g = gap(x, k);
+  if (g !== 'space' && !(g === 'join' && dotted)) return -1;
+  return nameFrom(x, k + 1, 4, (run, t) => !FIRST_NOT.has(t.w) && !FIRST_NOT.has(run), { numOk: NUMBERED.has(ty) });
+}
+/** 2b names, then an English type (« 55 elm st », « 1401 Saint-Denis Street West », « 15 Oak Drive ») */
+function englishTyped(x: Text, c: Civic): number {
+  const a = after(x, c);
+  if (!a) return -1;
+  let k = a.j, words = 0, up = true;
+  while (k < x.T.length && words < 3 && !(words > 0 && EN_TYPE.has(x.T[k].w))) {
+    const t = x.T[k];
+    if (!nameTok(t) || FIRST_NOT.has(t.w) || t.w === 'de' || t.w === 'du' || t.w === 'des') return -1;
+    up &&= t.up;
+    const q = runEnd(x, k);
+    words++;
+    if (gap(x, q) !== 'space') return -1;
+    k = q + 1;
+  }
+  const ty = x.T[k];
+  if (!words || !ty || !EN_TYPE.has(ty.w) || gap(x, k) === 'join' || (EN_LOOSE.has(ty.w) && !up)) return -1;
+  return gap(x, k) === 'space' && isDirection(x, k + 1) ? endOf(x, k + 1) : endOf(x, k);
+}
+/** 2c « de / du / de la / des / d' » and a name, no type (« 4500 de lorimier », « 5555 du Parc », « 1234 de la Montagne ») */
+function prefixed(x: Text, c: Civic): number {
+  const a = after(x, c);
+  if (!a || a.comma || c.time) return -1;
+  const p = skipPrefix(x, a.j);
+  if (p === a.j || !x.T[p]) return -1;
+  if (!c.lead && ((c.digits < 3 && !x.T[p].cap) || c.numLead || (c.year && YEAR_LEADS.has(c.prev ?? '')))) return -1;
+  return nameFrom(x, p, 3, (run, t) => letters(run) >= 3 && !DE_NOT.has(t.w) && !DE_NOT.has(run) && !FIRST_NOT.has(t.w) && !MAKES.has(t.w) && !FR_TYPE.has(t.w));
+}
+/** 2d « Saint- » / « St- » (« 4500 St-Laurent », « 1234 saint denis ») */
+function saintName(x: Text, c: Civic): number {
+  const a = after(x, c);
+  if (!a || a.comma || c.time || (!c.lead && c.numLead)) return -1;
+  const t = x.T[a.j], g = gap(x, a.j);
+  const ok = t.w === 'saint' || t.w === 'sainte' ? g === 'join' || (g === 'space' && !!x.T[a.j + 1] && nameTok(x.T[a.j + 1]) && letters(x.T[a.j + 1].w) >= 3)
+    : (t.w === 'st' || t.w === 'ste') && g === 'join';
+  return ok ? nameFrom(x, a.j, 3, () => true) : -1;
+}
+/** 2e after « adresse / au / chez / at / habite / live at… » (« adresse: 4500 papineau », « at 55 elm st ») */
+function afterLead(x: Text, c: Civic): number {
+  if (!c.lead) return -1;
+  const a = after(x, c);
+  if (!a || a.comma) return -1;
+  // English « at » is everywhere (« at 8 appointments a day »): there the name starts with a capital (a typed one, « at 55
+  // elm st », is rule 2b's)
+  const at = x.T[c.i - 1]?.w === 'at' || (x.T[c.i - 1] && LEAD_SKIP.has(x.T[c.i - 1].w) && x.T[c.i - 2]?.w === 'at');
+  return nameFrom(x, a.j, 3, (run, t) => letters(run) >= 3 && !FIRST_NOT.has(t.w) && !MAKES.has(t.w) && (!at || t.up), { en: true });
+}
+/** 2h a numbered street (« 144 58e Avenue », « 300 8e Rue », « 55 3rd Street ») */
+function numbered(x: Text, c: Civic): number {
+  const a = after(x, c);
+  if (!a || c.time) return -1;
+  const t = x.T[a.j], ty = x.T[a.j + 1];
+  if (!/^\d{1,3}(?:e|er|re|eme|ieme|nd|rd|th|st)$/.test(t.w) || gap(x, a.j) !== 'space' || !ty) return -1;
+  if (!(FR_TYPE.has(ty.w) || EN_TYPE.has(ty.w)) || (NEEDS_DOT.has(ty.w) && x.f[ty.e] !== '.') || gap(x, a.j + 1) === 'join') return -1;
+  return gap(x, a.j + 1) === 'space' && isDirection(x, a.j + 2) ? endOf(x, a.j + 2) : endOf(x, a.j + 1);
+}
+/** 2f a name and a direction (« 1234 sherbrooke est, montréal »); « est » only at the end of the words (not « … est loin ») */
+function directed(x: Text, c: Civic): number {
+  const a = after(x, c);
+  if (!a || a.comma || c.time || c.digits < 2 || (!c.lead && (c.numLead || (c.year && YEAR_LEADS.has(c.prev ?? ''))))) return -1;
+  let k = a.j, words = 0;
+  for (;;) {
+    const t = x.T[k];
+    if (!t) return -1;
+    if (words > 0 && isDirection(x, k)) {
+      const g = gap(x, k);
+      return t.w !== 'est' || ['end', 'comma', 'hard'].includes(g) || STOP.has(x.T[k + 1]?.w ?? '') ? endOf(x, k) : -1;
+    }
+    if (words >= 2 || !nameTok(t) || FIRST_NOT.has(t.w) || MAKES.has(t.w) || letters(t.w) < 3 || t.w === 'de' || t.w === 'du' || t.w === 'des') return -1;
+    const q = runEnd(x, k);
+    words++;
+    if (gap(x, q) !== 'space') return -1;
+    k = q + 1;
+  }
+}
+/** 2g capitalised words, Montréal's usual way (« 4500 Papineau », « 3455 Masson, Montréal »): not a year, not after a
+    capitalised word (« Ram 1500 Laramie »: a street on file goes by rule 1), not after « facture », « pneus », « 9 h » */
+function capitalised(x: Text, c: Civic): number {
+  const a = after(x, c);
+  if (!a || a.comma || c.digits < 2 || c.time) return -1;
+  if (!c.lead && (c.year || c.numLead || (c.prevUp && !!c.prev && !LEADS.has(c.prev)))) return -1;
+  let k = a.j, words = 0, end = -1;
+  while (k < x.T.length && words < 3) {
+    const t = x.T[k];
+    if (words > 0 && isDirection(x, k)) { end = endOf(x, k); break; }
+    // « la 40 Est » is a highway's direction, no street
+    if (!t.cap || NOT_STREET.has(t.w) || STOP.has(t.w) || (!words && DIRECTION.has(t.w))) break;
+    const q = runEnd(x, k);
+    words++; end = endOf(x, q);
+    if (gap(x, q) !== 'space') break;
+    k = q + 1;
+  }
+  return end;
+}
+
+/** a street address's place in a text */
+export interface Span { start: number; end: number }
+/** every street address of a text (civic number, street, direction; not the apartment nor the town), in order, joined
+    when they touch. The scrub replaces them by « [adresse] »; the card's address box (words.ts) starts from them */
+export function addressSpans(text: string): Span[] {
+  const x = read(String(text ?? ''));
+  const found: Span[] = [];
+  for (let i = 0; i < x.T.length; i++) {
+    const c = civicAt(x, i);
+    if (!c) continue;
+    const end = Math.max(onFile(x, c), frenchTyped(x, c), englishTyped(x, c), prefixed(x, c), saintName(x, c), afterLead(x, c), directed(x, c), capitalised(x, c), numbered(x, c));
+    if (end > c.start) found.push({ start: c.start, end });
+  }
+  found.sort((a, b) => a.start - b.start);
+  const out: Span[] = [];
+  for (const s of found) {
+    const l = out[out.length - 1];
+    if (l && s.start <= l.end) l.end = Math.max(l.end, s.end);
+    else out.push({ ...s });
+  }
+  return out;
+}
+
+/* ———— the streets of our own files (rule 1): their names only, kept by the server's instance (streets.ts) ———— */
+
+/** street names on file: first word → names (each a list of words, longest first) */
+const KNOWN = new Map<string, string[][]>();
+let knownCount = 0;
+/** more than this many street names is no garage's: the rest is not kept */
+const KNOWN_MAX = 20_000;
+const UNIT_WORDS = set('app appt apt appartement suite unite unit logement bureau');
+
+/** the street of an address of our files, as words (folded, « St » = « Saint »): no civic number, type, « de / du / de la
+    / des / d' », direction, apartment nor town; null when it holds no street (a town alone, « route 132 », a word too
+    short, a month or a make) */
+export function streetCore(address: string | null | undefined): string[] | null {
+  const x = read(String(address ?? ''));
+  let k = 0, civic = false, typed = false;
+  while (k < x.T.length && /^\d/.test(x.T[k].w)) { k++; civic = true; }
+  if (civic && x.T[k] && /^[a-d]$/.test(x.T[k].w) && raw(x, k - 1) === '-') k++;
+  if (x.T[k] && (FR_TYPE.has(x.T[k].w) || EN_TYPE.has(x.T[k].w)) && x.T[k + 1] && gap(x, k) !== 'comma') { k++; typed = true; }
+  const p = skipPrefix(x, k);
+  k = p;
+  const words: string[] = [];
+  for (; k < x.T.length; k++) {
+    const w = x.T[k].w;
+    if (UNIT_WORDS.has(w) || /^\d/.test(w)) break;
+    if (words.length && (DIRECTION.has(w) || DIR_LETTER.has(w) || (EN_TYPE.has(w) && civic))) break;
+    words.push(saint(w));
+    const g = gap(x, k);
+    if (g !== 'join' && g !== 'space') break;
+  }
+  if (!(civic || typed) || !words.length || letters(words.join('')) < 3) return null;
+  const w0 = words[0];
+  if (STOP.has(w0) || NOT_STREET.has(w0) || MAKES.has(w0) || FIRST_NOT.has(w0) || w0 === 'de' || w0 === 'du' || w0 === 'des' || (words.length === 1 && (FR_TYPE.has(w0) || EN_TYPE.has(w0)))) return null;
+  return words;
+}
+function addCore(words: string[]): boolean {
+  const list = KNOWN.get(words[0]) ?? [];
+  if (list.some((l) => l.length === words.length && l.every((w, i) => w === words[i]))) return false;
+  list.push(words);
+  list.sort((a, b) => b.length - a.length);
+  KNOWN.set(words[0], list);
+  knownCount++;
+  return true;
+}
+/** adds the streets of these addresses (customers', jobs', trucks' starts); « De Lorimier » is also « Delorimier »;
+    returns how many new names */
+export function addKnownStreets(addresses: Iterable<string | null | undefined>): number {
+  let added = 0;
+  for (const a of addresses) {
+    if (knownCount >= KNOWN_MAX) break;
+    const core = streetCore(a);
+    if (!core) continue;
+    if (addCore(core)) added++;
+    // « avenue De Lorimier » is written « 2100 delorimier » too
+    const f = fold(String(a ?? ''));
+    if (core.length === 1 && new RegExp(String.raw`(?:^|[^\p{L}])(?:de|du)[ \t]+${core[0]}(?![\p{L}])`, 'u').test(f)) {
+      const glued = (/(?:^|[^\p{L}])du[ \t]+/u.test(f) ? 'du' : 'de') + core[0];
+      if (addCore([glued])) added++;
+    }
+  }
+  return added;
+}
+/** the streets of our files are exactly these from now on (the tests; streets.ts starts from an empty set); returns how
+    many names */
+export function setKnownStreets(addresses: Iterable<string | null | undefined>): number {
+  KNOWN.clear(); knownCount = 0;
+  addKnownStreets(addresses);
+  return knownCount;
+}
+/** how many street names are known */
+export const knownStreets = (): number => knownCount;
+/** the longest street on file that starts at token k: the index of its last token, or -1 */
+function matchCore(x: Text, k: number): number {
+  const t = x.T[k];
+  if (!t) return -1;
+  for (const core of KNOWN.get(saint(t.w)) ?? []) {
+    let j = k, ok = true;
+    for (let n = 0; n < core.length; n++, j++) {
+      if (!x.T[j] || saint(x.T[j].w) !== core[n] || (n > 0 && !['space', 'join'].includes(gap(x, j - 1)))) { ok = false; break; }
+    }
+    if (ok) return j - 1;
+  }
+  return -1;
+}
+
+/** an apartment alone (« app 3 », « apt. 12B », « Unit 1204 ») and a unit-civic alone (« #3-1401 ») */
 const UNIT = /(?<![\wÀ-ÿ])(?:appartement|appt|app|apt|unité|unite|unit|logement|suite)\.?[ \t]*#?[ \t]*\d{1,5}[A-Za-z]?(?![\wÀ-ÿ])/gi;
 const UNIT_CIVIC = /#\d{1,5}[ \t]?[-–][ \t]?\d{1,6}(?![\w])/g;
 
-// Montréal's usual way, with no street type at all (« 4500 Papineau », « 3455 Masson, Montréal », « 1401 Legendre O. »):
-// a civic number of 2–6 digits, then 1–3 capitalised words. After « au / chez / at » the name may be in lower case
-// (« au 4500 papineau »). Not an address (decided in `bare()`): a year (« 2012 Honda Civic »), a number after a
-// capitalised word (« Ram 1500 Laramie ») or after « facture », « code », « 14 h »…, a month, a day or a measure after it
-// (« 17 Décembre », « 12 Volts », « 10 AM »)
-const BARE = new RegExp(String.raw`(?<![\wÀ-ÿ#$.,/\-–])(\d{2,6})((?:[ \t]+[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'’\-]*){1,3})((?:[ \t]+(?:${DIRECTIONS}))?)`, 'g');
-/** words after a number that are never a street's name (any case); a unit ends the name (« app 3 » is the UNIT rule's) */
-const NOT_STREET = new Set((
-  'janvier février fevrier mars avril mai juin juillet août aout septembre octobre novembre décembre decembre janv févr ' +
-  'fevr avr juil sept oct nov déc dec january february march april may june july august september october november ' +
-  'december jan feb mar apr jun jul aug sep lundi mardi mercredi jeudi vendredi samedi dimanche monday tuesday wednesday ' +
-  'thursday friday saturday sunday km kms kilomètres kilometres kilometers miles h hr hrs heure heures hour hours min mins ' +
-  'minute minutes seconde secondes seconds jour jours day days semaine semaines week weeks mois month months an ans année ' +
-  'années year years fois times litre litres liter liters volt volts amp amps ampères watts dollars dollar bucks piasses ' +
-  'cents places place personnes clients pneus tires roues wheels pieds feet pouces inches lb lbs livres kg psi ch hp am ' +
-  'pm noon midi minuit midnight app appt apt appartement suite unité unite unit logement'
-).split(' '));
-/** small words that never start a street's name in lower case (« jusqu'au 15 de chaque mois ») */
-const SMALL = new Set('de du des la le les l et ou à a au aux pour par sur avec dans en ce cette ces chaque autres the and or for to in on of with each every other'.split(' '));
-/** what may come right before a civic number written in capitals (« Adresse 4500 Papineau », « Au 4500 Papineau ») */
-const LEADS = new Set(['adresse', 'address', 'au', 'chez', 'at', 'domicile', 'travail', 'bureau', 'maison', 'home']);
-function bare(whole: string, num: string, names: string, dir: string, at: number, s: string): string {
-  const before = s.slice(Math.max(0, at - 40), at);
-  const prep = /(?:^|[^\wÀ-ÿ])(?:au|chez|at)[ \t]+$/i.test(before);
-  if (!prep) {
-    if (/^(?:19|20)\d\d$/.test(num)) return whole;
-    const lead = /(?:^|[^\wÀ-ÿ'’-])([A-ZÀ-Ý][\wÀ-ÿ'’-]*)[ \t]+$/.exec(before);
-    if (lead && !LEADS.has(lead[1].toLowerCase())) return whole;
-    if (/(?:facture|invoice|rendez-vous|rdv|job|camion|truck|code|poste|ext|n°|no\.?|numéro|number|\d[ \t]*h)[ \t]*$/i.test(before)) return whole;
-  }
-  const parts = names.match(/[ \t]+[^ \t]+/g) ?? [];
-  let kept = 0;
-  for (const part of parts) {
-    const w = part.trim();
-    const ok = !NOT_STREET.has(w.toLowerCase()) && (prep
-      ? (kept > 0 || (w.length >= 3 && !SMALL.has(w.toLowerCase())))
-      : /^[A-ZÀ-Ý][a-zà-ÿ'’]/.test(w));
-    if (!ok) break;
-    kept++;
-  }
-  if (!kept) return whole;
-  return kept === parts.length ? '[adresse]' : `[adresse]${parts.slice(kept).join('')}${dir}`;
-}
-
-/** the patterns, in their order: a link before anything inside it, a phone before a coordinate reads « 555.1234 », a
-    position before its decimals read as digits, an address before its civic number */
-const RULES: ReadonlyArray<readonly [RegExp, string | typeof bare]> = [
+/** the patterns before the addresses, in their order: a link before anything inside it, a phone before a coordinate reads
+    « 555.1234 », a position before its decimals read as digits, a postal code (any spacing, any case) */
+const BEFORE: ReadonlyArray<readonly [RegExp, string]> = [
   [/\b(?:https?:\/\/|www\.)\S+/gi, '[lien]'],
   [/\S*(?:client\.html|#(?:t|suivi|invite)=)\S*/gi, '[lien]'],
   // a JWT (its middle part may be short)
@@ -101,19 +525,23 @@ const RULES: ReadonlyArray<readonly [RegExp, string | typeof bare]> = [
   [/(?<![\w+])(?:\+?1[ \t.\-–—‒]?)?(?:\(\d{3}\)|\d{3})[ \t.\-–—‒]?\d{3}[ \t.\-–—‒]?(?:\d{4}|\d{2}[ \t.\-–—‒]\d{2})(?:[ \t]*(?:poste|post\.|ext\.?|x|#)[ \t]*\d{1,6})?(?!\w)/gi, '[téléphone]'],
   // a coordinate; a time's seconds (« 14:02:33.1234 ») stay
   [/(?<![\d:])-?\d{2,3}\.\d{4,}/g, '[position]'],
-  [/(?<![A-Za-z0-9])[ABCEGHJ-NPRSTVXY]\d[ABCEGHJ-NPRSTV-Z][ \t-]?\d[ABCEGHJ-NPRSTV-Z]\d(?![A-Za-z0-9])/gi, '[code postal]'],
-  [FR_ADDRESS, '[adresse]'],
-  [PLACE_ADDRESS, '[adresse]'],
-  [EN_ADDRESS, '[adresse]'],
-  [SAINT_ADDRESS, '[adresse]'],
-  [DIR_ADDRESS, '[adresse]'],
+  // « H2X 1Y4 », « h2x1y4 », « H2X-1Y4 », « h2x  1y4 »
+  [/(?<![A-Za-z0-9])[ABCEGHJ-NPRSTVXY][ \t]?\d[ \t]?[ABCEGHJ-NPRSTV-Z][ \t.\-–]{0,3}\d[ \t]?[ABCEGHJ-NPRSTV-Z][ \t]?\d(?![A-Za-z0-9])/gi, '[code postal]']
+];
+/** after the addresses: the apartments and unit-civics left, a local number « 555-1234 », any long run of digits (7 and
+    more) */
+const AFTER: ReadonlyArray<readonly [RegExp, string]> = [
   [UNIT_CIVIC, '[adresse]'],
-  [BARE, bare],
   [UNIT, '[adresse]'],
-  // a local number « 555-1234 », and any long run of digits (7 and more), once positions and addresses are gone
   [/(?<![\w.,])\d{3}[ \t.\-–—‒]\d{4}(?!\w)/g, '[téléphone]'],
   [/(?<!\w)\d{7,}(?!\w)/g, '[téléphone]']
 ];
+/** the text with each span replaced by a word */
+function replaceSpans(s: string, spans: readonly Span[], word: string): string {
+  let out = '', at = 0;
+  for (const sp of spans) { out += s.slice(at, sp.start) + word; at = sp.end; }
+  return out + s.slice(at);
+}
 
 /** a run of 20+ `[A-Za-z0-9_-]` is a link's token or a secret (base64, hex, a JWT's parts) when it holds a digit, an
     underscore or a lower case letter right before an upper case one; a long hyphenated name stays (« Saint-Jean-sur-
@@ -130,12 +558,15 @@ const UUID_IN = /(?<![A-Za-z0-9_-])[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
     `\S*` still swallows it, so a uuid inside a link goes with the link) */
 const KEPT = /([-])/g;
 
-/** a string with every number, e-mail, street address, postal code, position, link and token replaced by its word; the
-    uuids are set aside first (« 94889266-adaa-… » would read as a phone number) and put back after */
+/** a string with every number, e-mail, street address (`addressSpans`: the generic forms and the streets of our own
+    files), postal code, position, link and token replaced by its word; the uuids are set aside first (« 94889266-adaa-… »
+    would read as a phone number) and put back after */
 export function scrubText(s: string): string {
   const ids: string[] = [];
   let out = s.replace(UUID_IN, (id) => (ids.length < 0x17ff ? `${String.fromCharCode(0xe100 + ids.push(id) - 1)}` : id));
-  for (const [re, word] of RULES) out = typeof word === 'string' ? out.replace(re, word) : out.replace(re, word);
+  for (const [re, word] of BEFORE) out = out.replace(re, word);
+  out = replaceSpans(out, addressSpans(out), '[adresse]');
+  for (const [re, word] of AFTER) out = out.replace(re, word);
   out = out.replace(TOKEN, token);
   return ids.length ? out.replace(KEPT, (_m, c: string) => ids[c.charCodeAt(0) - 0xe100]) : out;
 }

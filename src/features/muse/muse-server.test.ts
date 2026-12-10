@@ -10,7 +10,7 @@ import metaStream from '../../../tests/fixtures/meta-stream.txt?raw';
 import scrubQc from '../../../tests/fixtures/scrub-qc.json';
 import { StreamReader, readAnswer, requestBody, museModel, faultOf, retryAfterOf, round, safetyId, MetaFault, type RoundInput } from '../../../supabase/functions/muse/meta';
 import { tokensOf, costMicros, addTokens, monthStart, monthOf, budgetState, spendOf, usdOf, NO_TOKENS } from '../../../supabase/functions/muse/cost';
-import { scrubText, scrubLine, scrubDeep, clipJson, fileWord, DENY_KEYS } from '../../../supabase/functions/muse/scrub';
+import { scrubText, scrubLine, scrubDeep, clipJson, fileWord, DENY_KEYS, setKnownStreets, streetCore, addressSpans, fold } from '../../../supabase/functions/muse/scrub';
 import { COLUMNS, NEVER_MODEL, cutActivity, modelOf, cardOf, selectOf, type Entity } from '../../../supabase/functions/muse/columns';
 import { wordsOf, mark, newTaint, namedBy, mayPropose, overLimit, isTainted, inherit, kept } from '../../../supabase/functions/muse/taint';
 import { RULES, contextMessage, historyMessages, nowWords } from '../../../supabase/functions/muse/prompt';
@@ -271,14 +271,49 @@ describe('what Muse costs (cost.ts, §13)', () => {
 });
 
 describe('the scrub (scrub.ts, §7.0, §12) on real texts of the app: tests/fixtures/scrub-qc.json', () => {
-  const cases = (scrubQc as { cases: { why: string; in: string; out: string }[] }).cases;
+  const cases = (scrubQc as { cases: { why: string; in: string; out: string; known?: string[] }[] }).cases;
+  afterEach(() => { setKnownStreets([]); });
   it('holds 40 Québec cases at least, links of every kind among them', () => {
     expect(cases.length).toBeGreaterThanOrEqual(40);
     for (const k of ['client.html#t=', 'client.html#suivi=', '#invite=']) expect(cases.some((c) => c.in.includes(k))).toBe(true);
   });
+  it('holds 60 street-address forms at least (fr and en, lower and upper case, with and without a type, « de / du », directions, apartments) and 25 « keep: » guards', () => {
+    expect(cases.filter((c) => c.out.includes('[adresse]')).length).toBeGreaterThanOrEqual(60);
+    expect(cases.filter((c) => c.why.startsWith('keep:')).length).toBeGreaterThanOrEqual(25);
+    expect(cases.filter((c) => c.known).length).toBeGreaterThanOrEqual(5);
+  });
+  // « known »: the addresses of our own files the server knows when it scrubs (streets.ts loads them); none = the generic
+  // rules alone
   it.each(cases.map((c) => [c.why, c] as const))('%s', (_why, c) => {
+    setKnownStreets(c.known ?? []);
     expect(scrubText(c.in)).toBe(c.out);
     if (c.why.startsWith('keep:')) expect(c.out).toBe(c.in);
+  });
+  it('a street of our own files is read in any case and any spelling once the server knows it; not before', () => {
+    const text = 'Marc 4500 papineau, puis 4500 PAPINEAU AVE, puis 4500 av. Papineau app 2';
+    expect(scrubText(text)).not.toBe('Marc [adresse], puis [adresse], puis [adresse] [adresse]');
+    expect(setKnownStreets(['1200, avenue Papineau, Montréal, QC H2K 4J1', null, '', 'Montréal'])).toBe(1);
+    expect(scrubText(text)).toBe('Marc [adresse], puis [adresse], puis [adresse] [adresse]');
+    setKnownStreets([]);
+    expect(scrubText('Marc 4500 papineau')).toBe('Marc 4500 papineau');
+  });
+  it('the street of a file\'s address: no number, type, « de / du / de la », direction, unit, town; « St » is « Saint »', () => {
+    expect(streetCore('1200, avenue Papineau, Montréal, QC H2K 4J1')).toEqual(['papineau']);
+    expect(streetCore('#3-1401 Rue Legendre O, Montréal')).toEqual(['legendre']);
+    expect(streetCore('5500 chemin de la Côte-des-Neiges, Montréal')).toEqual(['cote', 'des', 'neiges']);
+    expect(streetCore('4500 boul. St-Laurent')).toEqual(['saint', 'laurent']);
+    expect(streetCore('2 place d’Youville')).toEqual(['youville']);
+    expect(streetCore('1401 Saint-Denis Street West')).toEqual(['saint', 'denis']);
+    expect(streetCore('1234 rue de l’Église app 4')).toEqual(['eglise']);
+    // no street in it: a town alone, a numbered route, a month, a make, a word too short
+    for (const a of ['Montréal', 'Laval, QC', '245 route 132', '12 rue Décembre', '9 rue Honda', '3 rue AB', '', '   ']) expect(streetCore(a), a).toBeNull();
+  });
+  it('the reader is one character for one (a span found in the folded text is the same span in the text)', () => {
+    const s = 'Ça’s ÉCOLE – Côte‐des‑Neiges 4500 ŒIL 🚗 ﬁn';
+    expect(fold(s)).toHaveLength(s.length);
+    expect(fold('Côte-des-Neiges ’ –')).toBe("cote-des-neiges ' -");
+    const t = 'Bonjour, je suis au 4500 de Lorimier app 3 et 1234 Sherbrooke Est.';
+    expect(addressSpans(t).map((x) => t.slice(x.start, x.end))).toEqual(['4500 de Lorimier', '1234 Sherbrooke Est']);
   });
   it('nothing passes: no link, token, e-mail, number, street, postal code or position left in any case', () => {
     for (const c of cases) {
@@ -289,7 +324,8 @@ describe('the scrub (scrub.ts, §7.0, §12) on real texts of the app: tests/fixt
         expect(run, c.why).not.toMatch(/\d|_|[a-z][A-Z]/);
       }
       expect(o, c.why).not.toMatch(/(?<![\d-])\d{3}[ .-]\d{4}(?!\d)|(?<!\d)\d{10}(?!\d)|\(\d{3}\)/);
-      expect(o, c.why).not.toMatch(/\b\d{1,6},? (?:rue|boul\.?|av\.|ch\.|rang|montée|Street|St\.|Road)\b/i);
+      // (« 1 rue plus loin » is counted streets, kept as it is)
+      if (!c.why.startsWith('keep:')) expect(o, c.why).not.toMatch(/\b\d{1,6},? (?:rue|boul\.?|av\.|ch\.|rang|montée|Street|St\.|Road)\b/i);
       expect(o, c.why).not.toMatch(/\b[A-Z]\d[A-Z] ?\d[A-Z]\d\b/i);
       expect(o.replace(/\d{2}:\d{2}:\d{2}\.\d+/g, ''), c.why).not.toMatch(/-?\d{2}\.\d{4,}/);
     }

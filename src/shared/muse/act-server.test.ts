@@ -8,6 +8,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { opOf, uuidV5, NS_MUSE } from '../../../supabase/functions/muse/ops';
 import { onePhone, addressWords } from '../../../supabase/functions/muse/words';
+import { setKnownStreets } from '../../../supabase/functions/muse/scrub';
 import serverCards from '../../../supabase/functions/muse/cards.ts?raw';
 import appCards from './cardTypes.ts?raw';
 import cases from '../../../tests/fixtures/moments-cases.json';
@@ -152,13 +153,28 @@ describe('words.ts: the address WORDS of raw texts (§21.3), for the card only',
     // Montréal's usual way, with no street type (review-server F1): the scrub's rule
     [['Bonjour, une vidange jeudi svp, je suis au 4500 Papineau app 3'], '4500 Papineau, app 3'],
     [['Laisser l’auto au 3455 Masson, Montréal'], '3455 Masson, Montréal'],
-    [['Adresse 4500 De Lorimier jeudi'], '4500 De Lorimier']
+    [['Adresse 4500 De Lorimier jeudi'], '4500 De Lorimier'],
+    // the scrub's own reader (scrub.ts addressSpans): what Meta never sees is what the card's box gets
+    [['adresse: 4500 papineau. merci'], '4500 papineau'],
+    [['je suis au 4500 de lorimier app 3'], '4500 de lorimier, app 3'],
+    [['au 5555 du Parc svp'], '5555 du Parc'],
+    [['10 Place Ville Marie, Montréal'], '10 Place Ville Marie, Montréal'],
+    [['1234 de Maisonneuve O., Montréal H3A 1B2'], '1234 de Maisonneuve O., Montréal H3A 1B2'],
+    [['I live at 77 maple avenue apt 4'], '77 maple avenue, apt 4'],
+    [['4500-A rue Fleury Est'], '4500-A rue Fleury Est'],
+    [['on est au 355 jean-talon o'], '355 jean-talon o']
   ])('%j → « %s » (the newest text first)', (texts, want) => {
     expect(addressWords(texts)).toBe(want);
   });
   it.each([[['changement d’huile jeudi svp']], [['2 rues plus loin']], [['c’est 2 fois 45 $, 5W-30']], [[]],
-    [['ma 2012 Honda Civic fait du bruit']], [['un Ram 1500 Laramie']], [['le 17 Décembre vers 10 Heures']]])('%j → null', (texts) => {
+    [['ma 2012 Honda Civic fait du bruit']], [['un Ram 1500 Laramie']], [['le 17 Décembre vers 10 Heures']],
+    [['il reste 1 place libre jeudi']], [['le 15 de chaque mois']], [['150 de pièces, 3 h 30 de route']]])('%j → null', (texts) => {
     expect(addressWords(texts)).toBeNull();
+  });
+  it('a street of our own files (the server knows them when it reads): « Marc 4500 papineau » too', () => {
+    expect(addressWords(['Marc 4500 papineau svp'])).toBeNull();
+    setKnownStreets(['1200, avenue Papineau, Montréal']);
+    try { expect(addressWords(['Marc 4500 papineau svp'])).toBe('4500 papineau'); } finally { setKnownStreets([]); }
   });
 });
 
