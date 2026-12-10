@@ -14,7 +14,8 @@ qu'on veut.
   dans un nouveau dépôt fait exprès : effacer cette ligne-là (SQL de Supabase :
   `delete from public.secrets where key = 'backup_repo:hostnextline/garage2.0-sauvegardes';`) ; le prochain bon ticket
   est noté à sa place. Un autre NOM de dépôt demande aussi la variable `BACKUP_REPOS` des fonctions.
-- **Les clés des services** (textos, paiements par carte, notifications, Hermes) ne sont jamais dans les sauvegardes.
+- **Les clés des services** (textos, paiements par carte, notifications) ne sont jamais dans les sauvegardes ; celles de
+  Muse (`MUSE_KEY`, `MUSE_SALT`…) sont des secrets des fonctions de Supabase, jamais dans la base ni dans une sauvegarde.
   Les comptes de connexion (courriels, mots de passe) non plus : voir « Ce que la sauvegarde ne garde pas ».
 - Pas de limite de 1000 lignes : tout est pris, page par page, et compté. Une table qui change pendant qu'on la lit
   est relue (jusqu'à 3 fois) : aucune ligne en double, aucune oubliée.
@@ -87,8 +88,10 @@ Toujours vrai, quelle que soit la façon :
 - Les numéros (factures, rendez-vous, soumissions, journaux) **ne reculent jamais** : chaque compteur est monté au plus
   haut numéro remis, jamais descendu. Une base neuve repart donc après le dernier numéro de la sauvegarde.
 - Un fichier de la sauvegarde que le script ne connaît pas est une **erreur** (ses données ne reviendraient pas) :
-  ajouter la table à `ORDRE` dans `restaurer.mjs`, ou restaurer seulement ce qu'on veut avec `--tables`. Une table
-  annoncée par `_resume.json` mais absente, ou plus courte qu'annoncé : erreur aussi (la copie n'est pas entière).
+  ajouter la table à `ORDRE` dans `restaurer.mjs`, ou restaurer seulement ce qu'on veut avec `--tables`. Sauf une table
+  retirée exprès (`PARTIES` : `hermes_questions`, Hermes retiré à la Partie 31) : son fichier est laissé de côté, et dit.
+  Une table annoncée par `_resume.json` mais absente, ou plus courte qu'annoncé : erreur aussi (la copie n'est pas
+  entière).
 - Sans `--retablir`, la restauration se fait sans les automatismes (pas de réorganisation des routes, pas de
   mouvements d'inventaire, pas d'heure de modification) : les données reviennent telles quelles.
 - **Les téléphones** : une ligne remise par une restauration de **toute une table** garde son heure de modification de
@@ -126,8 +129,9 @@ rapprochement lit les mêmes comptes.
   `--essai`. À faire AVANT de restaurer les données. Une personne sans courriel ne peut pas être recréée : la sauvegarde
   le dit chaque nuit (avertissement).
 - Les **clés des services** (table `secrets`) : GoHighLevel, Stripe (clé, webhook), notifications (VAPID : chaque
-  téléphone devra réaccepter les notifications), Hermes, la clé des appels entrants. À retaper dans Réglages.
-- `rate_limits`, `incoming_calls`, `incoming_texts`, `push_subs` : des données de passage, exprès.
+  téléphone devra réaccepter les notifications), la clé des appels entrants. À retaper dans Réglages.
+- `rate_limits`, `incoming_calls`, `incoming_texts`, `push_subs`, `muse_leases` (le « un à la fois » de Muse),
+  `muse_areas` (les villes trouvées par Photon) : des données de passage, exprès.
 
 ## Combien de temps c'est gardé, et qui peut le lire
 

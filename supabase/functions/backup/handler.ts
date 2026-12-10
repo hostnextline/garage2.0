@@ -16,6 +16,8 @@
 //       « tables » is the number of tables, or the night's list { <table>: <rows> } (what ops/sauvegardes/sauvegarde.mjs
 //       sends): the row keeps how many tables, and « rows », when given, must be the sum of the list (else it is the sum).
 //       { ok: false } records a night that failed. Sent twice (the job tries again on a network hiccup): one row.
+//       The row keeps « source », what started the job as GitHub's ticket says it (event_name: « schedule » = the nightly
+//       schedule, « workflow_dispatch » = run by hand): Muse tells the owner a nightly backup from a manual one (Part 31).
 import { serve, json, body, fail } from '../_shared/http.ts';
 import { adminDb } from '../_shared/db.ts';
 import { verifyGithub } from '../_shared/github.ts';
@@ -25,8 +27,10 @@ export { verifyGithub };
 export const TABLES = [
   'settings', 'counters', 'staff', 'trucks', 'truck_week', 'truck_days', 'services', 'inventory_items', 'service_parts', 'engine_specs',
   'customers', 'customer_notes', 'vehicles', 'quotes', 'jobs', 'job_items', 'invoices', 'payments', 'expenses', 'inventory_moves',
-  'shifts', 'trips', 'messages', 'public_links', 'invitations', 'activity', 'attachments',
-  'coffre', 'positions', 'position_log', 'op_log', 'stripe_events', 'hermes_questions', 'ops_backup_runs',
+  'shifts', 'trips', 'messages', 'public_links', 'invitations', 'activity',
+  // Muse (Part 31): the questions, the proposals and what they did, the owner's change requests and their screenshots
+  'muse_questions', 'muse_actions', 'muse_requests', 'muse_request_shots', 'attachments',
+  'coffre', 'positions', 'position_log', 'op_log', 'stripe_events', 'ops_backup_runs',
   // the daily reconciliation (migration « refonte_rapprochement »): the days checked, the differences with the owner's
   // « vu » notes, and the stock's starting point (lost, the next run would quietly take a new one)
   'ops_recon_runs', 'ops_recon_findings', 'ops_recon_baseline'
@@ -37,15 +41,17 @@ export const TABLES = [
 // « Texto entrant » bubble: the conversations themselves stay in GoHighLevel), push_subs (the devices that asked for the
 // alert while the app is closed: a device asks again), drive_times (the road times measured by « drive »: a cache, asked
 // again by the next measure; a restore without it plans with the fixed unknown time until then, never a straight line),
-// drive_spend (this month's count of TomTom transactions: a counter, TomTom keeps its own bill)
-export const NOT_BACKED_UP = ['secrets', 'rate_limits', 'incoming_calls', 'incoming_texts', 'push_subs', 'drive_times', 'drive_spend'] as const;
-// tables of the « Refonte » migrations: while a database does not have them yet (this function deployed before its
-// migration is applied), the backup goes on without them instead of failing every night
-const LATER: readonly string[] = ['ops_backup_runs', 'ops_recon_runs', 'ops_recon_findings', 'ops_recon_baseline'];
+// drive_spend (this month's count of TomTom transactions: a counter, TomTom keeps its own bill), muse_leases (Muse's « one at
+// a time »: a few minutes long), muse_areas (the places Photon gave for an area's words: a cache, asked again)
+export const NOT_BACKED_UP = ['secrets', 'rate_limits', 'incoming_calls', 'incoming_texts', 'push_subs', 'drive_times', 'drive_spend', 'muse_leases', 'muse_areas'] as const;
+// tables of later migrations (the « Refonte », Muse): while a database does not have them yet (this function deployed
+// before its migration is applied), the backup goes on without them instead of failing every night
+const LATER: readonly string[] = ['muse_questions', 'muse_actions', 'muse_requests', 'muse_request_shots', 'ops_backup_runs', 'ops_recon_runs', 'ops_recon_findings', 'ops_recon_baseline'];
 const KEY: Record<string, string> = { counters: 'name', op_log: 'op' };
 // the pictures (receipts, signatures) are kept as text in their rows: a few per page, so one answer stays well under the
 // function's memory however big the pictures are (the job follows « next » / « last », the page size is its own business)
-const PAGE: Record<string, number> = { attachments: 25 };
+// (a screenshot of a change request: up to 1.5 MB as text, so 10 a page)
+const PAGE: Record<string, number> = { attachments: 25, muse_request_shots: 10 };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const missing = (e: { code?: string; message?: string } | null) => !!e && (e.code === '42P01' || e.code === 'PGRST205' || /does not exist|could not find the table/i.test(String(e.message || '')));
 
@@ -71,9 +77,15 @@ function tablesOf(v: unknown): { tables: number; sum: number | null } | null {
   return tables == null ? null : { tables, sum: null };
 }
 
+/** what started the job (the ticket's event_name: « schedule », « workflow_dispatch »…), or null when the ticket has none */
+export function sourceOf(claims: Record<string, unknown>): string | null {
+  const e = claims.event_name;
+  return typeof e === 'string' && /^[a-z_]{1,40}$/.test(e) ? e : null;
+}
+
 export const handler = serve(async (req) => {
   const ticket = req.headers.get('x-github-oidc') || '';
-  await verifyGithub(ticket);
+  const claims = await verifyGithub(ticket);
   const b = await body(req);
   const db = adminDb();
   const action = String(b.action || 'tables');
@@ -167,7 +179,7 @@ export const handler = serve(async (req) => {
     if (e1) throw e1;
     const again = ((before || []) as { id: string; at: string }[])[0];
     if (again) return json({ ok: true, id: again.id, at: again.at, again: true });
-    const { data: run, error } = await db.from('ops_backup_runs').insert({ tables, rows, commit: commit?.toLowerCase() ?? null, ok }).select('id, at').single();
+    const { data: run, error } = await db.from('ops_backup_runs').insert({ tables, rows, commit: commit?.toLowerCase() ?? null, ok, source: sourceOf(claims) }).select('id, at').single();
     if (error) throw error;
     return json({ ok: true, id: (run as { id: string }).id, at: (run as { at: string }).at });
   }

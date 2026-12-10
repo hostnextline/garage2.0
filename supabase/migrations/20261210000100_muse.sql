@@ -1,0 +1,363 @@
+-- Part 31 — Muse, the assistant of the app (Hassan, 2026-12-10: « i want an assistant to the application, access to
+-- everything, can do everything, can help, can book, can edit appointements, can suggest places », « i also want muse to
+-- be able to answer the chats and book clients », « only my account » for the back end). It replaces Hermes completely
+-- (Hermes leaves in Part 31 bis, 20261210000200_sans_hermes.sql).
+--
+-- The law: muse/CONTRACT.md v2 §14.1 (+ ERRATA-v2) of the work folder. What this file makes:
+--   six tables, Muse's own (questions, proposals and their steps, the leases « one at a time », the areas Photon found,
+--   the owner's change requests and their screenshots): row level security on, no policy, closed to the app and to the
+--   public key, open to the server functions only (service role);
+--   activity.via / via_ref and jobs.via: « done with Muse », set by a trigger from the request's own headers, only for a
+--   signed-in person confirming one of HIS proposals that is running (a person can never point at someone else's);
+--   settings.muse (off at the start: the whole of Muse is INERT until the owner switches it on in Réglages) and its guard
+--   (only the owner changes it; admin_staff and chat.bot_staff only by the database's administrator; the pilot's first
+--   switch-on is always « Essai »);
+--   muse_claim / muse_take / muse_free / muse_request_status (server only), muse_is_admin, the four health questions
+--   (the admin only), muse_area_point (as the person: his own customers), muse_in_area (the garage's area);
+--   ops_backup_runs.source (« schedule » = the nightly schedule, « workflow_dispatch » = run by hand).
+-- No DROP, DELETE or TRUNCATE (the owner's rule S120; the foreign keys' « on delete » clauses aside); applied twice, the
+-- same result: « if not exists », « or replace », « create or replace trigger ».
+
+-- ───────────────────────────── the tables (server only) ─────────────────────────────
+create table if not exists public.muse_questions (
+  id uuid primary key default gen_random_uuid(),
+  staff_id uuid not null references public.staff(id),         -- the person; a pilot run: the « Muse (auto) » account
+  actor text not null default 'person' check (actor in ('person','draft','pilot')),
+  session uuid, customer_id uuid references public.customers(id) on delete set null,   -- session: person; customer: draft / pilot
+  question text not null check (length(question) between 1 and 4000), -- draft / pilot: GoHighLevel's last inbound words,
+                       -- « [photo] » when it has none; a pilot run starts as « [texto reçu] » (replaced after its read)
+  photos smallint not null default 0 check (photos between 0 and 3), place jsonb, answer text,
+  finish text check (finish in ('stop','length','cut','stopped','filter','error')),   -- filter = Meta's content_filter
+  private boolean not null default false,        -- the admin's question that offered the `admin` pack (§22.4)
+  outcome text, reason text, error text,         -- outcome: draft|who|none, or §21.5's; error: our code, never Meta's words
+  tools jsonb not null default '[]', model text, effort text,
+  tokens_in int, tokens_cached int, tokens_out int, tokens_reasoning int, cost_micros int not null default 0,
+  stop_at timestamptz, created_at timestamptz not null default now(), ended_at timestamptz);
+create index if not exists muse_questions_at on public.muse_questions (created_at desc);
+create index if not exists muse_questions_thread on public.muse_questions (staff_id, session, created_at);
+
+create table if not exists public.muse_actions (
+  id uuid primary key,                                          -- the steps' ops derive from it (§8.2)
+  question_id uuid references public.muse_questions(id) on delete set null,
+  staff_id uuid not null references public.staff(id),
+  actor text not null default 'person' check (actor in ('person','draft','pilot')), session uuid,
+  kind text not null,  -- booking walk_in move moves day_order cancel job_change work invoice payment text day_texts told customer
+                       -- vehicle note quote stock expense setting request chat_reply chat_booking auto_reply auto_booking auto_handoff
+  target jsonb not null default '{}',                           -- { job_id, customer_id, invoice_id, day, digits, request_id }
+  args jsonb not null, preview jsonb, basis jsonb, steps jsonb not null default '[]', tainted boolean not null default false,
+  private boolean not null default false,                       -- kinds setting / request, and any action of a private question
+  status text not null default 'proposed'
+    check (status in ('draft','proposed','running','done','refused','cancelled','expired','shadow')),
+  result jsonb, error text, undo_of uuid references public.muse_actions(id) on delete set null, tries int not null default 0,
+  created_at timestamptz not null default now(), expires_at timestamptz not null default now() + interval '15 minutes',
+  claimed_at timestamptz, decided_at timestamptz);
+create index if not exists muse_actions_at on public.muse_actions (created_at desc);
+create index if not exists muse_actions_staff on public.muse_actions (staff_id, created_at desc);
+create index if not exists muse_actions_chat on public.muse_actions ((target->>'digits'), created_at desc);
+
+create table if not exists public.muse_leases (key text primary key, holder uuid not null, until timestamptz not null);
+create table if not exists public.muse_areas (key text primary key, label text not null, lat double precision not null,
+  lng double precision not null, at timestamptz not null default now());          -- Photon answers, 90 days
+
+create table if not exists public.muse_requests (
+  id uuid primary key,                                          -- opOf(proposal, 'request')
+  staff_id uuid not null references public.staff(id), action_id uuid references public.muse_actions(id) on delete set null,
+  title text not null check (length(title) between 1 and 140),
+  words text not null check (length(words) between 1 and 8000),   -- his own words, verbatim
+  summary text check (length(summary) <= 4000),                    -- Muse's write-up, as he confirmed it
+  screen text, place jsonb,                                        -- the screen (path without ids), « where » ids
+  status text not null default 'nouvelle' check (status in ('nouvelle','en_cours','faite','refusee')),
+  owner_notes text, dev_notes text,
+  created_at timestamptz not null default now(), updated_at timestamptz not null default now(), done_at timestamptz);
+create table if not exists public.muse_request_shots (
+  id uuid primary key default gen_random_uuid(),
+  action_id uuid not null references public.muse_actions(id) on delete cascade,
+  request_id uuid references public.muse_requests(id) on delete cascade,     -- set at « Envoyer »
+  mime text not null check (mime = 'image/jpeg'), data text not null check (length(data) <= 2100000),
+  created_at timestamptz not null default now());
+
+-- the six tables: RLS on, no policy; revoke all from public, anon, authenticated; grant all to service_role
+alter table public.muse_questions enable row level security;
+alter table public.muse_actions enable row level security;
+alter table public.muse_leases enable row level security;
+alter table public.muse_areas enable row level security;
+alter table public.muse_requests enable row level security;
+alter table public.muse_request_shots enable row level security;
+revoke all on public.muse_questions, public.muse_actions, public.muse_leases, public.muse_areas, public.muse_requests,
+  public.muse_request_shots from public, anon, authenticated;
+grant all on public.muse_questions, public.muse_actions, public.muse_leases, public.muse_areas, public.muse_requests,
+  public.muse_request_shots to service_role;
+
+-- ───────────────────────────── « done with Muse »: activity.via / via_ref, jobs.via ─────────────────────────────
+alter table public.activity add column if not exists via text check (via = 'muse');
+alter table public.activity add column if not exists via_ref uuid;
+alter table public.jobs add column if not exists via text check (via = 'muse');
+
+-- The proposal a request carries, or null: only a signed-in person (role authenticated), only with the headers the function
+-- `muse` adds during a « Confirmer » (x-his-via: muse, x-his-muse-action: <the proposal's id>), only a proposal of THAT
+-- person (auth.uid()) that is running. PostgREST v12 gives the request's headers (lower case) in request.headers.
+create or replace function public.muse_via_ref() returns uuid
+language plpgsql stable security definer set search_path = public as $$
+declare v_h jsonb; v_id text; v_ref uuid;
+begin
+  if coalesce(current_setting('role', true), '') <> 'authenticated' or auth.uid() is null then return null; end if;
+  begin
+    v_h := nullif(current_setting('request.headers', true), '')::jsonb;
+  exception when others then
+    return null;                                    -- headers that are not JSON: no Muse
+  end;
+  if v_h is null or jsonb_typeof(v_h) <> 'object' or (v_h->>'x-his-via') is distinct from 'muse' then return null; end if;
+  v_id := v_h->>'x-his-muse-action';
+  if v_id is null or v_id !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then return null; end if;
+  select a.id into v_ref from public.muse_actions a where a.id = v_id::uuid and a.staff_id = auth.uid() and a.status = 'running';
+  return v_ref;
+end $$;
+revoke all on function public.muse_via_ref() from public, anon, authenticated;
+
+-- A person's (or the public key's) row: via / via_ref are the server's, whatever the row says. Anybody else (the server
+-- functions' own key, the database's administrator: a restore puts back what the backup holds) is kept as written.
+create or replace function public.activity_via() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare v_ref uuid;
+begin
+  if coalesce(current_setting('role', true), '') in ('authenticated', 'anon') then
+    v_ref := public.muse_via_ref();
+    new.via := case when v_ref is not null then 'muse' end;
+    new.via_ref := v_ref;
+  end if;
+  return new;
+end $$;
+revoke all on function public.activity_via() from public, anon, authenticated;
+create or replace trigger activity_via before insert on public.activity for each row execute function public.activity_via();
+
+create or replace function public.jobs_via() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if coalesce(current_setting('role', true), '') in ('authenticated', 'anon') then
+    new.via := case when public.muse_via_ref() is not null then 'muse' end;
+  end if;
+  return new;
+end $$;
+revoke all on function public.jobs_via() from public, anon, authenticated;
+create or replace trigger jobs_via before insert on public.jobs for each row execute function public.jobs_via();
+
+-- ───────────────────────────── settings.muse and its guard ─────────────────────────────
+alter table public.settings add column if not exists muse jsonb not null default
+  '{ "on": false, "roles": { "office": true, "mechanic": true, "treasurer": true }, "budget_usd": 100, "effort": "medium",
+     "addresses": false, "skip": [], "admin_staff": null,
+     "chat": { "draft_open": true, "bot_staff": null,
+       "auto": { "mode": "off", "shadow_since": null, "hours": { "from": "08:00", "to": "20:00", "days": [1,2,3,4,5,6] },
+         "wait_s": 60, "caps": { "per_number_day": 3, "per_day": 30, "bookings_day": 6, "booking_per_customer_days": 7 },
+         "budget_usd": 20, "book": true, "services": null, "sign": "— Muse, l''assistant de H.I.S. Écrivez HUMAIN pour parler à quelqu''un." } } }'::jsonb
+  check (jsonb_typeof(muse) = 'object');
+grant update (muse) on public.settings to authenticated;
+
+-- (1) a person who is not an owner never changes Muse's settings (the office's « Réglages » right included);
+-- (2) through the API (a person, the server functions' key: session_user « authenticator »), admin_staff and
+--     chat.bot_staff keep their values: only the database's administrator sets them (the release, §16 steps 5 and 6);
+-- (3) the pilot's mode from « off » straight to « on » is stored « shadow » (« Essai » first); entering « shadow » writes
+--     chat.auto.shadow_since (the screen counts the days of trial from it).
+create or replace function public.settings_muse_guard() returns trigger
+language plpgsql set search_path = public as $$
+declare v_old text; v_new text; v_chat jsonb;
+begin
+  if new.muse is not distinct from old.muse then return new; end if;
+  if public.by_person() and not public.is_owner() then
+    perform public.fail('owner_only', 'Seul le propriétaire règle Muse.');
+  end if;
+  if session_user = 'authenticator' then
+    if (new.muse->'admin_staff') is distinct from (old.muse->'admin_staff') then
+      new.muse := case when old.muse ? 'admin_staff' then jsonb_set(new.muse, '{admin_staff}', old.muse->'admin_staff')
+                       else new.muse - 'admin_staff' end;
+    end if;
+    if (new.muse #> '{chat,bot_staff}') is distinct from (old.muse #> '{chat,bot_staff}') then
+      v_chat := case when jsonb_typeof(new.muse->'chat') = 'object' then new.muse->'chat' else '{}'::jsonb end;
+      v_chat := case when jsonb_typeof(old.muse->'chat') = 'object' and old.muse->'chat' ? 'bot_staff'
+                     then v_chat || jsonb_build_object('bot_staff', old.muse #> '{chat,bot_staff}') else v_chat - 'bot_staff' end;
+      new.muse := jsonb_set(new.muse, '{chat}', v_chat);
+    end if;
+  end if;
+  v_old := coalesce(old.muse #>> '{chat,auto,mode}', 'off');
+  v_new := new.muse #>> '{chat,auto,mode}';
+  if v_new = 'on' and v_old = 'off' then
+    new.muse := jsonb_set(new.muse, '{chat,auto,mode}', '"shadow"');
+    v_new := 'shadow';
+  end if;
+  if v_new = 'shadow' and v_old <> 'shadow' then
+    new.muse := jsonb_set(new.muse, '{chat,auto,shadow_since}', to_jsonb(now()));
+  end if;
+  return new;
+end $$;
+revoke all on function public.settings_muse_guard() from public, anon, authenticated;
+create or replace trigger settings_muse_guard before update of muse on public.settings
+  for each row execute function public.settings_muse_guard();
+
+-- ───────────────────────────── the server's own operations (service role only) ─────────────────────────────
+-- « Confirmer » takes its proposal (§8.2): one statement, so two taps or two devices get it once. A proposal of that person,
+-- proposed and not expired, or running and taken more than 2 minutes ago (each step is idempotent: a stuck claim may be
+-- taken again). Null: not taken (the function reads the row to say why: pending, done, expired, not_yours…).
+create or replace function public.muse_claim(p_id uuid, p_staff uuid) returns jsonb
+language sql volatile set search_path = public as $$
+  update public.muse_actions a set status = 'running', claimed_at = now(), tries = a.tries + 1
+   where a.id = p_id and a.staff_id = p_staff
+     and ((a.status = 'proposed' and a.expires_at > now())
+       or (a.status = 'running' and a.claimed_at < now() - interval '2 minutes'))
+  returning to_jsonb(a)
+$$;
+
+-- One at a time (§13): the lease of a key for p_sec seconds (1 s to 1 day). Taken when nobody holds it, when its time is
+-- over (« until » reached: muse_free sets it to now), or by the same holder again (renewed). True = taken.
+create or replace function public.muse_take(p_key text, p_holder uuid, p_sec int) returns boolean
+language plpgsql volatile set search_path = public as $$
+begin
+  if coalesce(p_key, '') = '' or p_holder is null then return false; end if;
+  insert into public.muse_leases (key, holder, until)
+  values (p_key, p_holder, now() + make_interval(secs => least(greatest(coalesce(p_sec, 1), 1), 86400)))
+  on conflict (key) do update set holder = excluded.holder, until = excluded.until
+   where public.muse_leases.until <= now() or public.muse_leases.holder = excluded.holder;
+  return found;
+end $$;
+
+-- the lease given back, by its holder only. True = it was his and still running.
+create or replace function public.muse_free(p_key text, p_holder uuid) returns boolean
+language plpgsql volatile set search_path = public as $$
+begin
+  update public.muse_leases set until = now() where key = p_key and holder = p_holder and until > now();
+  return found;
+end $$;
+
+-- a change request's state, set by the developer (Claude Code sessions, through the database: §22.4, open question 8)
+create or replace function public.muse_request_status(p_id uuid, p_status text, p_dev_notes text) returns jsonb
+language plpgsql volatile set search_path = public as $$
+declare v jsonb;
+begin
+  if p_status is null or p_status not in ('nouvelle', 'en_cours', 'faite', 'refusee') then
+    perform public.fail('bad_args', 'Statut inconnu : nouvelle, en_cours, faite ou refusee.');
+  end if;
+  update public.muse_requests r set status = p_status, dev_notes = coalesce(p_dev_notes, r.dev_notes), updated_at = now(),
+         done_at = case when p_status in ('faite', 'refusee') then now() end
+   where r.id = p_id
+  returning to_jsonb(r) into v;
+  if v is null then perform public.fail('not_found', 'Cette demande de changement n’existe pas.'); end if;
+  return v;
+end $$;
+
+revoke all on function public.muse_claim(uuid, uuid), public.muse_take(text, uuid, int), public.muse_free(text, uuid),
+  public.muse_request_status(uuid, text, text) from public, anon, authenticated;
+grant execute on function public.muse_claim(uuid, uuid), public.muse_take(text, uuid, int), public.muse_free(text, uuid),
+  public.muse_request_status(uuid, text, text) to service_role;
+
+-- ───────────────────────────── the admin (Hassan's account only, §22.1) ─────────────────────────────
+create or replace function public.muse_is_admin() returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce(auth.uid() is not null and public.is_owner()
+    and auth.uid()::text = (select s.muse->>'admin_staff' from public.settings s where s.id = 1), false)
+$$;
+
+-- health, read only (§22.3): each answers { available, … }; the admin only
+create or replace function public.muse_health_backups() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.muse_is_admin() then perform public.fail('not_admin', 'Seul le compte de Hassan voit la santé de l’app avec Muse.'); end if;
+  return jsonb_build_object('available', true, 'runs', coalesce((
+    select jsonb_agg(jsonb_build_object('at', r.at, 'ok', r.ok, 'tables', r.tables, 'rows', r.rows, 'commit', r.commit, 'source', r.source)
+                     order by r.at desc)
+      from (select * from public.ops_backup_runs order by at desc limit 14) r), '[]'::jsonb));
+end $$;
+
+create or replace function public.muse_health_cron() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare v jsonb;
+begin
+  if not public.muse_is_admin() then perform public.fail('not_admin', 'Seul le compte de Hassan voit la santé de l’app avec Muse.'); end if;
+  if to_regclass('cron.job') is null or to_regclass('cron.job_run_details') is null then
+    return jsonb_build_object('available', false);
+  end if;
+  begin
+    execute $q$
+      select coalesce(jsonb_agg(jsonb_build_object('name', j.jobname, 'schedule', j.schedule, 'active', j.active,
+        'runs', coalesce((select jsonb_agg(jsonb_build_object('status', d.status, 'start', d.start_time, 'end', d.end_time,
+                                   'message', left(d.return_message, 200)) order by d.start_time desc nulls last)
+                            from (select * from cron.job_run_details x where x.jobid = j.jobid
+                                   order by x.start_time desc nulls last limit 3) d), '[]'::jsonb))
+        order by j.jobname), '[]'::jsonb)
+      from cron.job j $q$ into v;
+  exception when insufficient_privilege or undefined_table or undefined_column then
+    return jsonb_build_object('available', false);
+  end;
+  return jsonb_build_object('available', true, 'jobs', v);
+end $$;
+
+create or replace function public.muse_health_recon() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.muse_is_admin() then perform public.fail('not_admin', 'Seul le compte de Hassan voit la santé de l’app avec Muse.'); end if;
+  return jsonb_build_object('available', true,
+    'runs', coalesce((select jsonb_agg(jsonb_build_object('day', r.day, 'status', r.status, 'counts', r.counts) order by r.day desc)
+                        from (select * from public.ops_recon_runs order by day desc limit 7) r), '[]'::jsonb),
+    'findings', coalesce((select jsonb_agg(jsonb_build_object('check', f.check_id, 'severity', f.severity, 'message_fr', f.message_fr,
+                                  'last_day', f.last_day) order by f.severity, f.last_day desc)
+                            from (select * from public.ops_recon_findings where state = 'open' and severity in ('bad', 'warn')
+                                   order by severity, last_day desc limit 30) f), '[]'::jsonb));
+end $$;
+
+create or replace function public.muse_health_migrations() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare v jsonb;
+begin
+  if not public.muse_is_admin() then perform public.fail('not_admin', 'Seul le compte de Hassan voit la santé de l’app avec Muse.'); end if;
+  if to_regclass('supabase_migrations.schema_migrations') is null then return jsonb_build_object('available', false); end if;
+  begin
+    -- to_jsonb: an older table without « name » still answers (the name is then null)
+    execute $q$
+      select coalesce(jsonb_agg(jsonb_build_object('version', m->>'version', 'name', m->>'name') order by m->>'version' desc), '[]'::jsonb)
+        from (select to_jsonb(s) m from supabase_migrations.schema_migrations s order by s.version desc limit 30) x $q$ into v;
+  exception when insufficient_privilege or undefined_table or undefined_column then
+    return jsonb_build_object('available', false);
+  end;
+  return jsonb_build_object('available', true, 'migrations', v);
+end $$;
+
+-- ───────────────────────────── an area's point (§7.5) ─────────────────────────────
+-- The median position of OUR customers in that city (its name folded: case, accents, dashes) or that postal area (the 3
+-- first characters), among those the person may see (security INVOKER: his own row rules), { lat, lng, n }; null under 3.
+create or replace function public.muse_area_point(p_city text, p_fsa text) returns jsonb
+language sql stable set search_path = public as $$
+  with w as (
+    select nullif(trim(regexp_replace(lower(translate(coalesce(p_city, ''),
+             'ÀÂÄÁÃÅÇÉÈÊËÍÌÎÏÑÓÒÔÖÕÚÙÛÜÝàâäáãåçéèêëíìîïñóòôöõúùûüýÿ', 'AAAAAACEEEEIIIINOOOOOUUUUYaaaaaaceeeeiiiinooooouuuuyy')),
+             '[^a-z0-9]+', ' ', 'g')), '') as city,
+           case when upper(regexp_replace(coalesce(p_fsa, ''), '\s', '', 'g')) ~ '^[A-Z][0-9][A-Z]$'
+                then upper(regexp_replace(p_fsa, '\s', '', 'g')) end as fsa
+  ), c as (
+    select cu.lat, cu.lng
+      from public.customers cu, w
+     where cu.deleted_at is null and cu.lat is not null and cu.lng is not null
+       and ((w.city is not null and trim(regexp_replace(lower(translate(coalesce(cu.city, ''),
+               'ÀÂÄÁÃÅÇÉÈÊËÍÌÎÏÑÓÒÔÖÕÚÙÛÜÝàâäáãåçéèêëíìîïñóòôöõúùûüýÿ', 'AAAAAACEEEEIIIINOOOOOUUUUYaaaaaaceeeeiiiinooooouuuuyy')),
+               '[^a-z0-9]+', ' ', 'g')) = w.city)
+         or (w.fsa is not null and upper(left(regexp_replace(coalesce(cu.postal_code, ''), '[^A-Za-z0-9]', '', 'g'), 3)) = w.fsa))
+  )
+  select case when count(*) >= 3 then jsonb_build_object(
+           'lat', percentile_cont(0.5) within group (order by c.lat),
+           'lng', percentile_cont(0.5) within group (order by c.lng),
+           'n', count(*)) end
+    from c
+$$;
+
+-- a point Photon gave: inside the garage's area (web_in_area, the server's own: max_km from « Départ des camions »)
+create or replace function public.muse_in_area(p_lat double precision, p_lng double precision) returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce(public.web_in_area(p_lat, p_lng), false)
+$$;
+
+revoke all on function public.muse_is_admin(), public.muse_health_backups(), public.muse_health_cron(), public.muse_health_recon(),
+  public.muse_health_migrations(), public.muse_area_point(text, text), public.muse_in_area(double precision, double precision)
+  from public, anon;
+grant execute on function public.muse_is_admin(), public.muse_health_backups(), public.muse_health_cron(), public.muse_health_recon(),
+  public.muse_health_migrations(), public.muse_area_point(text, text), public.muse_in_area(double precision, double precision)
+  to authenticated, service_role;
+
+-- ───────────────────────────── the nightly backup says where it comes from ─────────────────────────────
+-- the GitHub ticket's event_name: « schedule » = the nightly schedule, « workflow_dispatch » = run by hand; null = before Part 31
+alter table public.ops_backup_runs add column if not exists source text check (source is null or length(source) <= 40);

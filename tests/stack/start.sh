@@ -26,6 +26,8 @@ if ! up 8011; then
      GHL_API_BASE=http://127.0.0.1:8021/ghl STRIPE_API_BASE=http://127.0.0.1:8021/stripe OSRM_BASE=http://127.0.0.1:8021/osrm \
      TOMTOM_KEY=tt-test TOMTOM_BASE=http://127.0.0.1:8021/tomtom \
      VPIC_BASE=http://127.0.0.1:8021/vpic PHOTON_BASE=http://127.0.0.1:8021/photon GITHUB_OIDC_JWKS=http://127.0.0.1:8021/github/jwks \
+     MUSE_BASE=http://127.0.0.1:8021/meta/v1 MUSE_KEY=mk-test MUSE_SALT=salt-test MUSE_AUTO_SECRET=auto-test \
+     MUSE_BOT_EMAIL=muse-auto@test.local MUSE_BOT_PASSWORD=bot-test-pw \
      APP_BASE_URLS=http://127.0.0.1:4173/ DENO_NO_UPDATE_CHECK=1;
    setsid nohup "$S/node_modules/.bin/deno" run --allow-net --allow-env --allow-read "$S/functions.ts" > "$RUN/functions.log" 2>&1 < /dev/null &)
 fi

@@ -41,9 +41,13 @@ for (let i = 2; i < process.argv.length; i++) {
     plus the tables of the daily reconciliation) */
 const ORDRE = ['settings', 'counters', 'staff', 'trucks', 'truck_week', 'truck_days', 'services', 'inventory_items', 'service_parts', 'engine_specs',
   'customers', 'customer_notes', 'vehicles', 'quotes', 'jobs', 'job_items', 'invoices', 'payments', 'expenses', 'inventory_moves',
-  'shifts', 'trips', 'messages', 'public_links', 'invitations', 'activity', 'attachments',
-  'coffre', 'positions', 'position_log', 'op_log', 'stripe_events', 'hermes_questions',
+  'shifts', 'trips', 'messages', 'public_links', 'invitations', 'activity',
+  'muse_questions', 'muse_actions', 'muse_requests', 'muse_request_shots', 'attachments',
+  'coffre', 'positions', 'position_log', 'op_log', 'stripe_events',
   'ops_backup_runs', 'ops_recon_runs', 'ops_recon_findings', 'ops_recon_baseline'];
+/** tables the garage removed on purpose: a backup made before still holds their file, left aside (said), never an error.
+    hermes_questions: Hermes is gone (Part 31 bis, 20261210000200_sans_hermes.sql); the backups of before keep it */
+const PARTIES = ['hermes_questions'];
 const PAQUET = 500;
 const dollar = (s) => { let tag = 'r'; while (s.includes(`$${tag}$`)) tag += 'x'; return `$${tag}$${s}$${tag}$`; };
 /** the file of a picture, by its kind (the names sauvegarde.mjs writes) */
@@ -73,7 +77,9 @@ const dedans = readdirSync(DOSSIER, { withFileTypes: true }).filter((e) => !e.na
 const fichiers = dedans.filter((e) => e.isFile() && e.name.endsWith('.json') && e.name !== '_resume.json').map((e) => e.name.slice(0, -5));
 const autres = dedans.filter((e) => !(e.isFile() && e.name.endsWith('.json')) && !(e.isDirectory() && e.name === 'photos')).map((e) => e.name);
 const resume = existsSync(join(DOSSIER, '_resume.json')) ? JSON.parse(readFileSync(join(DOSSIER, '_resume.json'), 'utf8')) : null;
-const pasConnus = fichiers.filter((t) => !ORDRE.includes(t)).map((t) => `${t}.json`).concat(autres);
+const pasConnus = fichiers.filter((t) => !ORDRE.includes(t) && !PARTIES.includes(t)).map((t) => `${t}.json`).concat(autres);
+const laisses = fichiers.filter((t) => PARTIES.includes(t));
+if (laisses.length) process.stderr.write(`À savoir : ${laisses.map((t) => `${t}.json`).join(', ')} dans ${DOSSIER} : une table retirée exprès depuis cette sauvegarde (Hermes, Partie 31) ; laissée de côté, la sauvegarde la garde.\n`);
 const fautes = [];
 if (seulement) {
   if (!seulement.length) fautes.push('--tables demande au moins un nom de table (--tables customers,vehicles).');

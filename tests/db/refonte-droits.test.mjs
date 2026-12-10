@@ -43,7 +43,12 @@ const APP = [
   // clients » (the list and « Je l'ai averti » / « C'est envoyé »; owner / « Réserver », « C'est envoyé » also the job's
   // mechanic). Their helpers (tell_now, tell_state, day_order_core, tell_take, tell_done, tell_release, told_install, …) stay
   // the server's: tests/db/reorganiser.test.mjs, tests/db/textos-journee.test.mjs
-  'day_order_preview', 'day_order_save', 'tell_list', 'tell_mark'
+  'day_order_preview', 'day_order_save', 'tell_list', 'tell_mark',
+  // Muse (Part 31, 20261210000100_muse.sql): what the function « muse » asks AS the person (his own token). muse_is_admin
+  // (Hassan's account only, settings.muse.admin_staff), the four health questions (each refuses anyone but the admin:
+  // not_admin), muse_area_point (security invoker: the median of the customers HE may see), muse_in_area (the garage's
+  // area). The server's own (muse_claim, muse_take, muse_free, muse_request_status) stay closed to the app: muse.test.mjs
+  'muse_is_admin', 'muse_health_backups', 'muse_health_cron', 'muse_health_recon', 'muse_health_migrations', 'muse_area_point', 'muse_in_area'
 ];
 /** what the row rules, the guards and the functions that run as the person (not security definer) call
  *  (hours_all: the read rule of shifts, 20261119000100_heures.sql) */
@@ -120,7 +125,7 @@ const OLD = [
   ['authenticated', 'job_step', ['p_action', 'p_data', 'p_job', 'p_op']],
   // its customer page, with the public key
   ['anon', 'public_track', ['p_token']],
-  // its server functions with the server key (book, ring, hermes, team, stripe through _shared/payments.ts)
+  // its server functions with the server key (book, ring, muse, team, stripe through _shared/payments.ts)
   ['service_role', 'rate_hit', ['p_key', 'p_max', 'p_window_sec']],
   ['service_role', 'web_services', []],
   ['service_role', 'web_suggest', ['p_days', 'p_from', 'p_lat', 'p_limit', 'p_lng', 'p_services']],

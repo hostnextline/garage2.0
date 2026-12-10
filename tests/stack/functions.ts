@@ -1,4 +1,12 @@
 // Runs every server function of supabase/functions/<name>/handler.ts on one port (8011): /<name> → its handler.
+// The hosted platform's EdgeRuntime.waitUntil(promise) keeps background work alive after the answer (« ring » waking the
+// pilot, the pilot's run in « muse »): here the process lives on anyway, so the promise simply runs; a failure is logged.
+const edge = globalThis as unknown as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): Promise<unknown> } };
+edge.EdgeRuntime ??= {
+  waitUntil(p: Promise<unknown>) {
+    return Promise.resolve(p).catch((err) => console.error('waitUntil: the background work failed', err));
+  }
+};
 const root = new URL('../../supabase/functions/', import.meta.url);
 const handlers = new Map<string, (req: Request) => Response | Promise<Response>>();
 for await (const e of Deno.readDir(root)) {
