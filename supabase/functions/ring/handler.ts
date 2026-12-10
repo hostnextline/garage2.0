@@ -13,9 +13,12 @@
 //                  take the texts (staff.prefs.texts): the name (ours when the number is on file) and the words.
 // The key of the address is checked before anything else is read. The same call or text delivered twice by GoHighLevel
 // (a retry, two automations on one event) is noted and announced once: the second answers { ok: true, again: true }.
+// A text noted answers { ok: true, id } (its row), and wakes Muse's pilot when Muse is on and the pilot is not « Éteint »
+// (Part 31, contract §21.5): only the row's id goes, signed (HMAC with MUSE_AUTO_SECRET); Muse reads GoHighLevel itself,
+// never the words of this webhook.
 import { serve, json, body, fail, env } from '../_shared/http.ts';
-import { caller, secret, adminDb, setSecrets } from '../_shared/db.ts';
-import { newToken, safeEqual, sha256hex } from '../_shared/tokens.ts';
+import { caller, secret, adminDb, setSecrets, settings } from '../_shared/db.ts';
+import { newToken, safeEqual, sha256hex, hmacHex } from '../_shared/tokens.ts';
 import { e164, filesOf } from '../_shared/ghl.ts';
 import { makeVapid, sendPush, type Vapid } from '../_shared/webpush.ts';
 import { DEFAULT_BASES } from '../_shared/links.ts';
@@ -46,12 +49,36 @@ export function hasFiles(b: Record<string, any>): boolean {
   const d = (b.customData && typeof b.customData === 'object' ? b.customData : {}) as Record<string, any>;
   return [b.message, d, b].some((x) => filesOf(x).length > 0);
 }
-async function noteText(phone: string, name: string | null, words: string) {
+/** the text noted; its row's id */
+async function noteText(phone: string, name: string | null, words: string): Promise<string> {
   const db = adminDb();
-  const { error } = await db.from('incoming_texts').insert({ phone, name, body: words });
+  const { data, error } = await db.from('incoming_texts').insert({ phone, name, body: words }).select('id').single();
   if (error) throw error;
   // the conversation itself stays in GoHighLevel: a week here is plenty
   await db.from('incoming_texts').delete().lt('at', new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString());
+  return String((data as { id: string }).id);
+}
+/** work that goes on after the answer (the platform's `EdgeRuntime.waitUntil`; without it the promise simply runs) */
+function background(p: Promise<unknown>): void {
+  const er = (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime;
+  if (er) er.waitUntil(p);
+}
+/** Muse's pilot is woken for this text when Muse is on and the pilot is « Essai » or « En vrai » (Part 31): the row's id,
+    signed; `muse` answers 202 and works on its own. Never an error for GoHighLevel: the text is noted whatever happens. */
+async function wakePilot(textId: string): Promise<void> {
+  try {
+    const key = env('MUSE_AUTO_SECRET');
+    if (!key) return;
+    const m = (await settings()).muse as { on?: unknown; chat?: { auto?: { mode?: unknown } } } | null | undefined;
+    const mode = m?.chat?.auto?.mode;
+    if (m?.on !== true || (mode !== 'shadow' && mode !== 'on')) return;
+    const sig = await hmacHex(key, textId);
+    background(fetch(`${env('SUPABASE_URL').replace(/\/+$/, '')}/functions/v1/muse`, {
+      method: 'POST', signal: AbortSignal.timeout(10_000),
+      headers: { 'content-type': 'application/json', apikey: env('SUPABASE_ANON_KEY'), 'x-muse-auto': sig },
+      body: JSON.stringify({ action: 'auto', text_id: textId })
+    }).then((r) => r.body?.cancel()).catch((e) => console.error('ring: the pilot was not woken', String((e as Error)?.message || e).slice(0, 200))));
+  } catch (e) { console.error('ring: the pilot was not woken', String((e as Error)?.message || e).slice(0, 200)); }
 }
 /** the garage's signing keys for notifications: made the first time, kept in « secrets ». Two devices asking at the same
     instant get the SAME pair (the first one written stays): a device that kept the other key would never be reached. */
@@ -159,8 +186,10 @@ export const handler = serve(async (req) => {
     if (isText) {
       const words = wordsOf(b), files = filesIn(b);
       if (await seenAlready('text', call.phone!, words, files)) return json({ ok: true, again: true });
-      await noteText(call.phone!, call.name, words);
+      const id = await noteText(call.phone!, call.name, words);
       await alertText(call.phone!, call.name, words, files.length > 0);
+      await wakePilot(id);
+      return json({ ok: true, id });
     } else {
       if (await seenAlready('call', call.phone!, '', [])) return json({ ok: true, again: true });
       await note(call.phone!, call.name);

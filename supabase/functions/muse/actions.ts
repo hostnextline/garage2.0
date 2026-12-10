@@ -1,0 +1,567 @@
+// Muse's proposals (contract §7.3, §7.5, §8): a `propose_*` tool previews a change as the person and stores it (a
+// `muse_actions` row); « Confirmer » is a separate request that claims it, checks its basis again and runs its steps, each
+// with its own op (`opOf(proposal, step)`). Each kind says how, once, with `defineKind`; the tool that proposes it and
+// the confirm read that one definition. Owner: E3. The actions `confirm`, `pick`, `revise`, `cancel`, `undo`,
+// `proposal` arrive in `run` (from handler.ts).
+// The kinds are defined by the modules that propose them (tools/act/*, tools/book/moments.ts, E2's admin, E7's chats);
+// this file imports none of them (they import it): whoever loads the function loads them (handler.ts → packs.ts).
+import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.118.0';
+import { adminDb, caller, type Caller } from '../_shared/db.ts';
+import { Fail, json, fail, refusalOf } from '../_shared/http.ts';
+import type { ActionRun, Body } from './handler.ts';
+import type { MuseLang } from './events.ts';
+import type { Ctx, ToolResult } from './tools/registry.ts';
+import { asPerson, isAdmin, museSettings, roleOn } from './db.ts';
+import { mayPropose } from './taint.ts';
+import { opOf } from './ops.ts';
+import type {
+  Card, CardChoice, CardFields, CardPlace, CardStep, CardTaint, CardTarget, Choice, ConfirmBody, ProposalBase, ProposalKind,
+  ProposalStatus, ReviseBody
+} from './cards.ts';
+
+export { opOf };
+
+/** who made a proposal: a person's question, a chat draft, the pilot (§9) */
+export type Actor = 'person' | 'draft' | 'pilot';
+
+/** `muse_actions.target` (§14.1): the card's ids, and the server's own — a conversation's `digits`, a change request,
+    the STOP cards' `group` (§21.5), `new_customer` = a chat booking that made the file (taint, errata 9), `taint` = the
+    line the card quotes (§10.4: the table has only the boolean `tainted`, the quote is kept here), `base` = the app's
+    address the question came from (the links of the texts a step sends, when the confirm does not say it) */
+export interface Target extends CardTarget { digits?: string; request_id?: string; group?: string; new_customer?: boolean; taint?: CardTaint; base?: string }
+
+/** a step as it ended, kept in `muse_actions.steps` (§8.2.4) */
+export interface StepRecord { step: string; op: string; ok: boolean; code: string | null; at: string }
+
+/** a stored proposal: one `muse_actions` row (§14.1) as the engine reads it; `tainted` = the column, with the line the
+    card quotes (§10.4: the row keeps it, since a card is drawn again from the row alone) */
+export interface Proposal<A = Record<string, unknown>, P = unknown> {
+  id: string; question_id: string | null; staff_id: string; actor: Actor; session: string | null;
+  kind: ProposalKind; target: Target; args: A; preview: P; basis: unknown; steps: StepRecord[];
+  tainted: CardTaint | null; private: boolean; status: ProposalStatus; result: unknown; error: string | null;
+  undo_of: string | null; tries: number;
+  created_at: string; expires_at: string; claimed_at: string | null; decided_at: string | null;
+}
+
+/** what a preview reads with: the person (their rights decide) and their language (the card's lines) */
+export interface PreviewCtx { me: Caller; lang: MuseLang }
+/** what « Confirmer » gives a kind (§8.2): the person's client WITH Muse's audit headers for this proposal (§9), and what
+    the card sent — a choice the preview offered, a place picked, fields typed; `base` = the app's address (the links of
+    a text); `at` = when the request came in (a step that loops keeps to the time left) */
+export interface ConfirmCtx extends PreviewCtx {
+  db: SupabaseClient; choice: Choice | null; place: CardPlace | null; fields: CardFields; base: string | null; at: number;
+}
+
+/** what one step did: done (rows for the phone's copy; `text` = the `notify` / `conversation` answer; `next` = one more
+    step to run after it, as `day:<n>` while texts are `left`, §7.3; `ask_text` = the job whose customer the app asks
+    « Texter … ? » about, §8.5; `target` = the ids it made, kept on the row: the job booked, the customer made), or
+    refused with its code (the proposal ends `refused`; the steps before it stay done) */
+export type StepOutcome =
+  | { ok: true; rows?: Record<string, Record<string, unknown>[]>; text?: Record<string, unknown>; next?: Step; ask_text?: string; target?: Target }
+  | { ok: false; code: string; error: string };
+/** one step of « Confirmer » (§7.3 « Steps », §7.5): its name and its work, given its op */
+export interface Step { name: string; run(op: string): Promise<StepOutcome> }
+
+/** a kind of proposal, said once (§20.1) */
+export interface KindDef<A = Record<string, unknown>, P = unknown> {
+  kind: ProposalKind;
+  /** the ordered steps of « Confirmer » for this proposal; each runs with op = opOf(proposal, name) */
+  steps(p: Proposal<A, P>, x: ConfirmCtx): Step[];
+  /** the server's preview as the person, nothing written (§7.3 « Preview »), with its basis (what « Confirmer » re-reads) */
+  preview(args: A, x: PreviewCtx): Promise<{ preview: P; basis: unknown }>;
+  /** re-read as the person at « Confirmer » (§8.2.3): null = unchanged; else the words of what changed (« Ça a changé
+      depuis : {quoi} ») and the proposal goes back to `proposed` with a new preview */
+  basis(p: Proposal<A, P>, x: PreviewCtx): Promise<string | null>;
+  /** « Remettre comme avant » (§7.3 « Undo »): the NEW proposal that puts it back; null = none for this one; the field
+      null = the kind has no undo */
+  undo: ((p: Proposal<A, P>) => { kind: ProposalKind; args: Record<string, unknown> } | null) | null;
+  /** never proposed after customer words (§10.4): always, or a test on the arguments (a phone or `sms_ok`, a typed price) */
+  never_tainted: boolean | ((args: A) => boolean);
+  /** the card of a stored proposal (§3.4), drawn again from the row alone */
+  card(p: Proposal<A, P>): Card;
+  /** may this person confirm it NOW (§8.2.1, the tool's gate); absent = the server's own rules decide */
+  may?(me: Caller): boolean;
+  /** a moment tapped on a `draft` (§7.5.6): still offered → the arguments of the booking; taken → that day's other places */
+  pick?(p: Proposal<A, P>, n: number, x: PreviewCtx): Promise<{ args: A } | { taken: P }>;
+  /** « revise » (§5.1): the place picked, the words of a text, a summary, new-customer fields → the new arguments */
+  revise?(p: Proposal<A, P>, patch: ReviseBody['patch'], x: PreviewCtx): Promise<A>;
+  /** the follow-up card after « Fait » (§8.5): « Envoyer les heures aux clients de ce jour », « Envoyer au client pour
+      approbation », « Continuer : N restants » */
+  follow?(p: Proposal<A, P>, done: Done): { kind: ProposalKind; args: Record<string, unknown> } | null;
+}
+/** what « Confirmer » did, step by step: the rows, the text's answer, the job to ask « Texter … ? » about */
+export interface Done {
+  rows: Record<string, Record<string, unknown>[]>; text: Record<string, unknown> | null; ask_text: string | null;
+  outcomes: Record<string, unknown>[]; target: Target;
+}
+
+/** every kind said, whatever its arguments' and preview's types */
+const KINDS = new Map<ProposalKind, KindDef<any, any>>();
+
+/** says a kind once; a second definition of the same kind is a mistake in the code */
+export function defineKind<A, P>(def: KindDef<A, P>): KindDef<A, P> {
+  if (KINDS.has(def.kind)) throw new Error(`muse: the kind ${def.kind} is defined twice`);
+  KINDS.set(def.kind, def);
+  return def;
+}
+/** the definition of a stored proposal's kind; null for a kind nobody defined */
+export function kindOf(kind: string): KindDef | null {
+  return KINDS.get(kind as ProposalKind) ?? null;
+}
+
+/** who a proposal is for and where it comes from (§8.1, §10.4, §22.4) */
+export interface Owner {
+  staff_id: string; actor: Actor;
+  /** the question that made it; null = made by code (the STOP card) */
+  question_id: string | null;
+  session: string | null;
+  /** made after words the person did not write (§10.4), and the text the card quotes; null = not tainted */
+  tainted: CardTaint | null;
+  /** the admin's own (a private question, a setting, a request): only he reads it */
+  private: boolean;
+}
+/** a proposal to store: `status` draft = moments (30 min), proposed (15 min; say `ttl_s` for a chat's 24 h, the STOP
+    card's 7 days), shadow = what the pilot would have done; `id` = a fixed id when a second try must find the same row */
+export interface NewProposal<A, P> {
+  kind: ProposalKind; args: A; preview: P; basis: unknown; target: Target;
+  status?: 'draft' | 'proposed' | 'shadow'; ttl_s?: number; id?: string; undo_of?: string;
+}
+
+/* ———————————— the rows ———————————— */
+
+/** a moments draft lives 30 min, a proposal 15 (§8.1) */
+const TTL_S: Record<'draft' | 'proposed' | 'shadow', number> = { draft: 1800, proposed: 900, shadow: 900 };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const later = (s: number) => new Date(Date.now() + s * 1000).toISOString();
+
+/** a `muse_actions` row as the engine reads it */
+export function proposalOf<A = Record<string, unknown>, P = unknown>(row: Record<string, any>): Proposal<A, P> {
+  const target = (row.target ?? {}) as Target;
+  return {
+    id: row.id, question_id: row.question_id ?? null, staff_id: row.staff_id, actor: row.actor, session: row.session ?? null,
+    kind: row.kind, target, args: row.args as A, preview: row.preview as P, basis: row.basis ?? null,
+    steps: Array.isArray(row.steps) ? row.steps : [],
+    tainted: row.tainted ? (target.taint ?? { via: 'read', quote: null }) : null,
+    private: !!row.private, status: row.status, result: row.result ?? null, error: row.error ?? null,
+    undo_of: row.undo_of ?? null, tries: row.tries ?? 0,
+    created_at: row.created_at, expires_at: row.expires_at, claimed_at: row.claimed_at ?? null, decided_at: row.decided_at ?? null
+  };
+}
+
+/** writes the `muse_actions` row (adminDb: Muse's own table) and answers it; a fixed id already there answers that row */
+export async function storeProposal<A, P>(owner: Owner, p: NewProposal<A, P>): Promise<Proposal<A, P>> {
+  const status = p.status ?? 'proposed';
+  const id = p.id ?? crypto.randomUUID();
+  const target: Target = { ...p.target, ...(owner.tainted ? { taint: owner.tainted } : {}) };
+  const row = {
+    id, question_id: owner.question_id, staff_id: owner.staff_id, actor: owner.actor, session: owner.session, kind: p.kind,
+    target, args: p.args, preview: p.preview ?? null, basis: p.basis ?? null, tainted: !!owner.tainted, private: owner.private,
+    status, undo_of: p.undo_of ?? null, expires_at: later(p.ttl_s ?? TTL_S[status])
+  };
+  const db = adminDb();
+  const { error } = await db.from('muse_actions').upsert(row, { onConflict: 'id', ignoreDuplicates: true });
+  if (error) throw error;
+  const got = await loadProposal<A, P>(id);
+  if (!got) throw new Error('muse: a proposal just stored cannot be read');
+  return got;
+}
+export async function loadProposal<A = Record<string, unknown>, P = unknown>(id: string): Promise<Proposal<A, P> | null> {
+  const { data, error } = await adminDb().from('muse_actions').select('*').eq('id', id).maybeSingle();
+  if (error) throw error;
+  return data ? proposalOf<A, P>(data as Record<string, any>) : null;
+}
+/** a change of the row (Muse's own table) */
+async function saveRow(id: string, patch: Record<string, unknown>): Promise<void> {
+  const { error } = await adminDb().from('muse_actions').update(patch).eq('id', id);
+  if (error) throw error;
+}
+/** past its time and never confirmed: `expired` (draft / proposed only; the others keep their state) */
+export const isExpired = (p: Pick<Proposal, 'status' | 'expires_at'>, now = Date.now()): boolean =>
+  (p.status === 'draft' || p.status === 'proposed') && Date.parse(p.expires_at) <= now;
+
+/* ———————————— the card every confirmable proposal shares ———————————— */
+
+/** where « Ouvrir » goes after « Fait » (the app's own addresses, src/app/routes.ts) */
+export function hrefOf(t: CardTarget): string | null {
+  if (t.job_id) return `#/job/${t.job_id}`;
+  if (t.invoice_id) return `#/invoice/${t.invoice_id}`;
+  if (t.customer_id) return `#/customer/${t.customer_id}`;
+  if (t.day) return `#/agenda/${t.day}?view=day`;
+  return null;
+}
+/** the ids of the target the app may see (never the server's own: digits, group, taint, base) */
+export function cardTarget(t: Target): CardTarget {
+  const out: CardTarget = {};
+  for (const k of ['job_id', 'customer_id', 'vehicle_id', 'invoice_id', 'day'] as const) if (t[k]) out[k] = t[k];
+  return out;
+}
+/** what a preview of this engine's kinds may offer besides « Confirmer » (§3.4): its `choices` */
+function choicesOf(preview: unknown): CardChoice[] {
+  const c = (preview as { choices?: unknown } | null)?.choices;
+  return Array.isArray(c) ? (c as CardChoice[]) : [];
+}
+/** the part of a card every confirmable proposal shares, from its row alone */
+export function baseOf(p: Proposal<any, any>): ProposalBase {
+  const def = kindOf(p.kind);
+  const r = (p.result ?? {}) as { changed?: string; error?: string };
+  const status: ProposalStatus = isExpired(p) ? 'expired' : p.status;
+  return {
+    id: p.id, kind: p.kind, status, expires_at: p.expires_at, target: cardTarget(p.target), tainted: p.tainted,
+    choices: choicesOf(p.preview),
+    changed: status === 'proposed' && typeof r.changed === 'string' ? r.changed : null,
+    refused: status === 'refused' ? { code: p.error ?? 'server', error: typeof r.error === 'string' ? r.error : '' } : null,
+    steps: p.steps.map((s): CardStep => ({ step: s.step, ok: s.ok, code: s.code })),
+    done: status === 'done' ? { href: hrefOf(p.target), undo: !!def?.undo && !!def.undo(p) } : null
+  };
+}
+/** the card of a stored proposal (its kind draws it) */
+export function cardOf(p: Proposal<any, any>): Card {
+  const def = kindOf(p.kind);
+  if (!def) throw new Error(`muse: no kind ${p.kind}`);
+  return def.card(p);
+}
+
+/* ———————————— a tool proposes (§7.3, §10.4) ———————————— */
+
+/** the owner of what a question proposes: this person, this question; tainted when its results held words the person did
+    not write (§10.3) */
+export function ownerOf(ctx: Ctx): Owner {
+  const t = ctx.taint;
+  const tainted: CardTaint | null = t.customer || t.others ? { via: 'read', quote: t.quote } : null;
+  return { staff_id: ctx.me.id, actor: 'person', question_id: ctx.question.id, session: ctx.question.session, tainted, private: ctx.question.private };
+}
+/** folded words (case and accents), to find a name in the person's own question (§10.4) */
+export const fold = (s: string): string => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+/** a refusal (ours, or the database's public.fail: its code in the hint) as the model reads it; anything else is thrown */
+export function refusalModel(e: unknown): { model: { ok: false; code: string; error: string } } {
+  const code = e instanceof Fail ? e.code : refusalOf(e);
+  if (!code) throw e;
+  return { model: { ok: false, code, error: String((e as { message?: string }).message || code) } };
+}
+/** the words of a card the model may read: its title and warnings; a booking: who and when, and whether that moment is
+    still free (never an address, a number or a position) */
+export function summaryOf(card: Card): { summary: string; warnings: string[] } {
+  if (card.type === 'booking') {
+    const who = card.customer?.name ?? [card.new_customer?.first_name, card.new_customer?.last_name].filter(Boolean).join(' ');
+    return { summary: [card.kind, who, card.moment.ask?.when ?? card.moment.day].filter(Boolean).join(' · '),
+      warnings: card.offered === false ? ['Ce moment n’est plus libre.'] : [] };
+  }
+  const c = card as { title?: string; warnings?: { words: string }[] };
+  return { summary: c.title ?? card.type, warnings: (c.warnings ?? []).map((w) => w.words) };
+}
+
+/** the path of every `propose_*` (§7.3): the taint rules (§10.4), at most 5 a question, the preview AS THE PERSON,
+    the row, the card; to the model only `{ proposal_id, summary, warnings }` */
+export async function propose<A, P>(ctx: Ctx, def: KindDef<A, P>, args: A, target: Target,
+  o: { status?: 'draft' | 'proposed'; preview?: P } = {}): Promise<ToolResult> {
+  const never = typeof def.never_tainted === 'function' ? def.never_tainted(args) : def.never_tainted;
+  const no = mayPropose(ctx, target, never);
+  if (no) return { model: { ok: false, ...no } };
+  // a draft (the moments of §7.5) brings its own preview: what the planner offered
+  let shown: { preview: P; basis: unknown };
+  try { shown = o.preview !== undefined ? { preview: o.preview, basis: null } : await def.preview(args, { me: ctx.me, lang: ctx.lang }); }
+  catch (e) { return refusalModel(e); }
+  const p = await storeProposal(ownerOf(ctx), { kind: def.kind, args, preview: shown.preview, basis: shown.basis, target: { ...target, base: ctx.base }, status: o.status });
+  if (p.status === 'proposed' && !p.tainted && skips(def.kind, args, (await museSettings()).skip)) return await doneNow(p as Proposal<any, any>, ctx);
+  const card = def.card(p);
+  return { model: { ok: true, proposal_id: p.id, ...summaryOf(card) }, card };
+}
+
+/** « Sans confirmation » (§8.6, `settings.muse.skip`, the owner's): only a note, or a job change of its notes alone */
+export function skips(kind: string, args: unknown, skip: readonly string[]): boolean {
+  if (!skip.includes(kind)) return false;
+  if (kind === 'note') return true;
+  return kind === 'job_change' && !!args && typeof args === 'object' && Object.keys(args).every((k) => k === 'job_id' || k === 'notes');
+}
+/** a proposal the owner lets go without « Confirmer »: the very same confirm (claim, checks, steps, audit); when it
+    cannot go, the card waits for a tap as any other */
+async function doneNow(p: Proposal<any, any>, ctx: Ctx): Promise<ToolResult> {
+  let d: { ok?: boolean; card?: Card } = {};
+  try { d = await (await confirm({ action: 'confirm', id: p.id, base: ctx.base }, ctx.me, Date.now())).json(); }
+  catch (e) { if (!(e instanceof Fail) && !refusalOf(e)) throw e; }
+  const card = d.card ?? cardOf((await loadProposal(p.id)) ?? p);
+  return { model: { ok: true, proposal_id: p.id, done: d.ok === true, ...summaryOf(card) }, card };
+}
+
+/* ———————————— the cards' buttons (§5.1, §8) ———————————— */
+
+/** what was asked, read once: the id, and the person's own proposal */
+async function own(b: Body, c: Caller): Promise<Proposal> {
+  const id = String(b.id ?? '');
+  if (!UUID.test(id)) fail('not_found', 'Cette proposition n’existe plus.', 404);
+  const p = await loadProposal(id.toLowerCase());
+  if (!p) fail('not_found', 'Cette proposition n’existe plus.', 404);
+  if (p.staff_id !== c.id) fail('not_yours', 'Cette proposition a été faite pour quelqu’un d’autre.', 403);
+  return p;
+}
+const langOf = (c: Caller): MuseLang => (c.access.lang === 'en' ? 'en' : 'fr');
+/** a row past its time: written `expired` (once), refused `expired` */
+async function expire(p: Proposal): Promise<never> {
+  await saveRow(p.id, { status: 'expired', decided_at: new Date().toISOString() });
+  fail('expired', 'Cette proposition a expiré : redemande à Muse.', 410, { card: cardOf({ ...p, status: 'expired' }) });
+}
+
+/** the kinds of Hassan's back office (§22): re-checked with muse_is_admin() at every confirm */
+const ADMIN_KINDS: readonly string[] = ['setting', 'request'];
+
+/** the first checks of « Confirmer » (§8.2.1): a failure cancels the proposal (`error = 'off'`) and says why */
+async function confirmChecks(p: Proposal, def: KindDef, c: Caller): Promise<void> {
+  const s = await museSettings();
+  const why = !s.on ? 'muse_off' : !roleOn(s, c.access) ? 'muse_role_off' : def.may && !def.may(c) ? 'not_allowed'
+    : ADMIN_KINDS.includes(p.kind) && !(await isAdmin(c.db)) ? 'not_admin' : null;
+  if (why) {
+    await saveRow(p.id, { status: 'cancelled', error: 'off', decided_at: new Date().toISOString() });
+    if (why === 'muse_off') fail('muse_off', 'Muse est éteint pour l’équipe.', 503);
+    if (why === 'muse_role_off') fail('muse_role_off', 'Muse est éteint pour ton rôle.', 403);
+    if (why === 'not_admin') fail('not_admin', 'Seul le compte de Hassan change les réglages avec Muse. Ouvre Réglages.', 403);
+    fail('not_allowed', 'Tu n’as plus le droit de faire ce changement.', 403);
+  }
+  // the brake (§13: 60 confirms an hour a person); the proposal stays, to try again later
+  const { data: okHit, error } = await adminDb().rpc('rate_hit', { p_key: `muse:act:${c.id}`, p_window_sec: 3600, p_max: 60 });
+  if (error) throw error;
+  if (okHit !== true) fail('busy', 'Tu as confirmé beaucoup de changements cette heure-ci. Réessaie un peu plus tard.', 429, { retry_after: 600 });
+}
+
+/** a confirm that could not take the proposal: why, from the row as it is now (§8.2.2); a refused one answers the
+    refused step's own code again */
+function notClaimed(p: Proposal): Response {
+  if (p.status === 'running') fail('pending', 'Déjà en cours sur ton autre appareil.', 409);
+  if (p.status === 'cancelled') fail('cancelled', 'Cette proposition a été annulée.', 409, { card: cardOf(p) });
+  if (p.status === 'refused') return json({ ok: false, code: p.error ?? 'server', error: String((p.result as { error?: string } | null)?.error ?? ''), card: cardOf(p) }, 409);
+  if (p.status === 'draft') fail('bad_args', 'Choisis d’abord un moment.', 400);
+  fail('expired', 'Cette proposition a expiré : redemande à Muse.', 410, { card: cardOf({ ...p, status: 'expired' }) });
+}
+/** the stored answer of a proposal already done (a second tap, another device: §8.2.2) */
+function doneAnswer(p: Proposal): Response {
+  const r = (p.result ?? {}) as { rows?: unknown; text?: unknown; ask_text?: unknown };
+  return json({ ok: true, status: 'done', card: cardOf(p), ...(r.rows ? { rows: r.rows } : {}), ...(r.text ? { text: r.text } : {}),
+    ...(r.ask_text ? { ask_text: r.ask_text } : {}), again: true });
+}
+
+/** the answer of a text step as it may be kept: its status and ids, never its words nor its link (§8.2.5) */
+export function keptText(t: Record<string, unknown> | null): Record<string, unknown> | null {
+  if (!t) return null;
+  const { message: _m, link: _l, phone: _p, ...rest } = t;
+  return rest;
+}
+
+/** runs the steps in order, each with its op, each recorded as it ends (§8.2.4) */
+async function runSteps(p: Proposal, def: KindDef, x: ConfirmCtx):
+  Promise<{ records: StepRecord[] } & ({ done: Done } | { refused: { step: string; code: string; error: string } })> {
+  // every step runs again on a second claim (a stuck one): its op makes it happen once
+  const records = [...p.steps];
+  const out: Done = { rows: {}, text: null, ask_text: null, outcomes: [], target: {} };
+  const queue = def.steps(p, x);
+  while (queue.length) {
+    const step = queue.shift()!;
+    const op = await opOf(p.id, step.name);
+    let r: StepOutcome;
+    try { r = await step.run(op); }
+    catch (e) {
+      const code = refusalOf(e);
+      if (!code) throw e;
+      r = { ok: false, code, error: String((e as { message?: string }).message || code) };
+    }
+    const rec: StepRecord = { step: step.name, op, ok: r.ok, code: r.ok ? null : r.code, at: new Date().toISOString() };
+    const i = records.findIndex((s) => s.step === step.name);
+    if (i >= 0) records[i] = rec; else records.push(rec);
+    await saveRow(p.id, { steps: records });
+    if (!r.ok) return { records, refused: { step: step.name, code: r.code, error: r.error } };
+    for (const [table, rows] of Object.entries(r.rows ?? {})) out.rows[table] = [...(out.rows[table] ?? []), ...rows];
+    if (r.text) { out.text = r.text; out.outcomes.push(r.text); }
+    if (r.ask_text) out.ask_text = r.ask_text;
+    if (r.target) Object.assign(out.target, r.target);
+    if (r.next) queue.unshift(r.next);
+  }
+  return { records, done: out };
+}
+
+/** a follow-up or an undo: a NEW proposal by code, for the same person, previewed as them (never tainted: the person
+    asked it by tapping) */
+async function proposeAfter(p: Proposal, kind: ProposalKind, args: Record<string, unknown>, x: PreviewCtx, undoOf?: string): Promise<Card | null> {
+  const def = kindOf(kind);
+  if (!def) return null;
+  const shown = await def.preview(args, x);
+  const owner: Owner = { staff_id: p.staff_id, actor: p.actor, question_id: p.question_id, session: p.session, tainted: null, private: p.private };
+  const q = await storeProposal(owner, { kind, args, preview: shown.preview, basis: shown.basis, target: targetOf(args, p.target), undo_of: undoOf });
+  return def.card(q);
+}
+/** the ids a new proposal is about: its own arguments' ids, else its parent's */
+function targetOf(args: Record<string, unknown>, parent: Target): Target {
+  const t: Target = {};
+  for (const k of ['job_id', 'customer_id', 'invoice_id', 'day'] as const) {
+    const v = args[k] ?? parent[k];
+    if (typeof v === 'string' && v) t[k] = v;
+  }
+  return t;
+}
+
+/** the follow-up card (§8.5), never in the way of what was done: a refusal or a problem leaves it out */
+async function followOf(def: KindDef, p: Proposal, d: Done, x: PreviewCtx): Promise<Card | null> {
+  const next = def.follow?.(p, d) ?? null;
+  if (!next) return null;
+  try { return await proposeAfter(p, next.kind, next.args, x); }
+  catch (e) {
+    if (!refusalOf(e)) console.error('muse: follow-up', next.kind, String((e as Error)?.message || e).slice(0, 200));
+    return null;
+  }
+}
+
+/** « Confirmer » (§8.2): the checks, the claim, the basis, the steps, the end */
+async function confirm(b: Body, c: Caller, at: number): Promise<Response> {
+  const p0 = await own(b, c);
+  const def = kindOf(p0.kind);
+  if (!def) fail('not_found', 'Cette proposition n’existe plus.', 404);
+  if (p0.status === 'done') return doneAnswer(p0);
+  await confirmChecks(p0, def, c);
+  const { data: claimed, error } = await adminDb().rpc('muse_claim', { p_id: p0.id, p_staff: c.id });
+  if (error) throw error;
+  if (!claimed) {
+    const now = (await loadProposal(p0.id))!;
+    if (now.status === 'done') return doneAnswer(now);
+    if (isExpired(now)) return expire(now);
+    return notClaimed(now);
+  }
+  let p = proposalOf(claimed as Record<string, any>);
+  const lang = langOf(c);
+  const cb = b as unknown as ConfirmBody & { base?: unknown };
+  const choice = (cb.choice ?? null) as Choice | null;
+  /** gives the proposal back (`proposed`), for another tap */
+  const release = (patch: Record<string, unknown> = {}) => saveRow(p.id, { status: 'proposed', claimed_at: null, ...patch });
+  try {
+    // an extra choice only as the preview offered it (§8.2.3)
+    if (choice && !choicesOf(p.preview).some((x) => x.choice === choice)) {
+      await release();
+      fail('bad_args', 'Ce choix n’était pas offert sur la carte.', 400);
+    }
+    // a place picked or fields typed on the card at the last moment: as « revise », then the basis is read again
+    const place = (cb.place ?? null) as CardPlace | null;
+    const fields = (cb.fields ?? {}) as CardFields;
+    if ((place || Object.keys(fields).length) && def.revise) {
+      const args = await def.revise(p, { ...(place ? { place } : {}), ...(Object.keys(fields).length ? { fields } : {}) }, { me: c, lang });
+      p = { ...p, args };
+      await saveRow(p.id, { args });
+    }
+    const changed = await def.basis(p, { me: c, lang });
+    if (changed) {
+      const shown = await def.preview(p.args, { me: c, lang });
+      const back = { ...p, status: 'proposed' as const, preview: shown.preview, basis: shown.basis, result: { changed }, expires_at: later(TTL_S.proposed) };
+      await release({ preview: shown.preview, basis: shown.basis, result: { changed }, expires_at: back.expires_at });
+      fail('changed', changed, 409, { card: cardOf(back) });
+    }
+  } catch (e) {
+    // the claim is given back whatever stopped it (a refusal said above, or the server's problem)
+    await release().catch(() => undefined);
+    throw e;
+  }
+  const base = typeof cb.base === 'string' ? cb.base : p.target.base ?? null;
+  const x: ConfirmCtx = { me: c, lang, db: asPerson(c.jwt, p.id), choice, place: null, fields: {}, base, at };
+  let ran: Awaited<ReturnType<typeof runSteps>>;
+  try { ran = await runSteps(p, def, x); }
+  catch (e) { await release().catch(() => undefined); throw e; }
+  const decided = new Date().toISOString();
+  if ('refused' in ran) {
+    const r = ran.refused;
+    await saveRow(p.id, { status: 'refused', error: r.code, result: { error: r.error, step: r.step }, decided_at: decided });
+    const card = cardOf({ ...p, status: 'refused', error: r.code, result: { error: r.error }, steps: ran.records });
+    return json({ ok: false, code: r.code, error: r.error, card }, 409);
+  }
+  const d = ran.done;
+  const result = { rows: d.rows, text: keptText(d.text), ask_text: d.ask_text };
+  const target: Target = { ...p.target, ...d.target };
+  await saveRow(p.id, { status: 'done', result, target, decided_at: decided });
+  const after: Proposal = { ...p, status: 'done', result, target, decided_at: decided, steps: ran.records };
+  const follow = await followOf(def, after, d, { me: c, lang });
+  return json({ ok: true, status: 'done', card: cardOf(after), ...(Object.keys(d.rows).length ? { rows: d.rows } : {}),
+    ...(d.text ? { text: d.text } : {}), ...(d.ask_text ? { ask_text: d.ask_text } : {}), ...(follow ? { follow } : {}) });
+}
+
+/** a moment tapped (§7.5.6): the same day asked again at the same point, NO model round */
+async function pick(b: Body, c: Caller): Promise<Response> {
+  const p = await own(b, c);
+  const def = kindOf(p.kind);
+  if (!def?.pick || p.status !== 'draft') fail('not_found', 'Ces moments ne sont plus offerts : redemande à Muse.', 404);
+  if (isExpired(p)) return expire(p);
+  const n = Number(b.offer);
+  if (!Number.isInteger(n)) fail('bad_args', 'Choisis un des moments.', 400);
+  const x = { me: c, lang: langOf(c) };
+  const got = await def.pick(p, n, x);
+  if ('taken' in got) {
+    await saveRow(p.id, { preview: got.taken });
+    return json({ ok: true, card: cardOf({ ...p, preview: got.taken }) });
+  }
+  const shown = await def.preview(got.args, x);
+  const q: Proposal = { ...p, args: got.args, preview: shown.preview, basis: shown.basis, status: 'proposed', expires_at: later(TTL_S.proposed) };
+  await saveRow(p.id, { args: q.args, preview: q.preview, basis: q.basis, status: 'proposed', expires_at: q.expires_at });
+  return json({ ok: true, card: cardOf(q) });
+}
+
+/** the place picked, a text's words, a summary, new-customer fields (§5.1): the same id, a new preview and basis */
+async function revise(b: Body, c: Caller): Promise<Response> {
+  const p = await own(b, c);
+  const def = kindOf(p.kind);
+  if (!def?.revise || p.status !== 'proposed') fail('not_found', 'Cette proposition ne se modifie plus.', 404);
+  if (isExpired(p)) return expire(p);
+  const patch = (b.patch ?? {}) as ReviseBody['patch'];
+  if (!patch || typeof patch !== 'object') fail('bad_args', 'Rien à changer.', 400);
+  const x = { me: c, lang: langOf(c) };
+  const args = await def.revise(p, patch, x);
+  const shown = await def.preview(args, x);
+  const q: Proposal = { ...p, args, preview: shown.preview, basis: shown.basis, result: null, expires_at: later(TTL_S.proposed) };
+  await saveRow(p.id, { args, preview: shown.preview, basis: shown.basis, result: null, expires_at: q.expires_at });
+  return json({ ok: true, card: cardOf(q) });
+}
+
+/** « Annuler » (§5.1): a draft or a proposal not confirmed ends `cancelled`; the card as it is now */
+async function cancel(b: Body, c: Caller): Promise<Response> {
+  const p = await own(b, c);
+  if (p.status === 'running') fail('pending', 'Déjà en cours sur ton autre appareil.', 409);
+  if (p.status !== 'draft' && p.status !== 'proposed') return json({ ok: true, card: cardOf(p) });
+  const decided = new Date().toISOString();
+  // only a row still waiting (another device may have confirmed it this instant)
+  const { data, error } = await adminDb().from('muse_actions').update({ status: 'cancelled', decided_at: decided })
+    .eq('id', p.id).in('status', ['draft', 'proposed']).select('*');
+  if (error) throw error;
+  const now = (data as Record<string, any>[] | null)?.[0];
+  return json({ ok: true, card: cardOf(now ? proposalOf(now) : (await loadProposal(p.id))!) });
+}
+
+/** « Remettre comme avant » (§7.3 Undo): a NEW proposal that puts it back, previewed (`undo_of`) */
+async function undo(b: Body, c: Caller): Promise<Response> {
+  const p = await own(b, c);
+  const def = kindOf(p.kind);
+  const back = p.status === 'done' && def?.undo ? def.undo(p) : null;
+  if (!back) fail('not_found', 'Ce changement ne se remet pas comme avant avec Muse : fais-le dans l’app.', 404);
+  try {
+    const card = await proposeAfter(p, back.kind, back.args, { me: c, lang: langOf(c) }, p.id);
+    if (!card) fail('not_found', 'Ce changement ne se remet pas comme avant avec Muse : fais-le dans l’app.', 404);
+    return json({ ok: true, card });
+  } catch (e) {
+    // the way back refused by the server (the job started meanwhile…): its own code and words
+    return json(refusalModel(e).model, 409);
+  }
+}
+
+/** « Modifier » (§8.4): what the app's own screen is filled with; the card is « Continué dans l'app » (no longer
+    confirmable: the screen books or changes it) */
+async function proposal(b: Body, c: Caller): Promise<Response> {
+  const p = await own(b, c);
+  if (p.status === 'draft' || p.status === 'proposed') {
+    const { error } = await adminDb().from('muse_actions').update({ status: 'cancelled', error: 'continued', decided_at: new Date().toISOString() })
+      .eq('id', p.id).in('status', ['draft', 'proposed']);
+    if (error) throw error;
+  }
+  return json({ ok: true, kind: p.kind, args: p.args });
+}
+
+const BUTTONS: Record<string, (b: Body, c: Caller, at: number) => Promise<Response>> = { confirm, pick, revise, cancel, undo, proposal };
+
+/** `confirm`, `pick`, `revise`, `cancel`, `undo`, `proposal` (§5.1, §8): the person signed in, their own proposal */
+export const run: ActionRun = async (b, ctx) => {
+  const c = await caller(ctx.req);
+  const name = String(b.action);
+  if (!Object.hasOwn(BUTTONS, name)) fail('action', 'Action inconnue.');
+  const button = BUTTONS[name];
+  return await button(b, c, ctx.at);
+};

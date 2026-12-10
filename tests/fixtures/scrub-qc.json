@@ -1,0 +1,320 @@
+{
+  "about": "Muse’s scrub (supabase/functions/muse/scrub.ts, contract §7.0, §12): real texts the app sends (notify’s templates filled as notify fills them, the links of _shared/links.ts), what customers text, notes of the team. « in » → exactly « out »; a case whose why starts with « keep: » must come out unchanged. Read by src/features/muse/muse-server.test.ts.",
+  "cases": [
+    {
+      "why": "booking text (fr), the estimate link",
+      "in": "Bonjour Julie, votre rendez-vous avec Mécanique Mobile H.I.S est confirmé : jeudi 17 décembre, l’après-midi (entre 12 h et 16 h).\n\nEstimation :\n• Changement d’huile synthétique 5W-30 : 89,99 $\n• Rotation des pneus : 29,99 $\nTotal : 119,98 $ + tx\n\nPour accepter l’estimation et autoriser les travaux sur votre véhicule (un seul bouton) : https://mecanique-mobile-his.vercel.app/client.html#t=q8Zr0vYb1Kc2Xw3NdLp4Ms5Ju6Ht7Gf8",
+      "out": "Bonjour Julie, votre rendez-vous avec Mécanique Mobile H.I.S est confirmé : jeudi 17 décembre, l’après-midi (entre 12 h et 16 h).\n\nEstimation :\n• Changement d’huile synthétique 5W-30 : 89,99 $\n• Rotation des pneus : 29,99 $\nTotal : 119,98 $ + tx\n\nPour accepter l’estimation et autoriser les travaux sur votre véhicule (un seul bouton) : [lien]"
+    },
+    {
+      "why": "booking text (en), the link with its language",
+      "in": "Hello Sarah, your appointment with Mécanique Mobile H.I.S is confirmed: Thursday, December 17, in the afternoon (between 12 p.m. and 4 p.m.).\n\nEstimate:\n• Brake pads (front): $189.99\nTotal: $189.99 + tx\n\nTo accept the estimate and authorize the work on your vehicle (one button): https://mecanique-mobile-his.vercel.app/client.html#t=Wm-9_aZx1Q2w3E4r5T6y7U8i9O0pAsDf&l=en",
+      "out": "Hello Sarah, your appointment with Mécanique Mobile H.I.S is confirmed: Thursday, December 17, in the afternoon (between 12 p.m. and 4 p.m.).\n\nEstimate:\n• Brake pads (front): $189.99\nTotal: $189.99 + tx\n\nTo accept the estimate and authorize the work on your vehicle (one button): [lien]"
+    },
+    {
+      "why": "moved text (fr)",
+      "in": "Bonjour Marc, votre rendez-vous avec Mécanique Mobile H.I.S a changé : vendredi 18 décembre, entre 13 h et 17 h. Détails : https://mecanique-mobile-his.vercel.app/client.html#t=q8Zr0vYb1Kc2Xw3NdLp4Ms5Ju6Ht7Gf8",
+      "out": "Bonjour Marc, votre rendez-vous avec Mécanique Mobile H.I.S a changé : vendredi 18 décembre, entre 13 h et 17 h. Détails : [lien]"
+    },
+    {
+      "why": "en route text, the live map link",
+      "in": "Bonjour Nadia, Adam de Mécanique Mobile H.I.S est en route vers chez vous : arrivée prévue vers 14 h 20 (environ 18 min). Suivez son trajet en direct : https://mecanique-mobile-his.vercel.app/client.html#suivi=Wm-9_aZx1Q2w3E4r5T6y7U8i9O0pAsDf",
+      "out": "Bonjour Nadia, Adam de Mécanique Mobile H.I.S est en route vers chez vous : arrivée prévue vers 14 h 20 (environ 18 min). Suivez son trajet en direct : [lien]"
+    },
+    {
+      "why": "arrived text, pay online",
+      "in": "Bonjour Luc, Saleh de Mécanique Mobile H.I.S est arrivé. Votre facture : 254,36 $ taxes incluses. Vous pouvez la payer en ligne pendant les travaux : https://mecanique-mobile-his.vercel.app/client.html#t=q8Zr0vYb1Kc2Xw3NdLp4Ms5Ju6Ht7Gf8",
+      "out": "Bonjour Luc, Saleh de Mécanique Mobile H.I.S est arrivé. Votre facture : 254,36 $ taxes incluses. Vous pouvez la payer en ligne pendant les travaux : [lien]"
+    },
+    {
+      "why": "invoice text (en), the old address",
+      "in": "Hello Sarah, here is your invoice 2026-0142 from Mécanique Mobile H.I.S ($254.36): https://hostnextline.github.io/garage2.0/client.html#t=Wm-9_aZx1Q2w3E4r5T6y7U8i9O0pAsDf&l=en",
+      "out": "Hello Sarah, here is your invoice 2026-0142 from Mécanique Mobile H.I.S ($254.36): [lien]"
+    },
+    {
+      "why": "payment reminder",
+      "in": "Bonjour Paul, petit rappel de Mécanique Mobile H.I.S : la facture 2026-0098 du 2 décembre (412,50 $) est toujours à payer. https://mecanique-mobile-his.vercel.app/client.html#t=q8Zr0vYb1Kc2Xw3NdLp4Ms5Ju6Ht7Gf8",
+      "out": "Bonjour Paul, petit rappel de Mécanique Mobile H.I.S : la facture 2026-0098 du 2 décembre (412,50 $) est toujours à payer. [lien]"
+    },
+    {
+      "why": "extras text",
+      "in": "Bonjour Julie, Adam de Mécanique Mobile H.I.S propose des travaux supplémentaires sur votre Honda Civic 2012 (145,00 $ avant taxes). Pour voir et accepter ou refuser : https://mecanique-mobile-his.vercel.app/client.html#t=q8Zr0vYb1Kc2Xw3NdLp4Ms5Ju6Ht7Gf8",
+      "out": "Bonjour Julie, Adam de Mécanique Mobile H.I.S propose des travaux supplémentaires sur votre Honda Civic 2012 (145,00 $ avant taxes). Pour voir et accepter ou refuser : [lien]"
+    },
+    {
+      "why": "window text with the garage’s number",
+      "in": "Bonjour Julie, votre plage d’arrivée est confirmée : Mécanique Mobile H.I.S vient jeudi 17 décembre, entre 13 h et 17 h. Pour changer : 438 901-6606",
+      "out": "Bonjour Julie, votre plage d’arrivée est confirmée : Mécanique Mobile H.I.S vient jeudi 17 décembre, entre 13 h et 17 h. Pour changer : [téléphone]"
+    },
+    {
+      "why": "reminder text",
+      "in": "Rappel : Mécanique Mobile H.I.S vient demain, jeudi 17 décembre, entre 8 h et 12 h. Pour changer : 438 901-6606",
+      "out": "Rappel : Mécanique Mobile H.I.S vient demain, jeudi 17 décembre, entre 8 h et 12 h. Pour changer : [téléphone]"
+    },
+    {
+      "why": "return trip text",
+      "in": "Adam a fini sa journée et revient vers la Centrale : arrivée prévue vers 17 h 45 (environ 22 min). Suivre le camion en direct : https://mecanique-mobile-his.vercel.app/client.html#suivi=Wm-9_aZx1Q2w3E4r5T6y7U8i9O0pAsDf",
+      "out": "Adam a fini sa journée et revient vers la Centrale : arrivée prévue vers 17 h 45 (environ 22 min). Suivre le camion en direct : [lien]"
+    },
+    {
+      "why": "an invitation link",
+      "in": "Bienvenue dans l’équipe : https://mecanique-mobile-his.vercel.app/#invite=q8Zr0vYb1Kc2Xw3NdLp4Ms5Ju6Ht7Gf8",
+      "out": "Bienvenue dans l’équipe : [lien]"
+    },
+    {
+      "why": "a link pasted without its address",
+      "in": "le lien client.html#t=q8Zr0vYb1Kc2Xw3NdLp4Ms5Ju6Ht7Gf8 ne marche pas",
+      "out": "le lien [lien] ne marche pas"
+    },
+    {
+      "why": "a customer texts his number, street and postal code",
+      "in": "Bonjour, mon numéro est le 514-555-1234, je suis au 1234 rue Sherbrooke Est, Montréal H2L 1M2. Disponible jeudi matin.",
+      "out": "Bonjour, mon numéro est le [téléphone], je suis au [adresse], Montréal [code postal]. Disponible jeudi matin."
+    },
+    {
+      "why": "a number in brackets",
+      "in": "Appelez-moi au (514) 555-1234 svp",
+      "out": "Appelez-moi au [téléphone] svp"
+    },
+    {
+      "why": "an extension",
+      "in": "Mon bureau : 514.555.1234 poste 22",
+      "out": "Mon bureau : [téléphone]"
+    },
+    {
+      "why": "+1 and spaces",
+      "in": "Nouveau cell +1 438 555 0199",
+      "out": "Nouveau cell [téléphone]"
+    },
+    {
+      "why": "1- and dashes (Laval)",
+      "in": "Le numéro de ma femme : 1-450-555-0123",
+      "out": "Le numéro de ma femme : [téléphone]"
+    },
+    {
+      "why": "ten digits glued",
+      "in": "textez au 5145551234 merci",
+      "out": "textez au [téléphone] merci"
+    },
+    {
+      "why": "E.164",
+      "in": "from +15145551234",
+      "out": "from [téléphone]"
+    },
+    {
+      "why": "a local number of 7 digits",
+      "in": "Le concierge répond au 555-1234",
+      "out": "Le concierge répond au [téléphone]"
+    },
+    {
+      "why": "an e-mail",
+      "in": "Envoyez la facture à jean.tremblay+auto@gmail.com svp",
+      "out": "Envoyez la facture à [courriel] svp"
+    },
+    {
+      "why": "boul. with a comma",
+      "in": "Au travail : 4500, boul. Saint-Laurent, Montréal",
+      "out": "Au travail : [adresse], Montréal"
+    },
+    {
+      "why": "av. du",
+      "in": "Chez ma mère, 12 av. du Parc",
+      "out": "Chez ma mère, [adresse]"
+    },
+    {
+      "why": "ch. de la",
+      "in": "On est au 3 ch. de la Côte-Sainte-Catherine",
+      "out": "On est au [adresse]"
+    },
+    {
+      "why": "rang (the country)",
+      "in": "245 rang Saint-Joseph, Sainte-Julienne",
+      "out": "[adresse], Sainte-Julienne"
+    },
+    {
+      "why": "montée",
+      "in": "Garage au 88 montée Gagnon",
+      "out": "Garage au [adresse]"
+    },
+    {
+      "why": "place",
+      "in": "Je travaille au 7 place Ville-Marie",
+      "out": "Je travaille au [adresse]"
+    },
+    {
+      "why": "English street order",
+      "in": "I am at 1401 Main Street until 5",
+      "out": "I am at [adresse] until 5"
+    },
+    {
+      "why": "St. abbreviated",
+      "in": "Drop off at 55 Elm St. please",
+      "out": "Drop off at [adresse] please"
+    },
+    {
+      "why": "Road + direction",
+      "in": "We live at 900 Queen Road West",
+      "out": "We live at [adresse]"
+    },
+    {
+      "why": "an apartment alone",
+      "in": "C’est l’app 3, sonnez deux fois",
+      "out": "C’est l’[adresse], sonnez deux fois"
+    },
+    {
+      "why": "apt. with a letter",
+      "in": "apt. 12B au fond du stationnement",
+      "out": "[adresse] au fond du stationnement"
+    },
+    {
+      "why": "unit-civic with #",
+      "in": "Adresse : #3-1401 rue Legendre Ouest",
+      "out": "Adresse : [adresse]"
+    },
+    {
+      "why": "Montréal’s spoken form",
+      "in": "Je suis au 1234 Sherbrooke Est",
+      "out": "Je suis au [adresse]"
+    },
+    {
+      "why": "St-Laurent without a type",
+      "in": "Le garage du 4500 St-Laurent",
+      "out": "Le garage du [adresse]"
+    },
+    {
+      "why": "the street name stops before the day",
+      "in": "Je reste au 55 rue des Érables jeudi matin ça marche?",
+      "out": "Je reste au [adresse] jeudi matin ça marche?"
+    },
+    {
+      "why": "lower case typed by a customer",
+      "in": "je suis au 8200 boulevard taschereau brossard",
+      "out": "je suis au [adresse]"
+    },
+    {
+      "why": "postal codes in three forms",
+      "in": "H2X 1Y4, h3b4w8 et J7V-2K1",
+      "out": "[code postal], [code postal] et [code postal]"
+    },
+    {
+      "why": "a position, two ways",
+      "in": "Départ : 45.5312898, -73.6544639 (ou 45.50171,-73.56730)",
+      "out": "Départ : [position], [position] (ou [position],[position])"
+    },
+    {
+      "why": "a picture from GoHighLevel",
+      "in": "Voici la photo https://storage.googleapis.com/msgsndr/aB3dE/IMG_2034.jpg",
+      "out": "Voici la photo [lien]"
+    },
+    {
+      "why": "www",
+      "in": "Visitez www.garage-exemple.ca pour les heures",
+      "out": "Visitez [lien] pour les heures"
+    },
+    {
+      "why": "a JWT",
+      "in": "jeton eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjMifQ.abc123def456ghi789jkl012",
+      "out": "jeton [lien]"
+    },
+    {
+      "why": "a hex fingerprint",
+      "in": "empreinte 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+      "out": "empreinte [lien]"
+    },
+    {
+      "why": "a note of the team",
+      "in": "Client préfère qu’on appelle sa femme au 438 555-7788 avant 9 h",
+      "out": "Client préfère qu’on appelle sa femme au [téléphone] avant 9 h"
+    },
+    {
+      "why": "keep: oil, code, car",
+      "in": "Check engine P0420 sur une Civic 2012, huile 5W-30, 4,4 L",
+      "out": "Check engine P0420 sur une Civic 2012, huile 5W-30, 4,4 L"
+    },
+    {
+      "why": "keep: VINs",
+      "in": "NIV 1HGCM82633A004352 et 2HGFC2F59JH512345",
+      "out": "NIV 1HGCM82633A004352 et 2HGFC2F59JH512345"
+    },
+    {
+      "why": "keep: prices both languages",
+      "in": "Total 1 234,56 $ ou $1,234.56, TPS 5 % et TVQ 9,975 %",
+      "out": "Total 1 234,56 $ ou $1,234.56, TPS 5 % et TVQ 9,975 %"
+    },
+    {
+      "why": "keep: km and years",
+      "in": "150 000 km, 123456 km, depuis 2019",
+      "out": "150 000 km, 123456 km, depuis 2019"
+    },
+    {
+      "why": "keep: times and ISO dates",
+      "in": "à 14:02:33.1234, créé 2026-12-10T14:02:00.123456+00:00",
+      "out": "à 14:02:33.1234, créé 2026-12-10T14:02:00.123456+00:00"
+    },
+    {
+      "why": "keep: job and invoice numbers",
+      "in": "rendez-vous #1234, facture 2026-0142",
+      "out": "rendez-vous #1234, facture 2026-0142"
+    },
+    {
+      "why": "keep: a long city name",
+      "in": "à Saint-Jean-sur-Richelieu et Notre-Dame-de-l’Île-Perrot",
+      "out": "à Saint-Jean-sur-Richelieu et Notre-Dame-de-l’Île-Perrot"
+    },
+    {
+      "why": "keep: an id the model needs",
+      "in": "job_id 8f14e45f-ceea-467a-9b36-02d4c9d0f2a1",
+      "out": "job_id 8f14e45f-ceea-467a-9b36-02d4c9d0f2a1"
+    },
+    {
+      "why": "keep: horsepower and places",
+      "in": "un moteur de 400 ch, il reste 2 places jeudi",
+      "out": "un moteur de 400 ch, il reste 2 places jeudi"
+    },
+    {
+      "why": "keep: a door code",
+      "in": "Le code de la porte est 4512",
+      "out": "Le code de la porte est 4512"
+    },
+    {
+      "why": "keep: the postal area alone",
+      "in": "secteur H2X",
+      "out": "secteur H2X"
+    },
+    {
+      "why": "keep: a torque",
+      "in": "serrer à 108 N·m (80 lb-pi)",
+      "out": "serrer à 108 N·m (80 lb-pi)"
+    },
+    {
+      "why": "keep: one spot left",
+      "in": "il reste 1 place jeudi après-midi",
+      "out": "il reste 1 place jeudi après-midi"
+    },
+    {
+      "why": "a square with d’",
+      "in": "Bureau au 2 place d’Youville",
+      "out": "Bureau au [adresse]"
+    },
+    {
+      "why": "keep: plural streets",
+      "in": "c’est à 2 rues d’ici, 3 routes possibles",
+      "out": "c’est à 2 rues d’ici, 3 routes possibles"
+    },
+    {
+      "why": "keep: ids the model passes back, one starting with 8 digits (it read as a phone number before)",
+      "in": "job 94889266-adaa-48bd-b439-3c33375fdc64, client 1234abcd-0000-4000-8000-000000000001",
+      "out": "job 94889266-adaa-48bd-b439-3c33375fdc64, client 1234abcd-0000-4000-8000-000000000001"
+    },
+    {
+      "why": "a uuid inside a customer's link goes with the link",
+      "in": "Suivi : https://mecanique-mobile-his.vercel.app/client.html#suivi=94889266-adaa-48bd-b439-3c33375fdc64 merci",
+      "out": "Suivi : [lien] merci"
+    },
+    {
+      "why": "a phone number glued to an id is still a phone number",
+      "in": "rappelle au 514 555-1234 pour 94889266-adaa-48bd-b439-3c33375fdc64",
+      "out": "rappelle au [téléphone] pour 94889266-adaa-48bd-b439-3c33375fdc64"
+    }
+  ]
+}

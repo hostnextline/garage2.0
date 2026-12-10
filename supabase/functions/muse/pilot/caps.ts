@@ -1,0 +1,139 @@
+// The pilot's rules that need no database (contract §13, §21.5): the words that hand a text to a person (checked in code,
+// never by the model), a STOP-like message, the hours, the caps, the time budget of one run. The chats' strip (A) uses
+// `stopLike` too (§21.2: a STOP newest message gets no draft, only the STOP card).
+// Pure, no import: the app's unit tests read this file (src/shared/muse/chat/chat-server.test.ts). Owner: E7.
+
+/** why a text is left to a person (`muse_questions.reason` of a `handoff` run; the push and « Pilote automatique » say it) */
+export type HandOff =
+  | 'stop' | 'human' | 'move' | 'cancel' | 'complaint' | 'refund' | 'warranty' | 'insurance' | 'owed' | 'wrong_number'
+  | 'attachment' | 'no_position' | 'shared' | 'lint' | 'asked' | 'model' | 'book' | 'book_text';
+
+const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+/** STOP / ARRÊT / ARRET / UNSUBSCRIBE / DÉSABONNER, alone (case, accents, spaces and punctuation aside) */
+export function stopLike(words: string): boolean {
+  const w = fold(String(words ?? '')).replace(/[^a-z]+/g, '');
+  return w === 'stop' || w === 'arret' || w === 'unsubscribe' || w === 'desabonner';
+}
+
+/** the words of each hand-off, folded (no accents, lower case); the first that matches is the reason */
+const WORDS: [Exclude<HandOff, 'stop' | 'attachment' | 'no_position' | 'shared' | 'lint' | 'asked' | 'model' | 'book' | 'book_text'>, RegExp][] = [
+  ['wrong_number', /\b(?:mauvais numero|pas le bon numero|wrong number)\b/],
+  ['human', /\b(?:humain|human|quelqu ?un|someone|somebody|une vraie personne|real person|hassan)\b/],
+  ['cancel', /\b(?:annul\w*|cancel\w*)\b/],
+  ['move', /\b(?:deplac\w*|report\w*|reschedul\w*|changer? (?:de |mon |ma |le |la |l )?(?:rendez|rdv|heure|date|jour|plage)\w*|change (?:my |the )?(?:appointment|time|date|day)|autre (?:jour|date|heure|moment|plage)|another (?:day|date|time)|move (?:my|the|it)\b)/],
+  ['complaint', /\b(?:plainte\w*|plaindre|insatisf\w*|mecontent\w*|decu\w*|pas content\w*|pas satisf\w*|arnaque\w*|complain\w*|unhappy|not happy|disappointed|dissatisfied|scam\w*)\b/],
+  ['refund', /\b(?:rembours\w*|refund\w*|money back)\b/],
+  ['warranty', /\b(?:garanti\w*|warrant\w*|guarante\w*)\b/],
+  ['insurance', /\b(?:assuran\w*|assureur\w*|insurance|insurer)\b/],
+  // (never « due » nor « balance »: « my car is due for an oil change », « tire balance »)
+  ['owed', /\b(?:factur\w*|invoice\w*|payer|paye|paie|paiement\w*|payment\w*|pay|paid|solde|je (?:vous )?dois|owe|owed|owing)\b/]
+];
+
+/** the hand-off the newest inbound text asks for, in code (§21.5): STOP alone, a person asked for, a move / cancel /
+    complaint / refund / warranty / insurance / money owed, « mauvais numéro », an attachment; null = none */
+export function handOffOf(words: string, files: number): HandOff | null {
+  if (stopLike(words)) return 'stop';
+  if (files > 0) return 'attachment';
+  const w = fold(String(words ?? '')).replace(/['’]/g, ' ').replace(/\s+/g, ' ');
+  return WORDS.find(([, re]) => re.test(w))?.[0] ?? null;
+}
+
+/** the pilot's hours (`settings.muse.chat.auto.hours`): « HH:MM », days 0 = Sunday … 6 = Saturday */
+export interface Hours { from: string; to: string; days: number[] }
+const minuteOf = (hhmm: string) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(hhmm ?? '')); return m ? Number(m[1]) * 60 + Number(m[2]) : NaN; };
+/** is `now` inside the pilot's hours and days, in Montréal */
+export function inHours(now: Date, h: Hours): boolean {
+  const p = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(now);
+  const get = (t: string) => p.find((x) => x.type === t)?.value ?? '';
+  const day = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(get('weekday'));
+  const min = (Number(get('hour')) % 24) * 60 + Number(get('minute'));
+  const from = minuteOf(h.from), to = minuteOf(h.to);
+  return Array.isArray(h.days) && h.days.includes(day) && Number.isFinite(from) && Number.isFinite(to) && min >= from && min < to;
+}
+
+/** the caps (`settings.muse.chat.auto.caps`, §13) */
+export interface Caps { per_number_day: number; per_day: number; bookings_day: number; booking_per_customer_days: number }
+/** what the pilot did already: replies to this number in 24 h, replies today, bookings today, a booking of this customer
+    in the last `booking_per_customer_days` days */
+export interface Done { number_day: number; day: number; bookings_day: number; customer_booked: boolean }
+/** no reply at all past these (`capped`) */
+export function repliesCapped(d: Done, c: Caps): boolean {
+  return d.number_day >= c.per_number_day || d.day >= c.per_day;
+}
+/** may it book alone once more (the reply may still go, without the booking) */
+export function mayBookMore(d: Done, c: Caps): boolean {
+  return d.bookings_day < c.bookings_day && !d.customer_booked;
+}
+
+/* ———— what it answers ———— */
+
+/** it answers only an inbound of the last 30 min */
+export const FRESH_MS = 30 * 60_000;
+/** GoHighLevel's latest inbound, newer than the last outbound and < 30 min old (the conversation oldest first); null =
+    nothing to answer (`unverified`: a webhook GoHighLevel does not back up, an answer already given, an old text) */
+export function latestInbound<M extends { dir: 'in' | 'out'; at: string | null }>(messages: readonly M[], now = Date.now()): M | null {
+  const last = messages[messages.length - 1];
+  if (!last || last.dir !== 'in' || !last.at || now - Date.parse(last.at) > FRESH_MS) return null;
+  return last;
+}
+
+/* ———— the time of one run (§13, §21.5): ≤ 140 s from the wake, under the platform's 150 s kill ———— */
+export const RUN_MS = 140_000;
+/** the model never gets more than this */
+export const MODEL_MAX_MS = 60_000;
+/** less than this left is not worth a model call */
+export const MODEL_MIN_MS = 5_000;
+/** a text is started only with this much left (GoHighLevel's own SEND_MS, `_shared/ghl.ts`) */
+export const SEND_MS = 10_000;
+
+/** the model's time: min(60 s, 140 s − elapsed); 0 = no model call (nothing will be sent) */
+export function modelMs(elapsedMs: number): number {
+  const left = Math.min(MODEL_MAX_MS, RUN_MS - elapsedMs);
+  return left >= MODEL_MIN_MS ? left : 0;
+}
+/** may a text start now (it must end before the run's 140 s) */
+export function maySend(elapsedMs: number): boolean {
+  return RUN_MS - elapsedMs >= SEND_MS;
+}
+
+/* ———— `settings.muse.chat` (§14.1), every key with its default ———— */
+
+export type PilotMode = 'off' | 'shadow' | 'on';
+export interface AutoCfg {
+  mode: PilotMode; shadow_since: string | null; hours: Hours; wait_s: number; caps: Caps; budget_usd: number;
+  /** « Réserver seul » */
+  book: boolean;
+  /** the services it may book alone (ids); null = every service with a fixed price */
+  services: string[] | null;
+  sign: string;
+}
+export interface ChatCfg { draft_open: boolean; bot_staff: string | null; auto: AutoCfg }
+
+export const SIGN = "— Muse, l'assistant de H.I.S. Écrivez HUMAIN pour parler à quelqu'un.";
+const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {});
+const num = (v: unknown, d: number, min: number, max: number) => { const n = Number(v); return v != null && Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : d; };
+
+/** the chats' settings as stored, each missing or wrong key at its default (wait 0–60 s, the caps, 20 $ US…) */
+export function chatCfg(raw: unknown): ChatCfg {
+  const c = obj(raw), a = obj(c.auto), h = obj(a.hours), k = obj(a.caps);
+  const mode = a.mode === 'shadow' || a.mode === 'on' ? a.mode : 'off';
+  const days = Array.isArray(h.days) ? h.days.map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6) : [1, 2, 3, 4, 5, 6];
+  return {
+    draft_open: c.draft_open !== false,
+    bot_staff: typeof c.bot_staff === 'string' && c.bot_staff ? c.bot_staff : null,
+    auto: {
+      mode, shadow_since: typeof a.shadow_since === 'string' ? a.shadow_since : null,
+      hours: { from: typeof h.from === 'string' ? h.from : '08:00', to: typeof h.to === 'string' ? h.to : '20:00', days },
+      wait_s: num(a.wait_s, 60, 0, 60),
+      caps: {
+        per_number_day: num(k.per_number_day, 3, 0, 50), per_day: num(k.per_day, 30, 0, 500),
+        bookings_day: num(k.bookings_day, 6, 0, 50), booking_per_customer_days: num(k.booking_per_customer_days, 7, 0, 60)
+      },
+      budget_usd: num(a.budget_usd, 20, 0, 10000),
+      book: a.book !== false,
+      services: Array.isArray(a.services) ? a.services.filter((x): x is string => typeof x === 'string') : null,
+      sign: typeof a.sign === 'string' && a.sign.trim() ? a.sign.trim().slice(0, 200) : SIGN
+    }
+  };
+}

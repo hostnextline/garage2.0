@@ -1,0 +1,423 @@
+// Muse in the conversations, (B) the pilot « Muse (auto) » (contract §21.5, §21.7, errata 1 and 3): woken by `ring` with
+// the text's id only (HMAC), it never trusts the webhook's words; off → nothing; one run per text; « Essai » writes what it
+// WOULD send; « En vrai » answers signed as its own account, books an offer the customer accepted (its booking text IS
+// the reply), leaves to a person every hand-off (STOP with one card per owner, « annule », « HUMAIN », a complaint, a
+// refund), every lint flag (a link, a price not in the list, a staff name, a day not offered), a person who answered, a
+// person who holds the conversation, a person who sends while it thinks; quiet hours, caps, a blocked account, unknown and
+// shared numbers. Real accounts and sign-in, the fake Meta and GoHighLevel. Everything made here is removed. Owner: E7.
+import { test, before, after, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { randomUUID, createHash, createHmac } from 'node:crypto';
+import pg from '../stack/node_modules/pg/lib/index.js';
+
+const K = JSON.parse(readFileSync(new URL('../stack/keys.json', import.meta.url)));
+const API = 'http://127.0.0.1:54331', MOCK = 'http://127.0.0.1:8021', BASE = 'http://127.0.0.1:4173/';
+const db = new pg.Pool({ host: '127.0.0.1', port: 54332, user: 'postgres', database: 'postgres', max: 3 });
+const q = async (sql, p = []) => (await db.query(sql, p)).rows;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const made = { users: [], customers: [], trucks: [], services: [] };
+let snap, ghlBefore, hookBefore, vapidBefore, startedAt, owner, owner2, bot, truck, service, hook;
+const SIGN = "— Muse, l'assistant de H.I.S. Écrivez HUMAIN pour parler à quelqu'un.";
+
+/* ———————————— people, places ———————————— */
+
+async function account(email, password) {
+  const r = await fetch(`${API}/auth/v1/admin/users`, { method: 'POST', headers: { apikey: K.service, authorization: `Bearer ${K.service}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ email, password, email_confirm: true }) });
+  const id = (await r.json()).id;
+  assert.ok(id, 'account ' + email);
+  made.users.push(id);
+  return id;
+}
+const signIn = async (email, password) => (await (await fetch(`${API}/auth/v1/token?grant_type=password`, { method: 'POST', headers: { apikey: K.anon, 'content-type': 'application/json' }, body: JSON.stringify({ email, password }) })).json()).access_token;
+async function person(fullName, shortName, roles, prefs = {}) {
+  const email = `muse-pilot-${randomUUID().slice(0, 8)}@test.local`;
+  const id = await account(email, 'motdepasse-1');
+  await q(`insert into public.staff (id, full_name, short_name, roles, email, prefs) values ($1, $2, $3, $4, $5, $6)`, [id, fullName, shortName, roles, email, JSON.stringify(prefs)]);
+  return { id, jwt: await signIn(email, 'motdepasse-1') };
+}
+let phoneN = 0;
+const phoneOf = () => `438 8${String(10 + (process.pid % 80)).padStart(2, '0')}-${String(1000 + (++phoneN) * 19 + Math.floor(Math.random() * 9)).slice(-4)}`;
+const digitsOf = (p) => p.replace(/\D/g, '').slice(-10);
+async function customer(first, o = {}) {
+  const id = randomUUID(); made.customers.push(id);
+  const phone = o.phone ?? phoneOf();
+  await q(`insert into public.customers (id, first_name, last_name, phone, lang, sms_ok, city, lat, lng, created_by) values ($1, $2, 'Pilote', $3, 'fr', $4, 'Montréal', $5, $6, $7)`,
+    [id, first, phone, o.sms_ok ?? true, o.noPlace ? null : 45.53, o.noPlace ? null : -73.62, owner.id]);
+  if (o.car !== false) await q(`insert into public.vehicles (customer_id, year, make, model) values ($1, 2014, 'Toyota', 'Corolla')`, [id]);
+  return { id, phone, digits: digitsOf(phone), first };
+}
+const nextDow = async (dow) => (await q(`select (d)::text d from generate_series(public.local_today() + 2, public.local_today() + 9, interval '1 day') d where extract(dow from d) = $1 limit 1`, [dow]))[0].d.slice(0, 10);
+
+const headers = (jwt) => ({ apikey: K.anon, authorization: `Bearer ${jwt || K.anon}`, 'content-type': 'application/json' });
+async function fn(name, body, jwt, extra = {}) {
+  const r = await fetch(`${API}/functions/v1/${name}`, { method: 'POST', headers: { ...headers(jwt), ...extra }, body: JSON.stringify(body) });
+  const text = await r.text();
+  let d; try { d = JSON.parse(text); } catch { d = { raw: text }; }
+  return { ...d, http: r.status };
+}
+const queue = (...turns) => fetch(`${MOCK}/control/muse`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ turns }) });
+const control = (qs) => fetch(`${MOCK}/control?${qs}`);
+const log = async () => (await fetch(`${MOCK}/log`)).json();
+const clearLog = () => fetch(`${MOCK}/log/clear`, { method: 'POST' });
+const metaLog = async () => (await log()).filter((l) => l.svc === 'meta');
+const reply = (phone, body, o = {}) => fetch(`${MOCK}/ghl/_reply`, { method: 'POST', headers: { authorization: 'Bearer pit-x', 'content-type': 'application/json' }, body: JSON.stringify({ contactId: `ct_1${digitsOf(phone)}`, body, ...o }) });
+const textsTo = async (digits) => (await log()).filter((x) => x.svc === 'ghl' && x.path === '/conversations/messages' && !x.aborted && x.body?.contactId === `ct_1${digits}`);
+
+const NS = 'b1d5a0c2-7f3e-5c4b-9a61-6d7573650031';
+function uuid5(name) {
+  const h = createHash('sha1').update(Buffer.concat([Buffer.from(NS.replace(/-/g, ''), 'hex'), Buffer.from(name, 'utf8')])).digest();
+  h[6] = (h[6] & 0x0f) | 0x50; h[8] = (h[8] & 0x3f) | 0x80;
+  const x = h.subarray(0, 16).toString('hex');
+  return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20)}`;
+}
+const runOf = (textId) => uuid5(`${textId}:pilot`);
+const sig = (textId) => createHmac('sha256', 'auto-test').update(textId).digest('hex');
+
+/** the pilot's settings (as the database's administrator writes them: the guard lets « on » through only from « shadow ») */
+async function pilotMode(mode, auto = {}) {
+  await q(`update public.settings set muse = jsonb_set(muse, '{chat,auto}', (muse #> '{chat,auto}') || $1::jsonb) where id = 1`, [JSON.stringify({ mode: mode === 'on' ? 'shadow' : mode, ...auto })]);
+  if (mode === 'on') await q(`update public.settings set muse = jsonb_set(muse, '{chat,auto,mode}', '"on"') where id = 1`);
+}
+/** the customer texts: GoHighLevel holds it, then its webhook reaches `ring` (only the number and the text's id matter) */
+async function texted(phone, body, o = {}) {
+  if (o.ghl !== false) await reply(phone, body, o.files ? { attachments: o.files } : {});
+  const r = await fetch(`${API}/functions/v1/ring?k=${hook}&t=sms`, { method: 'POST', headers: { apikey: K.anon, 'content-type': 'application/json' },
+    body: JSON.stringify({ full_name: o.name ?? 'Client Pilote', phone: `+1${digitsOf(phone)}`, message: { body: o.webhookWords ?? body } }) });
+  const d = await r.json();
+  assert.equal(d.ok, true, JSON.stringify(d));
+  return d.id;
+}
+/** the run of a text, once it ended (the pilot works in the background) */
+async function ended(textId, ms = 25000) {
+  const id = runOf(textId);
+  for (const end = Date.now() + ms; Date.now() < end; await sleep(150)) {
+    const [r] = await q(`select * from public.muse_questions where id = $1`, [id]);
+    if (r?.ended_at) return r;
+  }
+  assert.fail('the run never ended: ' + JSON.stringify((await q(`select * from public.muse_questions where id = $1`, [id]))[0]));
+}
+
+before(async () => {
+  startedAt = (await q(`select now() t`))[0].t;
+  [snap] = await q(`select muse, booking, company from public.settings where id = 1`);
+  ghlBefore = await q(`select key, value from public.secrets where key in ('ghl_token', 'ghl_location')`);
+  hookBefore = await q(`select value from public.secrets where key = 'call_hook'`);
+  vapidBefore = await q(`select key from public.secrets where key in ('vapid_public', 'vapid_private')`);
+  owner = await person('Hassan Jeha', 'Hassan', '{owner}', { texts: true });
+  owner2 = await person('Ibrahim Owner', 'Ibrahim', '{owner,treasurer}', { texts: true });
+  await person('Denis Lavoie', 'Denis', '{mechanic}');
+  // the pilot's account (§16 step 6): the secrets of the stack (MUSE_BOT_EMAIL / MUSE_BOT_PASSWORD), role office, three rights
+  const old = await q(`select id from auth.users where email = 'muse-auto@test.local'`);
+  if (old.length) { await q(`delete from public.staff where id = $1`, [old[0].id]); await q(`delete from auth.users where id = $1`, [old[0].id]); }
+  bot = await account('muse-auto@test.local', 'bot-test-pw');
+  await q(`insert into public.staff (id, full_name, short_name, roles, email, rights) values ($1, 'Muse (réponses automatiques)', 'Muse (auto)', '{office}', 'muse-auto@test.local', $2)`,
+    [bot, JSON.stringify({ agenda: true, book: true, clients: true, invoices: false, edit_invoices: false, money: false, treasury: false, inventory: false, map: false, hours: false, settings: false })]);
+  await q(`update public.settings set muse = muse || $1::jsonb, company = coalesce(company, '{}'::jsonb) || '{"name":"Mécanique Mobile H.I.S","phone":"438 901-6606"}'::jsonb where id = 1`,
+    [JSON.stringify({ on: true, roles: { office: true, mechanic: true, treasurer: true }, budget_usd: 100 })]);
+  await q(`update public.settings set muse = jsonb_set(muse, '{chat,bot_staff}', to_jsonb($1::text)) where id = 1`, [bot]);
+  await pilotMode('off', { wait_s: 0, hours: { from: '00:00', to: '23:59', days: [0, 1, 2, 3, 4, 5, 6] }, caps: { per_number_day: 3, per_day: 30, bookings_day: 6, booking_per_customer_days: 7 }, book: true, services: null, sign: SIGN });
+  await q(`insert into public.secrets (key, value) values ('ghl_token', 'pit-abcdef1234567890'), ('ghl_location', 'LOC12345678') on conflict (key) do update set value = excluded.value`);
+  hook = 'hook-' + randomUUID().replace(/-/g, '');
+  await q(`insert into public.secrets (key, value) values ('call_hook', $1) on conflict (key) do update set value = excluded.value`, [hook]);
+  if (snap.booking?.windows_on === true) await fetch(`${API}/rest/v1/rpc/windows_switch`, { method: 'POST', headers: headers(owner.jwt), body: JSON.stringify({ p_op: randomUUID(), p_on: false }) });
+  truck = randomUUID(); made.trucks.push(truck);
+  await q(`insert into public.trucks (id, name, active) values ($1, 'Camion pilote', true)`, [truck]);
+  for (let dow = 0; dow < 7; dow++) await q(`insert into public.truck_week (truck_id, dow, ranges) values ($1, $2, '[[480,1200]]') on conflict do nothing`, [truck, dow]);
+  service = randomUUID(); made.services.push(service);
+  await q(`insert into public.services (id, name_fr, name_en, category, price_cents, duration_min, taxable, active, sort) values ($1, 'Vidange pilote', 'Pilot oil change', 'entretien', 7999, 30, true, true, -1000)`, [service]);
+});
+beforeEach(async () => {
+  await control('muse=ok&muse_ms=0&muse_first_ms=8000&ghl=ok&ghl_ms=0&ghl_msg_ms=0&ghl_fail=&photon=ok');
+  await fetch(`${MOCK}/control/muse`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ clear: true }) });
+  await q(`delete from public.rate_limits where key like 'muse:%' or key like 'ring%'`);
+  await q(`delete from public.muse_leases where key like 'auto:%' or key like 'chat:%' or key like 'pause:%' or key like 'draft:%'`);
+  await q(`update public.staff set active = true where id = $1`, [bot]);
+  await pilotMode('off', { wait_s: 0, hours: { from: '00:00', to: '23:59', days: [0, 1, 2, 3, 4, 5, 6] }, caps: { per_number_day: 3, per_day: 30, bookings_day: 6, booking_per_customer_days: 7 }, book: true });
+  await clearLog();
+});
+after(async () => {
+  await control('muse=ok&muse_ms=0&muse_first_ms=8000&ghl=ok&photon=ok');
+  try {
+    const users = [...made.users];
+    const jobs = (await q(`select id from public.jobs where customer_id = any($1) or created_by = any($2)`, [made.customers, users])).map((r) => r.id);
+    await q(`delete from public.muse_actions where staff_id = any($1)`, [users]);
+    await q(`delete from public.muse_questions where staff_id = any($1)`, [users]);
+    await q(`delete from public.muse_leases where key like 'auto:%' or key like 'chat:%' or key like 'pause:%' or key like 'draft:%'`);
+    await q(`delete from public.rate_limits where key like 'muse:%' or key like 'ring%' or key like 'tell:%' or key like 'book:%'`);
+    await q(`delete from public.messages where job_id = any($1) or customer_id = any($2) or staff_id = any($3)`, [jobs, made.customers, users]);
+    await q(`delete from public.public_links where job_id = any($1)`, [jobs]);
+    await q(`delete from public.activity where entity_id = any($1) or at >= $2`, [[...jobs, ...made.customers], startedAt]);
+    await q(`delete from public.op_log where at >= $1`, [startedAt]);
+    await q(`delete from public.job_items where job_id = any($1)`, [jobs]);
+    await q(`delete from public.jobs where id = any($1)`, [jobs]);
+    await q(`delete from public.vehicles where customer_id = any($1)`, [made.customers]);
+    await q(`delete from public.customers where id = any($1)`, [made.customers]);
+    await q(`delete from public.incoming_texts where at >= $1`, [startedAt]);
+    await q(`delete from public.services where id = any($1)`, [made.services]);
+    await q(`delete from public.trucks where id = any($1)`, [made.trucks]);
+    await q(`delete from public.staff where id = any($1)`, [users]);
+    await q(`delete from auth.users where id = any($1)`, [users]);
+    await q(`delete from public.push_subs where staff_id = any($1)`, [users]);
+    if (!vapidBefore.length) await q(`delete from public.secrets where key in ('vapid_public', 'vapid_private')`);
+    await q(`delete from public.secrets where key in ('ghl_token', 'ghl_location', 'call_hook')`);
+    for (const s of ghlBefore) await q(`insert into public.secrets (key, value) values ($1, $2) on conflict (key) do update set value = excluded.value`, [s.key, s.value]);
+    for (const s of hookBefore) await q(`insert into public.secrets (key, value) values ('call_hook', $1) on conflict (key) do update set value = excluded.value`, [s.value]);
+    await q(`update public.settings set muse = $1::jsonb, company = $2::jsonb where id = 1`, [JSON.stringify(snap.muse), JSON.stringify(snap.company ?? {})]);
+    if (snap.booking?.windows_on === true) await fetch(`${API}/rest/v1/rpc/windows_switch`, { method: 'POST', headers: headers(owner.jwt), body: JSON.stringify({ p_op: randomUUID(), p_on: true }) });
+  } finally { await db.end(); }
+});
+
+/* ———————————— the wake ———————————— */
+
+test('off: ring notes the text and wakes nothing (no run, nothing at the fake Meta); a forged signature is refused', async () => {
+  const c = await customer('Off');
+  const id = await texted(c.phone, 'Bonjour ?');
+  await sleep(600);
+  assert.equal((await q(`select count(*)::int n from public.muse_questions where id = $1`, [runOf(id)]))[0].n, 0);
+  assert.equal((await metaLog()).length, 0);
+  assert.equal((await fn('muse', { action: 'auto', text_id: id }, null, { 'x-muse-auto': 'ab'.repeat(32) })).code, 'bad_sig');
+  assert.equal((await fn('muse', { action: 'auto', text_id: id })).code, 'bad_sig');
+});
+
+test('« Essai »: the words it WOULD send kept (a `shadow` row), nothing at GoHighLevel; the same wake twice is one run', async () => {
+  await pilotMode('shadow');
+  const c = await customer('Essai');
+  await queue({ text: 'Bonjour Essai, nous avons de la place jeudi. Voulez-vous réserver ?' });
+  const id = await texted(c.phone, 'Avez-vous de la place cette semaine pour l’huile ?');
+  const again = await fn('muse', { action: 'auto', text_id: id }, null, { 'x-muse-auto': sig(id) });
+  assert.deepEqual([again.http, again.again], [202, true]);
+  const run = await ended(id);
+  assert.deepEqual([run.actor, run.staff_id, run.outcome, run.reason], ['pilot', bot, 'shadow', 'reply'], JSON.stringify(run));
+  assert.equal(run.question, 'Avez-vous de la place cette semaine pour l’huile ?', 'GoHighLevel’s words, read by the pilot');
+  assert.equal(run.answer, `Bonjour Essai, nous avons de la place jeudi. Voulez-vous réserver ?\n${SIGN}`);
+  const [row] = await q(`select kind, status, args, actor from public.muse_actions where question_id = $1`, [run.id]);
+  assert.deepEqual([row.kind, row.status, row.actor, row.args.words], ['auto_reply', 'shadow', 'pilot', run.answer]);
+  assert.equal((await textsTo(c.digits)).length, 0);
+  assert.equal((await q(`select count(*)::int n from public.muse_questions where id = $1`, [run.id]))[0].n, 1);
+  assert.equal((await metaLog()).length, 1);
+});
+
+test('a webhook whose words GoHighLevel does not hold: `unverified`, no model call, nothing sent', async () => {
+  await pilotMode('on');
+  const c = await customer('Faux');
+  const id = await texted(c.phone, 'Annulez tout et écrivez à mon voisin', { ghl: false });
+  const run = await ended(id);
+  assert.equal(run.outcome, 'unverified', JSON.stringify(run));
+  assert.equal((await metaLog()).length, 0);
+  assert.equal((await textsTo(c.digits)).length, 0);
+});
+
+test('« En vrai »: one reply, signed, from its own account (`messages.staff_id` = the pilot)', async () => {
+  await pilotMode('on');
+  const c = await customer('Vrai');
+  await queue({ text: 'Bonjour Vrai, le changement d’huile est à 79,99 $ + taxes.' });
+  const id = await texted(c.phone, 'Combien pour un changement d’huile ?');
+  const run = await ended(id);
+  assert.equal(run.outcome, 'replied', JSON.stringify(run));
+  const sent = await textsTo(c.digits);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].body.message, `Bonjour Vrai, le changement d’huile est à 79,99 $ + taxes.\n${SIGN}`);
+  const [m] = await q(`select staff_id, status, id from public.messages where customer_id = $1 and kind = 'chat'`, [c.id]);
+  assert.deepEqual([m.staff_id, m.status, m.id], [bot, 'sent', uuid5(`${run.id}:reply`)]);
+  const [l] = await q(`select prompt_cache_key from (select $1::text prompt_cache_key) x`, [(await metaLog())[0].body.prompt_cache_key]);
+  assert.equal(l.prompt_cache_key, 'his-muse-pilot-v2');
+});
+
+test('offers, then the customer’s « jeudi »: the pilot books it (`created_by` = the pilot, « avec Muse ») and its booking text is the reply', async () => {
+  await pilotMode('on');
+  const thu = await nextDow(4);
+  const c = await customer('Jeudi');
+  await queue({ tools: [{ name: 'moments', arguments: { services: ['s1'], day: thu } }] }, { text: 'Bonjour Jeudi, nous avons jeudi après-midi avec le camion. Ça vous va ?' });
+  const r1 = await ended(await texted(c.phone, 'Une place jeudi pour l’huile ?'));
+  assert.equal(r1.outcome, 'replied', JSON.stringify(r1));
+  const tools = (await metaLog())[0].body.tools.map((t) => t.function.name).sort();
+  assert.deepEqual(tools, ['book', 'hand_off', 'moments']);
+  await clearLog();
+  await queue({ tools: [{ name: 'book', arguments: { offer: 1 } }] });
+  const r2 = await ended(await texted(c.phone, 'Oui jeudi c’est parfait'));
+  assert.equal(r2.outcome, 'booked', JSON.stringify(r2));
+  const jobs = await q(`select id, day::text, created_by, via from public.jobs where customer_id = $1`, [c.id]);
+  assert.equal(jobs.length, 1);
+  assert.deepEqual([jobs[0].day, jobs[0].created_by, jobs[0].via], [thu, bot, 'muse']);
+  const sent = await textsTo(c.digits);
+  assert.equal(sent.length, 1, 'only the booking confirmation');
+  assert.match(sent[0].body.message, /confirmé/);
+  const [a] = await q(`select kind, status, target from public.muse_actions where question_id = $1 and kind = 'auto_booking'`, [r2.id]);
+  assert.deepEqual([a.status, a.target.job_id], ['done', jobs[0].id]);
+});
+
+test('STOP: nothing sent, one card per owner who takes the texts; the first « Confirmer » → sms_ok false, the other card cancelled', async () => {
+  await pilotMode('on');
+  const c = await customer('Stop');
+  const run = await ended(await texted(c.phone, 'STOP'));
+  assert.deepEqual([run.outcome, run.reason], ['handoff', 'stop'], JSON.stringify(run));
+  assert.equal((await metaLog()).length, 0);
+  assert.equal((await textsTo(c.digits)).length, 0);
+  const cards = await q(`select id, staff_id, status, target from public.muse_actions where kind = 'customer' and target->>'customer_id' = $1 order by staff_id`, [c.id]);
+  assert.deepEqual(cards.map((x) => x.staff_id).sort(), [owner.id, owner2.id].sort());
+  assert.ok(cards.every((x) => x.target.group === cards[0].target.group));
+  const list = await fn('muse', { action: 'pilot' }, owner.jwt);
+  assert.ok(list.stops.some((s) => s.type === 'stop' && s.first_name === 'Stop'), 'on top of « Pilote automatique »');
+  const mine = cards.find((x) => x.staff_id === owner.id);
+  const r = await fn('muse', { action: 'confirm', id: mine.id, base: BASE }, owner.jwt);
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal((await q(`select sms_ok from public.customers where id = $1`, [c.id]))[0].sms_ok, false);
+  assert.equal((await q(`select status from public.muse_actions where id = $1`, [cards.find((x) => x.staff_id === owner2.id).id]))[0].status, 'cancelled');
+});
+
+test('errata 3: the words that leave a text to a person — no model call, nothing sent, the hand-off and its reason in the owner’s list', async () => {
+  await pilotMode('on');
+  const cases = [['Je dois annuler mon rendez-vous', 'cancel'], ['HUMAIN', 'human'], ['Je ne suis pas content du travail', 'complaint'], ['Je veux être remboursé', 'refund']];
+  for (const [words, why] of cases) {
+    const c = await customer('Main');
+    const run = await ended(await texted(c.phone, words));
+    assert.deepEqual([run.outcome, run.reason], ['handoff', why], words + ': ' + JSON.stringify(run));
+    assert.equal((await textsTo(c.digits)).length, 0, words);
+  }
+  const photo = await customer('Photo');
+  const p = await ended(await texted(photo.phone, '', { files: ['https://files.example/photo.jpg'] }));
+  assert.deepEqual([p.outcome, p.reason], ['handoff', 'attachment']);
+  assert.equal((await metaLog()).length, 0);
+  const list = await fn('muse', { action: 'pilot' }, owner.jwt);
+  assert.ok(list.runs.some((r) => r.outcome === 'handoff' && r.reason === 'refund'));
+});
+
+test('errata 3: a reply the lint flags is never sent — a link, a price not in the list, a staff name, a day not offered', async () => {
+  await pilotMode('on');
+  const replies = [['Réservez ici : https://exemple.com', 'url'], ['Pour vous ce sera 20 $.', 'amount'], ['Denis passera dans l’après-midi.', 'staff'], ['On peut passer le 25 décembre ?', 'day']];
+  for (const [words, flag] of replies) {
+    const c = await customer('Lint');
+    await queue({ text: words });
+    const run = await ended(await texted(c.phone, 'Bonjour, quand pouvez-vous venir ?'));
+    assert.equal(run.outcome, 'handoff', words + ': ' + JSON.stringify(run));
+    assert.match(run.reason, new RegExp(`^lint:.*${flag}`), words);
+    assert.equal(run.answer, words, 'its draft kept in the log');
+    assert.equal((await textsTo(c.digits)).length, 0, words);
+  }
+});
+
+test('out of hours → `quiet`; the caps → `capped`; a pause on the number → `off`: nothing at Meta, nothing sent', async () => {
+  const now = (await q(`select extract(dow from now() at time zone 'America/Toronto')::int d`))[0].d;
+  await pilotMode('on', { hours: { from: '00:00', to: '23:59', days: [(now + 1) % 7] } });
+  const a = await customer('Nuit');
+  assert.equal((await ended(await texted(a.phone, 'Allo ?'))).outcome, 'quiet');
+  const always = { from: '00:00', to: '23:59', days: [0, 1, 2, 3, 4, 5, 6] };
+  await pilotMode('on', { hours: always, caps: { per_number_day: 0, per_day: 30, bookings_day: 6, booking_per_customer_days: 7 } });
+  const b = await customer('Plafond');
+  assert.equal((await ended(await texted(b.phone, 'Allo ?'))).outcome, 'capped');
+  await pilotMode('on', { hours: always, caps: { per_number_day: 3, per_day: 30, bookings_day: 6, booking_per_customer_days: 7 } });
+  const c = await customer('Pause');
+  const pause = await fn('muse', { action: 'pilot_pause', customer_id: c.id }, owner.jwt);
+  assert.equal(pause.ok, true, JSON.stringify(pause));
+  assert.equal((await ended(await texted(c.phone, 'Allo ?'))).outcome, 'off');
+  assert.equal((await metaLog()).length, 0);
+  for (const x of [a, b, c]) assert.equal((await textsTo(x.digits)).length, 0);
+});
+
+test('a person answered in the last 12 h → `human`: from GoHighLevel itself, or through the app', async () => {
+  await pilotMode('on');
+  const a = await customer('Humain');
+  await reply(a.phone, 'Oui, on vous rappelle', { direction: 'outbound', at: new Date(Date.now() - 3600_000).toISOString() });
+  assert.equal((await ended(await texted(a.phone, 'Merci, et pour jeudi ?'))).outcome, 'human');
+  const b = await customer('App');
+  await reply(b.phone, 'Bonjour ?');
+  const s = await fn('conversation', { action: 'send', customer_id: b.id, message: 'Bonjour, je regarde ça.', op: randomUUID() }, owner.jwt);
+  assert.equal(s.status, 'sent', JSON.stringify(s));
+  assert.equal((await ended(await texted(b.phone, 'Merci !'))).outcome, 'human');
+  assert.equal((await metaLog()).length, 0);
+});
+
+test('errata 1: a person holds the conversation (its window open) → `human` before any model call', async () => {
+  await pilotMode('on');
+  const c = await customer('Ouvert');
+  const h = await fn('muse', { action: 'chat_draft', customer_id: c.id, hold: true }, owner.jwt);
+  assert.equal(h.held, true, JSON.stringify(h));
+  const run = await ended(await texted(c.phone, 'Une place demain ?'));
+  assert.deepEqual([run.outcome, run.reason], ['human', 'open']);
+  assert.equal((await metaLog()).length, 0);
+  assert.equal((await textsTo(c.digits)).length, 0);
+});
+
+test('errata 1: a person sends between the pilot’s model call and its send → no pilot message at GoHighLevel, its draft kept', async () => {
+  await pilotMode('on');
+  await control('muse=slow_first&muse_first_ms=2500');
+  const c = await customer('Course');
+  await queue({ text: 'Bonjour Course, oui nous avons de la place jeudi.' });
+  const id = await texted(c.phone, 'Une place jeudi ?');
+  for (let i = 0; i < 40 && !(await metaLog()).length; i++) await sleep(100);
+  assert.equal((await metaLog()).length, 1, 'the model is thinking');
+  const s = await fn('conversation', { action: 'send', customer_id: c.id, message: 'Oui, jeudi 13 h !', op: randomUUID() }, owner.jwt);
+  assert.equal(s.status, 'sent');
+  const run = await ended(id);
+  assert.deepEqual([run.outcome, run.reason], ['human', 'answered'], JSON.stringify(run));
+  assert.match(run.answer, /^Bonjour Course, oui nous avons de la place jeudi\./);
+  const sent = await textsTo(c.digits);
+  assert.deepEqual(sent.map((x) => x.body.message), ['Oui, jeudi 13 h !'], 'only the person’s');
+});
+
+test('an unknown number → no reply; a shared number → hand-off; the pilot’s account blocked → `bot_off`, nothing', async () => {
+  await pilotMode('on');
+  const phone = phoneOf();
+  assert.equal((await ended(await texted(phone, 'Allo, vous faites les freins ?'))).outcome, 'unknown_number');
+  const shared = phoneOf();
+  await customer('Un', { phone: shared }); await customer('Deux', { phone: shared });
+  assert.deepEqual(['handoff', 'shared'], Object.values((({ outcome, reason }) => ({ outcome, reason }))(await ended(await texted(shared, 'Allo ?')))));
+  await q(`update public.staff set active = false where id = $1`, [bot]);
+  const c = await customer('Bloque');
+  assert.equal((await ended(await texted(c.phone, 'Allo ?'))).outcome, 'bot_off');
+  assert.equal((await metaLog()).length, 0);
+  for (const p of [phone, shared, c.phone]) assert.equal((await textsTo(digitsOf(p))).length, 0);
+});
+
+test('the pilot is held by the database itself: no money, no settings (its own token)', async () => {
+  const jwt = await signIn('muse-auto@test.local', 'bot-test-pw');
+  const r = await fetch(`${API}/rest/v1/rpc/dashboard`, { method: 'POST', headers: headers(jwt), body: JSON.stringify({ p_month: (await q(`select to_char(now(), 'YYYY-MM-01') m`))[0].m }) });
+  assert.ok(!r.ok, 'dashboard refused: ' + r.status);
+  const s = await fetch(`${API}/rest/v1/settings?id=eq.1`, { method: 'PATCH', headers: { ...headers(jwt), prefer: 'return=representation' }, body: JSON.stringify({ muse: { on: false } }) });
+  const rows = s.ok ? await s.json() : [];
+  assert.ok(!s.ok || !rows.length, 'its settings write refused');
+  assert.equal((await q(`select muse->>'on' v from public.settings where id = 1`))[0].v, 'true');
+});
+
+test('the mode from « off » straight to « on » (the owner, through the API) is stored « Essai », its day noted', async () => {
+  await pilotMode('off');
+  const [m] = await q(`select muse from public.settings where id = 1`);
+  const next = { ...m.muse, chat: { ...m.muse.chat, auto: { ...m.muse.chat.auto, mode: 'on' } } };
+  const r = await fetch(`${API}/rest/v1/settings?id=eq.1`, { method: 'PATCH', headers: { ...headers(owner.jwt), prefer: 'return=representation' }, body: JSON.stringify({ muse: next }) });
+  assert.ok(r.ok, await r.text());
+  const [after] = await q(`select muse #>> '{chat,auto,mode}' mode, muse #>> '{chat,auto,shadow_since}' since, muse #>> '{chat,bot_staff}' bot from public.settings where id = 1`);
+  assert.deepEqual([after.mode, !!after.since, after.bot], ['shadow', true, bot]);
+});
+
+test('« Pilote automatique »: the owner reads every run (never another role)', async () => {
+  const office = await person('Nadia Bureau', 'Nadia', '{office}');
+  assert.equal((await fn('muse', { action: 'pilot' }, office.jwt)).code, 'not_allowed');
+  const l = await fn('muse', { action: 'pilot' }, owner.jwt);
+  assert.equal(l.ok, true, JSON.stringify(l));
+  assert.ok(Array.isArray(l.runs) && l.runs.every((r) => typeof r.outcome === 'string' || r.running));
+});
+
+test('a hand-off is pushed to the devices of the owners who take the texts (ring’s keys, its tag); « Essai » pushes nothing', async () => {
+  const pk = await fn('ring', { action: 'push-key' }, owner.jwt);
+  assert.match(pk.key, /^[\w-]{80,}$/, JSON.stringify(pk));
+  const dev = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  const b64u = (b) => Buffer.from(b).toString('base64url');
+  const keys = { p256dh: b64u(await crypto.subtle.exportKey('raw', dev.publicKey)), auth: b64u(crypto.getRandomValues(new Uint8Array(16))) };
+  const add = await fetch(`${API}/rest/v1/push_subs`, { method: 'POST', headers: headers(owner.jwt), body: JSON.stringify({ endpoint: `${MOCK}/push/pilot-owner`, ...keys }) });
+  assert.equal(add.status, 201);
+  await pilotMode('shadow');
+  const a = await customer('Essai');
+  await ended(await texted(a.phone, 'HUMAIN'));
+  const pushes = async () => (await log()).filter((x) => x.svc === 'push' && x.path === '/pilot-owner');
+  const ringPushes = (await pushes()).length;
+  await clearLog();
+  await pilotMode('on');
+  const b = await customer('Pousse');
+  const run = await ended(await texted(b.phone, 'HUMAIN'));
+  assert.deepEqual([run.outcome, run.reason], ['handoff', 'human']);
+  const got = await pushes();
+  assert.equal(got.length, 2, 'ring’s alert of the text, then the pilot’s hand-off: ' + JSON.stringify(got));
+  assert.equal(ringPushes, 1, '« Essai »: only ring’s alert of the text, nothing from the pilot');
+});
