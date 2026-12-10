@@ -47,7 +47,7 @@ import at each `npm test` (« The architecture test », below).
 | `src/i18n` | the dictionaries | each other only; read by `lib/i18n.ts` and `client/i18n.ts` |
 
 Rank of the shared concepts (a shared module imports only lower ranks): sign 0, look 0, export 0, app 0, places 1,
-map 2, charts 2, vehicles 3, customers 4, stock 4, moment 5, jobs 6, invoices 7, guide 8.
+map 2, charts 2, vehicles 3, customers 4, stock 4, moment 5, jobs 6, invoices 7, guide 8, muse 9.
 
 ```
 src/
@@ -77,7 +77,8 @@ src/
   ui/                   the design kit (import from '../../ui'); ContextMenu (right-click / long press), hooks, backdrops
                         (the H.I.S pictures); styles/ (tokens, base, components, menu)
   services/             theme (the look), backdrop (my photo behind the glass), position (shared during the day), push (the
-                        alert while the app is closed), bubbles (what 🤖, « Appel entrant » and « Texto entrant » share),
+                        alert while the app is closed), bubbles (what ✨ Muse, « Appel entrant » and « Texto entrant » share:
+                        museOpen / setMuseOpen, museState, museCovers, textInView),
                         roadsSweep (« Vraies routes »: the trips left, measured in the background by the owner's or the
                         office's app), tripRefresh (the driver's phone asks the arrival time again while it drives)
   shared/               one folder per concept (rank):
@@ -97,10 +98,13 @@ src/
                         Attachments, texts, conversation.css
     stock/ (4)          needsView (NeedsCard), inventory.css
     moment/ (5)         BlockPicker, WindowPicker, PickGrid, PickList, MomentMap, DayRoute, RoutePreview, ServicePicker,
-                        notify, preview, useDayWindows, roadNote (the words while a road is not drawn), parts
-                        (RoadsBanner: « mesure en cours » / « pas encore mesurées »), booking.css
+                        notify (+ showNotifyOutcome: a text's outcome without the toasts, for a Muse card), preview,
+                        useDayWindows, roadNote (the words while a road is not drawn), parts (RoadsBanner: « mesure en
+                        cours » / « pas encore mesurées »), RouteInline (in RoutePreview: a card's map) and RouteListsInline
+                        (« Avant » / « Après » of a day's order; an area's pin without minutes), booking.css
     jobs/ (6)           JobTicket, CarFirst, CarCheckSheet, CarHistory, PartsSheet, StepButton, TextOutcome, flow, parts,
-                        select, bookedBy, carWords, vinStep, jobs.css; « Déplacer »: MoveSheet (the one move sheet: the job
+                        select, bookedBy (« Réservé par Hassan avec Muse », the pilot's own account alone), carWords,
+                        vinStep, jobs.css; « Déplacer »: MoveSheet (the one move sheet: the job
                         screen's, and in place through MoveHost: openMove(id), mounted by the Carte, Vue d'ensemble and
                         Aujourd'hui; `fromList`: the message 6 s with « Voir », a move kept on the phone asks « Texter … ? » once sent,
                         window mode opens on the stop's day), moving (mayMove: booked + « Réserver » + no move waiting;
@@ -114,8 +118,14 @@ src/
     invoices/ (7)       InvoicePanel, PaySheet, Lines, send, share, pdf, usePdf, useDraft, select, invoices.css; the Coffre
                         sheet (CoffreHost, CoffreSheet, coffre.css)
     guide/ (8)          GuideCard, TourOverlay, tour, tour-steps, checklist, guide-data, words, guide.css
+    muse/ (9)           ✨ Muse's app side shared by the panel, Réglages and the conversations: events (copy of the
+                        server's, byte for byte), cardTypes (copy of muse/cards.ts), api (the cards' buttons: confirm, pick,
+                        revise, cancel, undo, proposal, usage), cards/ (MuseCard draws any card: ActionCard, BookingCard,
+                        MomentsCard, OrderCard, WhoCard, SettingCard, RequestCard, StopCard, ShowCard, DayMapCard; useCard,
+                        state, words, CardMap, PlaceField, SmsLine), cards.css; chat/ (ReplyStrip: Muse inside a customer's
+                        conversation; api; PilotSettings: « Pilote automatique » in Réglages → Muse; chat.css)
   features/<section>/   the screens of a section and their private parts: account, agenda, auth, booking, coffre,
-                        conversation, customers, dashboard, guide, hermes, hours, info, inventory, invoices, jobs, map, oil,
+                        conversation, customers, dashboard, guide, hours, info, inventory, invoices, jobs, map, muse, oil,
                         overview, quotes, settings, team, timesheet, today, treasury
   app/                  the frame: App, Shell (bars, menu, banners), routes (every address), nav (the menu), « Plus » (more,
                         MoreScreen)
@@ -124,8 +134,9 @@ src/
   i18n/fr|en/<section>.ts   one dictionary file per section
 supabase/migrations     the database: tables, rights, planner, money rules (the truth — read it)
 supabase/functions      server functions: notify, enroute (a job's trip; return / return_end: the way back to the start), client, book, stripe, vin, team, conversation, backup,
-                        drive (« Vraies routes »: warm, sweep, status); _shared/roads.ts (the measuring, for drive and
-                        book), _shared/tomtom.ts (TomTom on the server: « Je pars »'s route, the Matrix requests)
+                        drive (« Vraies routes »: warm, sweep, status), ring, recon, muse (✨ Muse, Part 31: section
+                        « Muse » below); _shared/roads.ts (the measuring, for drive and book), _shared/tomtom.ts (TomTom
+                        on the server: « Je pars »'s route, the Matrix requests)
 ```
 
 Where new code goes:
@@ -463,6 +474,83 @@ REARRANGE.md of the work folder; CLAUDE.md « Things to know » says what it doe
   `tests/api/textos-journee.test.mjs`; end to end `tests/e2e/reorganiser.test.cjs` (+ `reorganiser.helpers.cjs`: a mouse
   drag, a finger through the DevTools protocol, the save, the oracle) and the steps it changed in `deplacer`, `plages`,
   `routes` (4a).
+
+## ✨ Muse (Part 31) — the assistant of the app
+
+The law is the contract of the work folder (`muse/CONTRACT.md` v2 + `ERRATA-v2.md`). Muse replaces 🤖 Hermes (removed:
+its function, its screens, its words; its table goes with `20261210000200_sans_hermes.sql`, applied last on live with
+Hassan's go). Muse answers on the server, as the person who asks, with exactly that person's rights, and changes NOTHING
+without a tap: a change is a card, « Confirmer » runs it.
+
+**The function `muse`** (`supabase/functions/muse/`, `verify_jwt` off). One request = one action (`handler.ts`):
+
+| Actions | Module | What |
+|---|---|---|
+| `ask` (SSE), `stop` | `loop.ts` | the checks in order (who, Muse on and the role, the question ≤ 4000, ≤ 3 JPEG photos, brakes, the month's budget, one question at a time: lease `q:<staff>`), then ≤ 8 rounds with Meta (Chat Completions, `MUSE_BASE`, `MUSE_KEY`), tools 4 at a time, the limits (24 calls, 120 000 characters, 5 proposals, 0.50 $ US, 140 s → `cut`), « Arrêter » = `stop_at` read every 2 s |
+| `thread`, `log`, `actions`, `usage` | `history.ts` | the person's own conversation (last 20, cards drawn again); the owner's « Questions de l'équipe » (100 a page, the admin's `private` rows to him only); the month's spend |
+| `confirm`, `pick`, `revise`, `cancel`, `undo`, `proposal` | `actions.ts` | the cards' buttons: claim once (`muse_claim`), re-check the switches and the gates, the basis, then each step with its own op `opOf(proposal, step)` (UUID v5, `ops.ts`), as the person with the audit headers (`db.ts`: `x-his-via: muse`, `x-his-muse-action`) |
+| `chat_draft` (+ `hold`), `chat_sent`, `chat_ignore`, `pilot_pause` | `chat/draft.ts` | a reply drafted when a person OPENS a customer's conversation (`chat/profile.ts`: the least-privilege profile; `chat/lint.ts`; `chat/who.ts`: « C'est qui ? ») |
+| `auto`, `pilot` | `pilot/run.ts` | the autopilot (built, OFF): woken by `ring` with the text's id and an HMAC (`MUSE_AUTO_SECRET`), signs in as « Muse (auto) » (`pilot/bot.ts`), « Essai » first; `pilot/caps.ts` (hand-off words, hours, caps, time), `pilot/push.ts` |
+| `requests`, `request_note` | `tools/admin/requests.ts` | « Demandes de changement » (the admin only) |
+
+Pure modules (no value import, read by the unit tests): `meta.ts` (the request body, the stream reader of Meta's real
+chunks, retries), `cost.ts` (micro-dollars from Meta's `usage`), `prompt.ts` (the rules first, then now / person /
+screen), `packs.ts` (≤ 16 tools a request, whole packs: the core 6, then the admin's plain back-office words (him only), the
+question's words, the generic verbs (« ajoute »…), the screen's pack last; `more_tools` adds one next round), `scrub.ts`, `columns.ts`, `taint.ts`, `tools/gates.ts`,
+`chat/lint.ts`, `pilot/caps.ts`, `ops.ts`, `words.ts`. What reaches Meta: each tool's `model` part only (`card` goes to the
+app), cut to `columns.ts`' lists, walked by `scrub.ts` (numbers, e-mails, streets, postal codes, positions, links, tokens →
+« [téléphone] », « [adresse] »…; uuids kept: the model passes them back), and marked tainted by any free text the person
+did not write (`taint.ts`: then at most one proposal, on a target the person named, never certain kinds). Tools:
+`tools/read/*` (19 reading tools), `tools/app.ts` (`open_screen`, `show`: the server builds the `#/…` address, the app's
+`nav.ts` checks it again), `tools/act/*` (the `propose_*` kinds), `tools/book/{moments,area}.ts` (`suggest_moments`; an
+area's point: our customers' median, else Photon with the area's words only), `tools/admin/{health,settings,requests}.ts`
+(Hassan's account only: `settings.muse.admin_staff`, set by SQL at release).
+
+**The stream** (`events.ts`, copy `src/shared/muse/events.ts`, compared byte for byte by a test): `start {qid, session}`,
+`status {step, tool?, words}`, `delta {text}`, `card {card}`, `open {href, words}`, `error {code, error, retry_after?,
+ref?}`, `done {qid, finish, usage?, budget?}`, and `: ping` every 10 s. Refusals before the stream: plain JSON with
+the HTTP status. `busy` is worded by its `retry_after`: ≤ 60 s « Réessaie dans {n} s », more « Réessaie vers {heure} »
+(the person's own brake), none « un peu plus tard » (the garage's). The cards (`muse/cards.ts`, copy
+`src/shared/muse/cardTypes.ts`): `action`, `booking`, `moments`, `order`, `who`, `setting`, `request`, `stop`, `job` /
+`customer` / `invoice` (`ShowCard`), `day_map`; drawn by the app from ids and the server's preview, never written by the model.
+
+**The tables** (`20261210000100_muse.sql`, RLS on, no policy, nothing for `anon` / `authenticated`: read through the
+function): `muse_questions` (every question, draft and pilot run with its answer, tools, tokens, cost; kept 12 months),
+`muse_actions` (every proposal: `kind`, `status` draft → proposed → running → done | refused | cancelled | expired |
+shadow, `target`, `args`, `preview`, `basis`, `steps`), `muse_requests` + `muse_request_shots` (the admin's change
+requests and screenshots), `muse_leases` (one at a time), `muse_areas` (an area's point, 90 days). Also `activity.via` /
+`via_ref` and `jobs.via` (« avec Muse », set by the triggers only for a RUNNING action of the caller), `settings.muse`
+(guarded: only an owner changes it; `admin_staff` and `chat.bot_staff` only by direct SQL; the pilot's first switch-on
+is stored « Essai »), `ops_backup_runs.source` (nightly vs by hand). Backed up: the four first tables.
+
+**The app.** `src/features/muse/`: `host.tsx` (the ✨ button bottom right, its dot and red number; `<html>` classes
+`has-muse`, `muse-docked` (computer, panel open), `muse-sheet` (phone)), `MusePanel.tsx` (phone: a full-screen sheet that
+folds when Muse opens a screen; computer: docked right 420 px, the « Texto entrant » window stays beside it), `Thread.tsx`,
+`AskBox.tsx`, `markdown.tsx` (Preact nodes, never `innerHTML`), `stream.ts` (fetch + reader), `session.ts`, `photo.ts`
+(always redrawn as JPEG ≤ 1600 px: no EXIF), `speech.ts` (dictation, read aloud, « Envoi dans 3 s » on a phone),
+`nav.ts`, `where.ts`, `TeamLog.tsx` (« Questions de l'équipe »), `admin/Requests.tsx`, `pilot/PilotLog.tsx`. The cards and
+the strip in the conversations: `src/shared/muse/` (« Folders »). Réglages → « Muse » (`features/settings/MuseSection.tsx`,
+owners): on / off, the roles, the budget and the month's spend, « Réfléchir plus », « Sans confirmation », « Préparer la
+réponse quand j'ouvre un texto », and for Hassan's account « Pilote automatique ». « Modifier » on a card opens the app's own
+screen: `#/book?muse=<id>` (filled from `{action:'proposal'}`: `museFill` in `features/booking/draft.ts`),
+`#/job/<id>?do=move`, « Réorganiser la journée ». Words: `src/i18n/{fr,en}/{muse,museCards,museChat,museAdmin}.ts`.
+
+Test ids: `muse-bubble`, `muse-count`, `muse-dot`, `muse-panel`, `muse-close`, `muse-new`, `muse-more`, `muse-menu-voice`,
+`muse-menu-dict`, `muse-menu-team`, `muse-menu-requests`, `muse-menu-close`, `muse-back`, `muse-empty`, `muse-starter`,
+`muse-privacy`, `muse-private`, `muse-offline`, `muse-off`, `muse-body`, `muse-turn`, `muse-question`, `muse-answer`,
+`muse-card` (the thread's wrapper; a card's own root is `muse-cv`, `data-card` = its type), `muse-status`, `muse-end`,
+`muse-read`, `muse-copy`, `muse-retry`, `muse-ask`, `muse-send`, `muse-stop`, `muse-photo`, `muse-photo-input`, `muse-pics`,
+`muse-mic`, `muse-countdown`, `muse-countdown-cancel`, `muse-note`, `muse-opened`, `muse-reopen`, `muse-team`,
+`muse-team-who`, `muse-log-row`, `muse-action-row`; the booking card's `muse-booking-book`, `muse-card-sms`.
+
+Tests: unit (`src/features/muse/*.test.*`, `muse-server.test.ts` = the server's pure modules, `admin/admin-server.test.ts`;
+`src/shared/muse/**/*.test.*`, `act-server.test.ts`, `chat/chat-server.test.ts`), database `tests/db/muse.test.mjs`, API
+`tests/api/muse-{ask,read,act,chat,pilot,admin}.test.mjs` (one file at a time: `bash tests/stack/mac/api-tests.sh
+muse-ask`), against the fake Meta and Photon of `tests/stack/mocks.mjs`; end to end `tests/e2e/muse.test.cjs` (14 steps,
+`bash tests/stack/mac/e2e-file.sh muse`; not in CI) and the Muse step of `app.test.cjs`. The eval of the tool choice
+against the real Meta, before a release: `MUSE_BASE=https://api.meta.ai/v1 MUSE_KEY=… node tests/tools/muse-eval.mjs`
+(`--dry`: which tools each question gets, no request). The demo (`?demo`) answers Muse in the page
+(`src/dev/demo-extra/muse.ts`, never a request out): « montre-moi les cartes » draws one card of each kind.
 
 ## Server reference (read the migrations for the exact rules)
 
