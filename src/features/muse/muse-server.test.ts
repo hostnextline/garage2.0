@@ -198,7 +198,7 @@ describe('one round with Meta, its network answered by a pretend fetch (meta.ts 
       const out = await round(cfg, x, h);
       expect(calls.length, String(status)).toBe(2);
       expect(h.sleep).toHaveBeenCalledTimes(1);
-      const ms = (h.sleep.mock.calls[0] as unknown as [number])[0];
+      const ms = (h.sleep as unknown as { mock: { calls: number[][] } }).mock.calls[0][0];
       expect(ms, String(status)).toBeGreaterThanOrEqual(2000);
       expect(ms, String(status)).toBeLessThanOrEqual(4000);
       expect(out.finish).toBe('stop');
@@ -210,7 +210,7 @@ describe('one round with Meta, its network answered by a pretend fetch (meta.ts 
       const h = hooks();
       fake(new Response('{}', { status: 429 }), sse(STREAM_TEXT_RAW));
       await round(cfg, x, h);
-      waits.add((h.sleep.mock.calls[0] as unknown as [number])[0]);
+      waits.add((h.sleep as unknown as { mock: { calls: number[][] } }).mock.calls[0][0]);
     }
     expect(waits.size).toBeGreaterThan(1);
     const h = hooks();
