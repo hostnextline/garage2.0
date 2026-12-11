@@ -496,6 +496,37 @@ describe('ERRATA 31: a street named in the text hides its loose numbers of 1 or 
   });
 });
 
+describe('ERRATA 32: postal codes and phones, after ERRATA 28\'s normalisation', () => {
+  it('verify5\'s postal codes and phones (#40, #41, #55–58) and every variant of that kind: 0 leak', () => {
+    expect(leaky5(V5.forms.filter((f) => f.postal || f.phone))).toEqual([]);
+    const pp = V5.variants.filter((f) => f.postal || f.phone);
+    expect(pp.length).toBeGreaterThanOrEqual(25);
+    expect(leaky5(pp)).toEqual([]);
+  });
+  it('a postal code: letter-digit-letter, 0 to 3 signs, digit-letter-digit, any case, letters glued before or after', () => {
+    for (const [s, out] of [['H2G/2P3', '[code postal]'], ['H2G_2P3', '[code postal]'], ['H2G·2P3', '[code postal]'], ['H2G−2P3', '[code postal]'], ['h2g2p3qc', '[code postal]qc'],
+      ['MontréalH2G 2P3', 'Montréal[code postal]'], ['H2G 2P3QC', '[code postal]QC'], ['(H2G - 2P3)', '([code postal])'], ['H 2 G 2 P 3', '[code postal]'], ['qch2g 2p3', 'qc[code postal]']] as const) {
+      expect(scrubText(s), s).toBe(out);
+    }
+  });
+  it('a phone: a run of digits, at most 3 signs between two of them, exactly 10 digits (11 starting with 1); in a longer run, any 3-3-4 group', () => {
+    for (const [s, out] of [['appelez au 51 45 55 12 34', 'appelez au [téléphone]'], ['5 1 4 5 5 5 1 2 3 4', '[téléphone]'], ['51-45-55-12-34', '[téléphone]'],
+      ['514//555 1234', '[téléphone]'], ['514 . 555 . 1234', '[téléphone]'], ['1 514 555 1234', '[téléphone]'], ['+1 (514) 555-1234 poste 22', '[téléphone]'],
+      ['514/555-1234', '[téléphone]'], ['cell: 514 555 1234, merci', 'cell: [téléphone], merci']] as const) {
+      expect(scrubText(s), s).toBe(out);
+    }
+    // a longer run: its 3-3-4 group (the small numbers before it then meet ERRATA 27a: a word follows them)
+    expect(scrubText('réf 77 2 514 555 1234')).toMatch(/^réf \S+ \S+ \[téléphone\]$/);
+  });
+  it('its false positives are measured: tire sizes, dates with times, lists of days and counts, positions, a VIN, part numbers stay', () => {
+    for (const s of ['4 pneus 225/65R17 et 2 en 205 55 16', 'le 2026-12-17 14:30', 'créé 2026-12-10T14:02:00.123456+00:00', 'Disponible les 12, 13, 14, 15 et 16 décembre',
+      'VIN 2HGFC2F59JH512345', 'Pièce 52-1145 et 52-4471', 'Total 1 234,56 $ ou $1,234.56', '45.5312898, -73.6544639']) {
+      expect(scrubText(s), s).not.toContain('[téléphone]');
+      expect(scrubText(s), s).not.toContain('[code postal]');
+    }
+  });
+});
+
 describe('ERRATA 21: Unicode white space before every layer; postal codes and phone numbers in any spacing', () => {
   it('a non-breaking, a narrow non-breaking or a thin space, a tab: read as a space; a zero-width space dropped', () => {
     expect(scrubText('mon cell: 514\u00a0555\u00a01234')).toBe('mon cell: [téléphone]');

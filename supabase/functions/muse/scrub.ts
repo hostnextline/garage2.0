@@ -881,16 +881,39 @@ const BEFORE: ReadonlyArray<readonly [RegExp, string]> = [
   [/\S*(?:client\.html|#(?:t|suivi|invite)=)\S*/gi, '[lien]'],
   // a JWT (its middle part may be short)
   [/\beyJ[\w-]+\.[\w-]+\.[\w-]+/g, '[lien]'],
-  [/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, '[courriel]'],
-  // « 514 555-1234 », « (514) 555-1234 », « 514.555.1234 poste 22 », « +1 438 555 1234 », « 1-514-555-1234 », « 5145551234 »,
-  // any dash (« 514–555–1234 », copied from a web page), the last four in pairs (« 514 555 12 34 »); ERRATA 21: in any
-  // spacing, a line break or a comma between its groups (« 514⏎555-1234 », « 514,555-1234 », « 514, 555 1234 »)
-  [/(?<![\w+])(?:\+?1[\s.,\-–—‒]{0,3})?(?:\(\d{3}\)|\d{3})[\s.,\-–—‒]{0,3}\d{3}[\s.,\-–—‒]{0,3}(?:\d{4}|\d{2}[ .\-–—‒]\d{2})(?:[ ]*(?:poste|post\.|ext\.?|x|#)[ ]*\d{1,6})?(?!\w)/gi, '[téléphone]'],
-  // a coordinate; a time's seconds (« 14:02:33.1234 ») stay
+  [/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, '[courriel]']
+];
+/** ERRATA 32: a phone number in any spelling — a run of digits with at most 3 signs (neither letters nor digits) between two
+    of them, holding exactly 10 digits, or 11 starting with 1 (« 514 555-1234 », « (514) 555-1234 », « 51 45 55 12 34 », « 5 1 4 5
+    5 5 1 2 3 4 », « 514//555 1234 », « 514⏎555-1234 », « 514, 555 1234 »); in a longer run, any group of 3, 3 and 4 digits; a
+    « + » or « ( » before it and its extension after it (« poste 22 », « x22 ») go with it; its groups a phone's (`phoneShape`).
+    Never a run with a time's « : » in it (« 17/12/2026 9:30 ») */
+/** the ways a phone's 10 digits are grouped (after its « 1 »): whole, 3-7, 3-3-4, 3-3-2-2, 6-4, or dictated digit by digit or
+    in pairs (never a list of days or counts joined by commas: « 12, 13, 14, 15, 16 »); never a model, a year and a mileage
+    in a row (« Sprinter 2500 2018, 3,0 L », « Civic 2014, 187000 km »: groups 4-4-1-1, 4-6) */
+function phoneShape(groups: readonly string[], run: string): boolean {
+  const g = groups.length > 1 && groups[0] === '1' && groups.join('').length === 11 ? groups.slice(1) : groups;
+  const shape = g.map((x) => x.length).join('-');
+  if (['10', '3-7', '3-3-4', '3-3-2-2', '6-4', '11', '4-3-4'].includes(shape)) return true;
+  return g.every((x) => x.length <= 2) && !(groups.length > 2 && /,/.test(run));
+}
+const PHONE_RUN = /((?:\+[ ]?|\()?\d(?:[^\p{L}\p{N}]{0,3}\d)*\)?)((?:[ ]*(?:poste|post\.|ext\.?|x|#)[ ]*\d{1,6})?)/giu;
+function phones(s: string): string {
+  return s.replace(PHONE_RUN, (all: string, run: string, ext: string) => {
+    const digits = run.replace(/\D/g, ''), groups = run.match(/\d+/g) ?? [];
+    if ((digits.length === 10 || (digits.length === 11 && digits[0] === '1')) && !run.includes(':') && phoneShape(groups, run)) return '[téléphone]';
+    if (digits.length <= 11) return all;
+    // a longer run: each group of 3, 3 and 4 digits in it
+    return run.replace(/(?<!\d)\d{3}[^\p{L}\p{N}]{1,3}\d{3}[^\p{L}\p{N}]{1,3}\d{4}(?!\d)/gu, '[téléphone]') + ext;
+  });
+}
+/** after the phones: a coordinate (a time's seconds « 14:02:33.1234 » stay); a postal code (ERRATA 32: letter-digit-letter,
+    then at most 3 signs with any spaces around them, then digit-letter-digit, any case, letters glued before or after:
+    « H2X 1Y4 », « h2x1y4 », « H7N  -  5H9 », « H2G/2P3 », « H2G_2P3 », « h2g2p3qc », « MontréalH2G 2P3 », « QCH3N1T5 »; its first
+    half spaced (« H 2 G ») only when no letter is glued before it: « app 4 h2l3c7 » is « app 4 » then the code) */
+const BEFORE_AFTER_PHONES: ReadonlyArray<readonly [RegExp, string]> = [
   [/(?<![\d:])-?\d{2,3}\.\d{4,}/g, '[position]'],
-  // « H2X 1Y4 », « h2x1y4 », « H2X-1Y4 », « h2x  1y4 », « H7N  -  5H9 » (any spaces around the dash: ERRATA 18, A6); ERRATA
-  // 21: any spacing between the halves (a line break, 4 spaces), a comma (« h4c,2b8 »), glued to « QC » (« QCH3N1T5 »)
-  [/(?:(?<![A-Za-z0-9])|(?<=(?<![A-Za-z0-9])qc))[ABCEGHJ-NPRSTVXY] ?\d ?[ABCEGHJ-NPRSTV-Z][\s.,\-–—]*\d ?[ABCEGHJ-NPRSTV-Z] ?\d(?![A-Za-z0-9])/gi, '[code postal]']
+  [/(?:(?<![\p{L}\p{N}])[ABCEGHJ-NPRSTVXY] ?\d ?[ABCEGHJ-NPRSTV-Z]|(?<!\p{N})[ABCEGHJ-NPRSTVXY]\d[ABCEGHJ-NPRSTV-Z])(?:\s*[^\p{L}\p{N}\s]){0,3}\s*\d ?[ABCEGHJ-NPRSTV-Z] ?\d(?!\p{N})/giu, '[code postal]']
 ];
 /** a local number « 555-1234 », « 555 1234 »: never a model's number then its year (« Lexus RX 350 2015 », « Ford F-250
     2017 », « Transit 250 2019 »: ERRATA 18, A8) */
@@ -1593,6 +1616,8 @@ export function scrubExplained(s: string): { text: string; hidden: { number: str
   const ids: string[] = [];
   let out = normalise(s).replace(UUID_IN, (id) => (ids.length < 0x17ff ? `\ue000${String.fromCharCode(0xe100 + ids.push(id) - 1)}\ue001` : id));
   for (const [re, word] of BEFORE) out = out.replace(re, word);
+  out = phones(out);
+  for (const [re, word] of BEFORE_AFTER_PHONES) out = out.replace(re, word);
   out = replaceSpans(out, withUnits(out, addressSpans(out)), '[adresse]');
   for (const [re, word] of AFTER) out = out.replace(re, word);
   out = localPhone(out);
