@@ -541,7 +541,7 @@ box). **A number's fate depends on three things only: a CLOSED context right nex
 it, which ALWAYS beats the context; and, for a number of 1 or 2 digits, a street named anywhere in the same text. A word
 list made to keep a NAME (the deny list) never keeps a number.** In `scrub.ts` one place decides each: `explained` (the
 closed contexts), `streetAfter` / `streetAt` (« a street is near »), `streetInText` (« a street is in this text »). In plain
-words: a UNIT before a number hides it, always (« app / appt / apt / appart / appartement / logement / log / unité / unit /
+words: a street's exact name glued to the number hides it (« jsuis au 14papineau »: a missed space); a UNIT before a number hides it, always (« app / appt / apt / appart / appartement / logement / log / unité / unit /
 suite / local / bureau / porte », « no / n° / numéro / # / : » between allowed: « app numéro 3 », « local 12 », « porte 2 »);
 a lead that says where someone lives (« j'habite », « adresse », « je reste », « I live at ») hides it whatever follows; A
 STREET NEAR IT hides it: the next word, whatever spaces, line breaks, signs or emoji stand between (« 4500🔧papineau »,
@@ -558,7 +558,8 @@ a count of 1 or 2 digits before a car, a brand or a colour in the plural (« 2 g
 after it (« 4 Cooper CS5 ») or in a list of counts one of whose things is no street (« 2 Golf et 1 Jetta »; never « 12
 traverse et 8 canyon », a list of addresses). Then: a number of 3 to 5 digits is hidden unless a closed context explains it
 (DEFAULT-DENY); a number of 1 or 2 digits in a text that names a street (a type and its name, a street on file, « sur / coin
-/ à » and a name of the list or a near-match, English « on » before a capitalised name, a name then « ouest / nord / sud »
+/ à » and a name of the list or a near-match, « on » before a capitalised name or the exact name of a street that is no
+word of the vocabulary (« on Wagner », « on cartier »; never the pronoun « on ferme »), a name then « ouest / nord / sud »
 or « est » ending its clause) is hidden unless a count noun or a unit right after it, a time, a date with its month or
 weekday, money, an ordinal, « fois », a highway or an exit, a decimal, a code glued to letters or a model's number explains
 it (« On est sur Wagner. Le 12, porte de côté. »); otherwise a number of 1 or 2 digits a word follows (same line or after
@@ -584,8 +585,8 @@ verifier finds is graded common / plausible / rare / contrived; release needs ZE
 RESIDUAL RISK (contrived, or ruled by the lead): a number spelled out in words (« quarante-cinq cents Papineau », dictated
 as « 45 cents papineau ») and letters for digits (« 2l60 cartier », « 45OO » is caught only because a street follows it);
 known rare forms left: a small civic said AFTER a bare street name with nothing that marks it as a street (« Fleury, 12 »,
-« c'est fleury 12 »), English « on » before a lowercase name, a civic hidden behind a closed context of 3–5 digits while the
-street is named elsewhere in the text (« payé 4500, sur papineau »). Measured at fix6 (round 6): verify2's 40 forms,
+« cartier. 2e porte. le 12 »), a civic kept by a closed context of 3–5 digits while its street is named elsewhere in the
+text (« sur cartier, facture 1450 »), a typo two letters off after a closed context (« facture 4500 papinaux »). Measured at fix6 (round 6): verify2's 40 forms,
 verify3's 50 and its 7 on file, verify4's 60 and its 53 variants, verify5's 60 and its 71 variants → 0 leak by leaks.mjs
 and by verify5's own reader (but the 3 accepted above), unit AND stack (the six places below) and the pilot's call and
 second read. THE PRICE, measured on 647 texts of the shop (`tests/fixtures/shop-talk.json`'s 445, the corpus' 42 « keep: »,
