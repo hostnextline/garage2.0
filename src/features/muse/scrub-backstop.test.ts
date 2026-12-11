@@ -12,7 +12,7 @@ import shopTalk from '../../../tests/fixtures/shop-talk.json';
 import scrubQc from '../../../tests/fixtures/scrub-qc.json';
 import forms from '../../../tests/fixtures/privacy-forms.json';
 import { REGION_STREETS } from '../../../supabase/functions/muse/data/region-streets';
-import { scrubText, scrubDeep, setRegionStreets, setKnownStreets, addressSpans } from '../../../supabase/functions/muse/scrub';
+import { scrubText, scrubDeep, setRegionStreets, setKnownStreets, addressSpans, normalise } from '../../../supabase/functions/muse/scrub';
 import { addressWords } from '../../../supabase/functions/muse/words';
 // @ts-ignore: plain JavaScript shared with the stack's tests (no types)
 import { leakOf } from '../../../tests/fixtures/leaks.mjs';
@@ -195,7 +195,7 @@ describe('ERRATA 21: the backstop, the fourth and last layer — default-deny fo
     expect(scrubText('aller 9123 qwertyville après dîner')).toBe(`aller ${N} qwertyville après dîner`);
     expect(scrubText('8124\nxyzabc')).toBe(`${N}\nxyzabc`);
     expect(scrubText('4500, zorblatt')).toBe(`${N}, zorblatt`);
-    for (const [s, out] of [['4500', N], ['job 1234', `job ${N}`], ['ok,3515 zorblatt', `ok,${N} zorblatt`], ['demain…6790 zorblatt', `demain…${N} zorblatt`],
+    for (const [s, out] of [['4500', N], ['job 1234', `job ${N}`], ['ok,3515 zorblatt', `ok,${N} zorblatt`], ['demain…6790 zorblatt', `demain...${N} zorblatt`],
       ['c @2280 zorblatt', `c @${N} zorblatt`], ['4550 b zorblatt', `${N} b zorblatt`], ['4500A zorblatt', `${N} zorblatt`], ['3-2415 zorblatt', `${N} zorblatt`],
       ['on est sur zorblatt. c\'est le 1490', `on est sur zorblatt. c'est le ${N}`], ['numéro 3595 zorblatt', `numéro ${N} zorblatt`],
       ['no 3595 zorblatt', `no ${N} zorblatt`], ['jsuis en route 2675 zorblatt', `jsuis en route ${N} zorblatt`], ['rdv mardi 12 3340 zorblatt', `rdv mardi 12 ${N} zorblatt`],
@@ -257,9 +257,10 @@ describe('ERRATA 21: the backstop, the fourth and last layer — default-deny fo
     expect(scrubText('n° 5521 zorblatt')).toBe(`n° ${N} zorblatt`);
   });
   it('explained, kept: a phone\'s last 4 digits shown as such, the end of a number said as such', () => {
-    for (const s of ['son numéro finit par 1234', 'cell …1234', 'Julie (…1234)', 'se terminant par 5678 aussi', 'VIN finit par 48213']) expect(scrubText(s), s).toBe(s);
+    // (« … » reaches Meta as « ... »: NFKC, ERRATA 28)
+    for (const s of ['son numéro finit par 1234', 'cell …1234', 'Julie (…1234)', 'se terminant par 5678 aussi', 'VIN finit par 48213']) expect(scrubText(s), s).toBe(normalise(s));
     // « … » alone is no phone's end (verify4: « ok demain…6790 lacordaire »); nor a word that only ends like one
-    expect(scrubText('ok demain…6790 zorblatt')).toBe(`ok demain…${N} zorblatt`);
+    expect(scrubText('ok demain…6790 zorblatt')).toBe(`ok demain...${N} zorblatt`);
     expect(scrubText('see you this weekend in 4500 zorblatt')).toBe(`see you this weekend in ${N} zorblatt`);
     expect(scrubText('le trajet se définit par 4500 zorblatt')).toBe(`le trajet se définit par ${N} zorblatt`);
   });
@@ -280,6 +281,37 @@ describe('ERRATA 21: the backstop, the fourth and last layer — default-deny fo
   it('the card\'s address box is not the backstop: it shows the card\'s own words (§12)', () => {
     expect(addressWords(['aller 9123 qwertyville après dîner'])).toBeNull();
     expect(addressWords(['pickup 3550 notre-dame ouest demain'])).toBe('3550 notre-dame ouest');
+  });
+});
+
+describe('ERRATA 28: one normalisation before every layer (`normalise`), and Meta gets the normalised text', () => {
+  type F5 = Form & { id: number; civic?: string; street?: string; unit?: string; postal?: string; phone?: string };
+  const V5 = (forms as unknown as { v5: { forms: F5[]; variants: F5[] } }).v5;
+  const leaky5 = (list: readonly F5[]) => list.map((f) => ({ f, out: scrubText(f.in) })).filter(({ f, out }) => leakIs(f, out).leak)
+    .map(({ f, out }) => `${f.id} ${JSON.stringify(f.in)} → ${JSON.stringify(out)} (${leakIs(f, out).why.join(', ')})`);
+  it('NFKC; every decimal digit of any script, circled / superscript / dingbat digits → ASCII; a keycap → its digit', () => {
+    expect(normalise('４５００ ٢١٦٠ ۳۵۱۵ ४५०० ๔๕๐๐ 𝟒𝟓𝟎𝟎 ④⑤⓪⓪ ⁴⁵⁰⁰ ₄₅ ❹➄⓫ 4️⃣5️⃣0️⃣0️⃣')).toBe('4500 2160 3515 4500 4500 4500 4500 4500 45 4511 4500');
+    expect(normalise('Ｈ２Ｇ　２Ｐ３')).toBe('H2G 2P3');
+    expect(normalise('4\u03325\u0332')).toBe('45');
+  });
+  it('format and invisible characters dropped; fillers and every Unicode space → a space; Unicode line breaks → a line break', () => {
+    expect(normalise('45\u00ad\u200b\u200c\u200d\u2060\u2061\u2062\u2063\u2064\ufeff\u034f\u180e\ufe00\ufe0f\u{e0100}\u202e00')).toBe('4500');
+    expect(normalise('514\u3164555\u115f1234\u1160x\uffa0y\u2800z')).toBe('514 555 1234 x y z');
+    expect(normalise('a\u00a0b\u202fc\u2009d\u3000e\u1680f\tg')).toBe('a b c d e f g');
+    expect(normalise('a\u2028b\u2029c\u0085d\u000be\u000cf\r\ng\rh')).toBe('a\nb\nc\nd\ne\nf\ng\nh');
+    // the words and the signs stay as they are; « … » is three periods after NFKC
+    expect(normalise('Côte-des-Neiges, l’œil, 89,99 $')).toBe('Côte-des-Neiges, l’œil, 89,99 $');
+    expect(normalise('ok…')).toBe('ok...');
+  });
+  it('Meta gets the normalised text: what the scrub returns is it', () => {
+    expect(scrubText('Ｂｏｎｊｏｕｒ\u00a0Julie\u2028à\u200bdemain')).toBe('Bonjour Julie\nàdemain');
+  });
+  it('verify5\'s Unicode forms (#25–31, #37: fullwidth, Arabic-Indic, Persian, math and keycap digits, a fullwidth postal code, a phone with fillers) and its Unicode variants: 0 leak', () => {
+    expect(leaky5(V5.forms.filter((f) => [25, 26, 27, 28, 29, 30, 31, 37].includes(f.id)))).toEqual([]);
+    // the digits and blanks of other scripts (the signs between a postal code's or a phone's halves are ERRATA 32's, below)
+    const uni = V5.variants.filter((f) => /[\p{Cf}\p{M}\p{No}\u3000\u2009\u2028\ufe00-\ufe0f\u034f\u180e\u00bd]|(?![0-9])\p{Nd}/u.test(f.in));
+    expect(uni.length).toBeGreaterThanOrEqual(17);
+    expect(leaky5(uni)).toEqual([]);
   });
 });
 

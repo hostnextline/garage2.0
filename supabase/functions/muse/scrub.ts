@@ -1259,21 +1259,45 @@ export function backstopSpans(text: string): Span[] {
   return out;
 }
 
-/** ERRATA 21: before every layer, every Unicode white space but the line breaks becomes a plain space (a non-breaking or a
-    narrow non-breaking space, a figure or a thin space, a tab), and the invisible ones are dropped (zero-width spaces and
-    joiners, a soft hyphen, a byte-order mark): « 514⍽555⍽1234 », « H2G⍽2P3 », « 4500​papineau » read as written */
-export function spaces(s: string): string {
-  return String(s ?? '').replace(/[\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000\t\v\f]/g, ' ').replace(/[\u00ad\u200b-\u200d\u2060\ufeff]/g, '');
+/* ———— ERRATA 28: ONE normalisation, before every layer; Meta receives the normalised text ———— */
+/** the dingbat circled digits NFKC leaves alone: [first, last, value of the first] (« ❶ », « ➀ », « ⓫ », « ⓿ ») */
+const DINGBAT_DIGITS: readonly (readonly [number, number, number])[] = [[0x2776, 0x277f, 1], [0x2780, 0x2789, 1], [0x278a, 0x2793, 1], [0x24eb, 0x24f4, 11], [0x24ff, 0x24ff, 0], [0x1f10b, 0x1f10c, 0]];
+/** a decimal digit of any script → its ASCII digit: Unicode puts each script's ten digits in a row from its 0 (checked on
+    every code point: each run of digits is whole tens, starting at a 0) */
+function asciiDigit(d: string): string {
+  const cp = d.codePointAt(0)!;
+  let z = cp;
+  while (/\p{Nd}/u.test(String.fromCodePoint(z - 1))) z--;
+  return String((cp - z) % 10);
+}
+/** ERRATA 28, before every layer: NFKC (fullwidth, mathematical, circled, superscript and subscript digits and letters →
+    ASCII); every decimal digit of any script (Arabic-Indic, Persian, Devanagari, Thai…) and the dingbat circled digits →
+    ASCII; a keycap (« 4️⃣ ») or a mark on a digit → the digit; format and invisible characters dropped (\p{Cf}: soft hyphen,
+    zero-width spaces and joiners, word joiner, BOM, direction marks…; variation selectors; the combining grapheme joiner;
+    the Mongolian vowel separator); the blank fillers (Hangul, Braille) and every Unicode space or tab → a plain space; the
+    Unicode line breaks (U+2028, U+2029, U+0085, vertical tab, form feed, a carriage return) → a line break. What the scrub
+    returns is this text: Meta receives it normalised */
+export function normalise(s: string): string {
+  return String(s ?? '').normalize('NFKC')
+    .replace(/[^\x00-\x7f]/gu, (c) => {
+      if (/\p{Nd}/u.test(c)) return asciiDigit(c);
+      const cp = c.codePointAt(0)!, d = DINGBAT_DIGITS.find(([a, b]) => cp >= a && cp <= b);
+      return d ? String(d[2] + cp - d[0]) : c;
+    })
+    .replace(/([0-9])\p{M}+/gu, '$1')
+    .replace(/[\p{Cf}\u034f\u180e\ufe00-\ufe0f\u{e0100}-\u{e01ef}]/gu, '')
+    .replace(/[\u115f\u1160\u3164\uffa0\u2800\p{Zs}\t]/gu, ' ')
+    .replace(/\r\n?|[\u2028\u2029\u0085\v\f]/g, '\n');
 }
 
 /** a string with every number, e-mail, street address (`addressSpans`: the generic forms, the streets of our own files
     and of the region, with their unit), postal code, position, link and token replaced by its word, then (the fourth and
     last layer, ERRATA 21) every number of 3 to 5 digits no context right next to it explains, and every number a street
-    follows (« [n°] »); Unicode white space is normalised first (`spaces`); the uuids are set aside (« 94889266-adaa-… »
+    follows (« [n°] »); the text is normalised first (`normalise`, ERRATA 28); the uuids are set aside (« 94889266-adaa-… »
     would read as a phone number) and put back after */
 export function scrubText(s: string): string {
   const ids: string[] = [];
-  let out = spaces(s).replace(UUID_IN, (id) => (ids.length < 0x17ff ? `${String.fromCharCode(0xe100 + ids.push(id) - 1)}` : id));
+  let out = normalise(s).replace(UUID_IN, (id) => (ids.length < 0x17ff ? `${String.fromCharCode(0xe100 + ids.push(id) - 1)}` : id));
   for (const [re, word] of BEFORE) out = out.replace(re, word);
   out = replaceSpans(out, withUnits(out, addressSpans(out)), '[adresse]');
   for (const [re, word] of AFTER) out = out.replace(re, word);
