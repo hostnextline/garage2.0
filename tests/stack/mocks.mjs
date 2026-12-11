@@ -132,16 +132,18 @@ const chargeOf = (s) => ({ id: 'ch_' + s.id, object: 'charge', payment_intent: s
 //   { mode: 'busy' | 'down' | …, retry_after? } that one request answered with that fault (then the next turn)
 //   each may carry usage { prompt, cached, completion, reasoning } (else counted from the request) and ms (a wait per chunk);
 //   { clear: true } empties the queue.
-// GET /control?muse=ok|key|billing|busy|down|server|midstream|slow_first|filter|error_line|nofinish|legacy|refusal: every
+// GET /control?muse=ok|key|billing|busy|burst|down|server|midstream|slow_first|filter|error_line|nofinish|legacy|refusal: every
 // request from now on (until changed): key 401, billing 402 (billing_not_configured, as live said before billing was set),
-// busy 429 and down 503 with Retry-After (muse_retry=S, default 1), server 500; midstream: half the words then the
+// busy 429 and down 503 with Retry-After (muse_retry=S, default 1), burst the real Meta's burst limit (ERRATA 24: 429 « Your
+// traffic to this model increased too quickly », NO Retry-After; also a queued turn { mode: 'burst' }), server 500; midstream: half the words then the
 // connection cut; slow_first: the headers, then nothing for muse_first_ms (default 8000) before the stream; filter:
 // finish_reason « content_filter »; error_line: a `data: {"error":…}` line then the end, no [DONE]; nofinish: [DONE] with no
 // finish_reason; legacy: finish_reason « function_call »; refusal: delta.refusal instead of words. muse_ms=N: each chunk after
-// N ms (0: at once). Every request is logged { svc: 'meta', auth, stream, body, turn, mode, usage } when it ARRIVES; one the
+// N ms (0: at once). Every request is logged { svc: 'meta', at, auth, stream, body, turn, mode, usage } when it ARRIVES (at: its ms); one the
 // caller gave up on (the connection closed before the end: « Arrêter ») gets aborted: true.
 // The pilot's SECOND READ (errata 15, ERRATA 19: its own `prompt_cache_key` « his-muse-check-v2 ») never takes a queued
-// turn: it is answered by GET /control?muse_check=ok|no|garbage|slow|error|recorded (default ok, until changed): ok
+// turn: it is answered by GET /control?muse_check=ok|no|garbage|slow|error|burst|burst_once|recorded (default ok, until
+// changed; burst: the burst 429 every time, burst_once: once, then ok): ok
 // `{"ok":true,"reasons":[]}`, no `{"ok":false,"reasons":["un prix qui n'est pas dans la liste"]}`, garbage words that are
 // not the JSON object, slow the ok answer after 17 s (past the pilot's 15 s), error a 500; recorded = what the REAL Muse
 // Spark answered to the same words (tests/fixtures/meta-check-v2.json: the user message's `texto_a_relire` and
@@ -154,6 +156,8 @@ const META_FAULTS = {
   key: [401, 'authentication_error', 'invalid_api_key', 'Incorrect API key provided.'],
   billing: [402, 'billing_error', 'billing_not_configured', 'Billing is not configured for this team.'],
   busy: [429, 'rate_limit_error', 'rate_limit_exceeded', 'Rate limit reached for requests.'],
+  // ERRATA 24: what the real Meta answered at 30 parallel calls (2026-12-11, fixtures/README.md) — a 429 WITHOUT Retry-After
+  burst: [429, 'rate_limit_error', 'rate_limit_exceeded', 'Your traffic to this model increased too quickly.'],
   down: [503, 'server_error', 'service_unavailable', 'The service is temporarily unavailable.'],
   server: [500, 'server_error', 'internal_error', 'The server had an error while processing your request.']
 };
@@ -198,12 +202,12 @@ const callsOf = (turn) => (turn?.tools || []).map((t) => ({ id: 'call_' + random
 async function metaAnswer(req, res, raw) {
   let body = null;
   try { body = JSON.parse(raw || 'null'); } catch { /* refused below */ }
-  const entry = { svc: 'meta', auth: req.headers.authorization || null, stream: body?.stream === true, body };
+  const entry = { svc: 'meta', at: Date.now(), auth: req.headers.authorization || null, stream: body?.stream === true, body };
   log.push(entry);
   const fault = (name, retry) => {
     const [code, type, c, message] = META_FAULTS[name];
     entry.status = code;
-    res.writeHead(code, { 'content-type': 'application/json', ...metaHeaders(), ...(code === 429 || code === 503 ? { 'retry-after': String(retry ?? meta.retry) } : {}) });
+    res.writeHead(code, { 'content-type': 'application/json', ...metaHeaders(), ...((code === 429 || code === 503) && name !== 'burst' ? { 'retry-after': String(retry ?? meta.retry) } : {}) });
     res.end(JSON.stringify({ error: { type, code: c, message } }));
   };
   if (req.headers.authorization !== 'Bearer mk-test') return fault('key');
@@ -213,6 +217,8 @@ async function metaAnswer(req, res, raw) {
   if (body.prompt_cache_key === 'his-muse-check-v2') {
     entry.check = true; entry.mode = meta.check;
     if (meta.check === 'error') return fault('server');
+    if (meta.check === 'burst') return fault('burst');
+    if (meta.check === 'burst_once') { meta.check = 'ok'; return fault('burst'); }
     if (meta.check === 'slow') await sleep(17_000);
     let words, usage = null;
     if (meta.check === 'recorded') {

@@ -191,6 +191,41 @@ describe('one round with Meta, its network answered by a pretend fetch (meta.ts 
     fake(new Response('{}', { status: 503, headers: { 'retry-after': '1' } }), new Response('{}', { status: 503, headers: { 'retry-after': '1' } }));
     await expect(round(cfg, x, hooks())).rejects.toMatchObject({ code: 'busy' });
   });
+  it('ERRATA 24: a 429 or a 503 WITHOUT Retry-After (Meta\'s burst limit, « Your traffic to this model increased too quickly »): waited once 2–4 s, then the answer', async () => {
+    for (const status of [429, 503]) {
+      const h = hooks();
+      const calls = fake(new Response('{"error":{"message":"Your traffic to this model increased too quickly"}}', { status }), sse(STREAM_TEXT_RAW));
+      const out = await round(cfg, x, h);
+      expect(calls.length, String(status)).toBe(2);
+      expect(h.sleep).toHaveBeenCalledTimes(1);
+      const ms = (h.sleep.mock.calls[0] as unknown as [number])[0];
+      expect(ms, String(status)).toBeGreaterThanOrEqual(2000);
+      expect(ms, String(status)).toBeLessThanOrEqual(4000);
+      expect(out.finish).toBe('stop');
+    }
+  });
+  it('ERRATA 24: the wait has jitter (never the same for every caller), and it is waited only once: twice → `busy`', async () => {
+    const waits = new Set<number>();
+    for (let i = 0; i < 12; i++) {
+      const h = hooks();
+      fake(new Response('{}', { status: 429 }), sse(STREAM_TEXT_RAW));
+      await round(cfg, x, h);
+      waits.add((h.sleep.mock.calls[0] as unknown as [number])[0]);
+    }
+    expect(waits.size).toBeGreaterThan(1);
+    const h = hooks();
+    const calls = fake(new Response('{}', { status: 429 }), new Response('{}', { status: 429 }), sse(STREAM_TEXT_RAW));
+    await expect(round(cfg, x, h)).rejects.toMatchObject({ code: 'busy' });
+    expect(calls.length).toBe(2);
+    expect(h.sleep).toHaveBeenCalledTimes(1);
+  });
+  it('ERRATA 24: a wait that would pass the round\'s deadline is not waited: `busy` at once', async () => {
+    const h = hooks({ deadline: Date.now() + 1_500 });
+    const calls = fake(new Response('{}', { status: 429 }), sse(STREAM_TEXT_RAW));
+    await expect(round(cfg, x, h)).rejects.toMatchObject({ code: 'busy' });
+    expect(calls.length).toBe(1);
+    expect(h.sleep).not.toHaveBeenCalled();
+  });
   it('500: tried again once after 1 s; twice → `muse_down`', async () => {
     const h = hooks();
     fake(new Response('{}', { status: 500 }), sse(STREAM_TEXT_RAW));

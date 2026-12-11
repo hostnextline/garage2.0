@@ -228,6 +228,26 @@ test('Meta’s refusals in the person’s words: the key (the owner is told what
   assert.equal(r.error.code, 'muse_down'); assert.equal((await metaLog()).length, 2, 'once more, never more');
 });
 
+test('ERRATA 24: Meta\'s burst limit (a 429 WITHOUT Retry-After, « Your traffic to this model increased too quickly »): waited once 2–4 s, then the answer; twice → busy', async () => {
+  await control('muse=ok');
+  await clearLog();
+  await queue([{ mode: 'burst' }, { text: 'Après la pause.' }]);
+  let r = await ask({ question: 'a' }, owner.jwt);
+  assert.equal(r.text, 'Après la pause.');
+  const m = await metaLog();
+  assert.equal(m.length, 2);
+  const waited = m[1].at - m[0].at;
+  console.log('MUSE-ASK ERRATA24 burst waited', waited, 'ms');
+  assert.ok(waited >= 2000 && waited <= 4600, `waited ${waited} ms (2 to 4 s, and the way there)`);
+  // the burst all along: one wait, then `busy` (never a third request)
+  await clearLog();
+  await control('muse=burst');
+  r = await ask({ question: 'a' }, owner.jwt);
+  assert.equal(r.error.code, 'busy');
+  assert.equal((await metaLog()).length, 2);
+  await control('muse=ok');
+});
+
 test('a stream cut in its middle, an error line, no finish, a legacy finish: `cut`, the words that came are kept', async () => {
   for (const mode of ['midstream', 'error_line', 'nofinish', 'legacy']) {
     await control(`muse=${mode}`);

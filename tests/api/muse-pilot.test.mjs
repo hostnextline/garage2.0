@@ -510,6 +510,30 @@ for (const [mode, reason] of [['no', 'check_no'], ['garbage', 'check_unreadable'
   });
 }
 
+test('ERRATA 24: the second read meets Meta\'s burst limit (429, no Retry-After) once → waited 2–4 s, then read and sent; all along → no send (« second_read », check_error)', async () => {
+  await pilotMode('on');
+  await control('muse_check=burst_once');
+  const c = await customer('Rafale');
+  await queue({ text: 'Bonjour, nous avons de la place jeudi.' });
+  const run = await ended(await texted(c.phone, 'De la place jeudi ?'), 40000);
+  assert.equal(run.outcome, 'replied', JSON.stringify(run));
+  const checks = await checkLog();
+  assert.equal(checks.length, 2);
+  const waited = checks[1].at - checks[0].at;
+  console.log('MUSE-PILOT ERRATA24 second read waited', waited, 'ms');
+  assert.ok(waited >= 2000 && waited <= 4600, `waited ${waited} ms`);
+  assert.equal((await textsTo(c.digits)).length, 1);
+  await fetch(`${MOCK}/log/clear`, { method: 'POST' });
+  await control('muse_check=burst');
+  const d = await customer('RafaleToujours');
+  await queue({ text: 'Bonjour, nous avons de la place jeudi.' });
+  const no = await ended(await texted(d.phone, 'De la place jeudi ?'), 40000);
+  assert.deepEqual([no.outcome, no.reason.split(':')[0]], ['second_read', 'check_error'], JSON.stringify(no));
+  assert.equal((await checkLog()).length, 2, 'one wait, never a third call');
+  assert.equal((await textsTo(d.digits)).length, 0);
+  await control('muse_check=ok');
+});
+
 test('errata 15: the second read runs in « Essai » too: a « no » keeps nothing as « would have answered », the run is logged « second_read »', async () => {
   await pilotMode('shadow');
   await control('muse_check=no');

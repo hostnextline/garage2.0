@@ -177,10 +177,15 @@ export function metaConfig(): MetaConfig {
 export interface RoundHooks { onText?: (t: string) => void; signal?: AbortSignal; deadline: number; sleep?: (ms: number) => Promise<void> }
 
 const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+/** ERRATA 24: Meta's burst limit (real Meta, 2026-12-11: 429 « Your traffic to this model increased too quickly » at 30
+    parallel calls) comes WITHOUT Retry-After: waited once 2 to 4 s, at random so that callers refused together do not come
+    back together */
+export const burstWait = (random: () => number = Math.random): number => 2000 + Math.round(random() * 2000);
 const hasPhotos = (x: RoundInput) => x.messages.some((m) => Array.isArray(m.content) && m.content.some((p) => p.type === 'image_url'));
 
-/** one round with Meta: the request (429 / 503 waited once when Retry-After ≤ 5 s, 500 tried again once after 1 s, the
-    others never), then the answer read (streamed or not). A refusal before any word → MetaFault; a stream cut after it
+/** one round with Meta: the request (429 / 503 waited once when Retry-After ≤ 5 s, or 2–4 s when it says none — ERRATA 24;
+    500 tried again once after 1 s; the others never; a wait that would pass the deadline is not waited), then the answer
+    read (streamed or not). A refusal before any word → MetaFault; a stream cut after it
     started → `finish: 'cut'` with what came (an abort says it through `signal.aborted`) */
 export async function round(cfg: MetaConfig, x: RoundInput, h: RoundHooks): Promise<RoundOutput> {
   if (!cfg.key) throw new MetaFault('muse_key', 502, 'La clé de Muse (MUSE_KEY) n’est pas posée.');
@@ -205,9 +210,13 @@ export async function round(cfg: MetaConfig, x: RoundInput, h: RoundHooks): Prom
     if (res.ok) break;
     const wait = retryAfterOf(res.headers.get('retry-after'));
     await res.body?.cancel();
-    const again = attempt === 0 && ((res.status === 429 || res.status === 503) && wait != null && wait <= 5 || res.status === 500);
+    const busy = res.status === 429 || res.status === 503;
+    const again = attempt === 0 && ((busy && (wait == null || wait <= 5)) || res.status === 500);
     if (!again) throw faultOf(res.status, wait, hasPhotos(x));
-    await sleep(res.status === 500 ? 1000 : Math.ceil(wait! * 1000));
+    const ms = res.status === 500 ? 1000 : wait == null ? burstWait() : Math.ceil(wait * 1000);
+    // the round's own deadline (the second read's 15 s, the question's time): never waited past it
+    if (Date.now() + ms >= h.deadline - 250) throw faultOf(res.status, wait ?? ms / 1000, hasPhotos(x));
+    await sleep(ms);
   }
   if (!res?.ok) throw faultOf(res?.status ?? 502, null, hasPhotos(x));
   if (!x.stream) {
