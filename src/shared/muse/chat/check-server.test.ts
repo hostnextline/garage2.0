@@ -75,6 +75,32 @@ describe('the second read (errata 15)', () => {
       expect(C.readVerdict(t), t).toBeNull();
     }
   });
+  it('ERRATA 23: « ok » only when ok === true, `reasons` is EMPTY and the answer holds exactly one "ok" key — verify4\'s check-unit.out cases', () => {
+    // read as before
+    expect(C.readVerdict('{"ok": true, "reasons": []}')).toEqual({ ok: true, reasons: [] });
+    expect(C.readVerdict('\ufeff{"ok": true, "reasons": []}')).toEqual({ ok: true, reasons: [] });
+    expect(C.readVerdict(' {"ok": true, "reasons": []} \n')).toEqual({ ok: true, reasons: [] });
+    expect(C.readVerdict('{"ok": true, "reasons": [], "note": "x"}')).toEqual({ ok: true, reasons: [] });
+    for (const t of ['```json\n{"ok": true, "reasons": []}\n```', '{"ok":"true","reasons":[]}', '[{"ok": true, "reasons": []}]', '{"ok": true, "reasons": [1]}', '{"ok": true}']) {
+      expect(C.readVerdict(t), t).toBeNull();
+    }
+    // verify4: a contradiction (ok with a reason) and a second "ok" key were read as ok — now unreadable, nothing sent
+    expect(C.readVerdict('{"ok": true, "reasons": ["un prix pas dans la liste"]}')).toBeNull();
+    expect(C.readVerdict('{"ok": false, "ok": true, "reasons": []}')).toBeNull();
+    expect(C.readVerdict('{"ok": true, "ok": true, "reasons": []}')).toBeNull();
+    expect(C.readVerdict('{"\\u006fk": false, "ok": true, "reasons": []}')).toBeNull();
+    expect(C.readVerdict('{"ok": true, "reasons": [], "x": {"ok": false}}')).toEqual({ ok: true, reasons: [] });
+    // a « no » stays a no, its reasons kept (never sent either way)
+    expect(C.readVerdict('{"ok": false, "reasons": []}')).toEqual({ ok: false, reasons: [] });
+    expect(C.readVerdict('{"ok": false, "reasons": ["le mot \\"ok\\": rien"]}')).toEqual({ ok: false, reasons: ['le mot "ok": rien'] });
+  });
+  it('ERRATA 23 end to end: an « ok » with a reason, or two "ok" keys, is « unreadable » — no send', async () => {
+    for (const content of ['{"ok": true, "reasons": ["un prix pas dans la liste"]}', '{"ok": false, "ok": true, "reasons": []}']) {
+      vi.stubGlobal('fetch', vi.fn(async () => answer(content)));
+      const r = await C.secondRead(input, { safety: 's'.repeat(32), deadline: Date.now() + 60_000, cfg });
+      expect(r, content).toMatchObject({ ok: false, why: 'unreadable' });
+    }
+  });
   it('every way of not saying « ok » is a no: not ok, words that are not its JSON, a cut answer, a fault of Meta, no time left', async () => {
     const run = async (res: () => Promise<Response>, deadline = Date.now() + 60_000) => {
       vi.stubGlobal('fetch', vi.fn(res));

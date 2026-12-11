@@ -4,8 +4,9 @@
 // message ONE JSON object: the price list, the offered moments, the customer's last text and the pilot's words, both
 // scrubbed (values are data: the hardened rules say so, and a text that addresses the reader or holds JSON or braces cannot
 // go). Measured on the REAL Muse Spark (2026-12-10, probe v5, tests/fixtures/meta-check-v2.json): 21 of 21 right, median
-// 3.9 s, max 10.5 s. Its answer must be exactly the JSON object `{"ok": true|false, "reasons": ["…"]}`. Not ok, a refusal
-// or an error of Meta, more than 15 s, or an answer that is not that object → NOTHING is sent (outcome `second_read`). Its
+// 3.9 s, max 10.5 s. Its answer must be exactly the JSON object `{"ok": true|false, "reasons": ["…"]}` (ERRATA 23: « ok »
+// only with no reason and one "ok" key). Not ok, a refusal or an error of Meta, more than 15 s, or an answer that is not
+// that object → NOTHING is sent (outcome `second_read`). Its
 // tokens count in the pilot's run (its budget). Owner: E7.
 import { round, metaConfig, MetaFault, type MetaConfig } from '../meta.ts';
 import { tokensOf, costMicros, NO_TOKENS, type Tokens } from '../cost.ts';
@@ -60,13 +61,45 @@ export function checkMessage(x: CheckInput): string {
   });
 }
 
-/** the reader's answer, read strictly: exactly an object with a boolean `ok` and a list of words `reasons` */
+/** the keys of a JSON object's top level, as written (decoded: « \u006fk » is « ok »), duplicates included; null when the
+    text is no JSON object (JSON.parse keeps only the last of two equal keys: this counts them) */
+export function topKeys(text: string): string[] | null {
+  const s = String(text ?? '').replace(/^\ufeff/, '').trim();
+  if (!s.startsWith('{')) return null;
+  const keys: string[] = [];
+  let i = 1, depth = 0, expectKey = true;
+  const str = (): string | null => {
+    const m = /^"(?:[^"\\]|\\.)*"/.exec(s.slice(i));
+    if (!m) return null;
+    i += m[0].length;
+    try { return JSON.parse(m[0]) as string; } catch { return null; }
+  };
+  while (i < s.length) {
+    const c = s[i];
+    if (c === '"') {
+      const k = str();
+      if (k === null) return null;
+      if (depth === 0 && expectKey) { keys.push(k); expectKey = false; }
+      continue;
+    }
+    if (c === '{' || c === '[') depth++;
+    else if (c === '}' || c === ']') { if (depth === 0) return keys; depth--; }
+    else if (c === ',' && depth === 0) expectKey = true;
+    i++;
+  }
+  return null;
+}
+/** the reader's answer, read strictly: exactly an object with a boolean `ok` and a list of words `reasons`; ERRATA 23: « ok »
+    only when `ok` is true, `reasons` EMPTY and exactly one "ok" key written (an « ok » with a reason, or a second "ok"
+    key, is unreadable: nothing is sent) */
 export function readVerdict(text: string): { ok: boolean; reasons: string[] } | null {
   let v: unknown;
   try { v = JSON.parse(String(text ?? '').trim()); } catch { return null; }
   if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
   const o = v as { ok?: unknown; reasons?: unknown };
   if (typeof o.ok !== 'boolean' || !Array.isArray(o.reasons) || !o.reasons.every((r) => typeof r === 'string')) return null;
+  if ((topKeys(text) ?? []).filter((k) => k === 'ok').length !== 1) return null;
+  if (o.ok && o.reasons.length > 0) return null;
   return { ok: o.ok, reasons: (o.reasons as string[]).map((r) => scrubLine(r, 120)).slice(0, 5) };
 }
 
