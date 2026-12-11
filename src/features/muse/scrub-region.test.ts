@@ -106,8 +106,10 @@ describe('the generic layers alone (no list): what verify2 found', () => {
     for (const s of ['il reste 2 pl de libre', 'un moteur de 400 ch de puissance', 'moteur de 300 ch, 2 turbos', '5W-30, P0420, 4,4 L, 650 CCA, 400 ch']) {
       expect(scrubText(s), s).not.toContain(A);
     }
-    // ERRATA 27a: « pl » is no count noun of the lists, a word follows the number
-    expect(scrubText('il reste 2 pl de libre')).toBe('il reste [n°] pl de libre');
+    // ERRATA 34: « reste » before a number says money (or what is left): kept; without it, « pl » is no count noun of the
+    // lists and a word follows the number (ERRATA 27a)
+    expect(scrubText('il reste 2 pl de libre')).toBe('il reste 2 pl de libre');
+    expect(scrubText('encore 2 pl de libre')).toBe('encore [n°] pl de libre');
     expect(scrubText('un moteur de 400 ch de puissance')).toBe('un moteur de [n°] ch de puissance');
     // on file, « ch » without its period is a type too (the street on file is the proof)
     setKnownStreets(['3400 chemin du Coteau-Rouge, Longueuil']);

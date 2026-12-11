@@ -85,7 +85,7 @@ const STOP = set(
   'even ever still also both each every all any some such very much many few');
 /** what follows a count, a measure or a date: never a street's name (any case), and it ends one */
 const NOT_STREET = set(
-  'janvier fevrier mars avril mai juin juillet aout septembre octobre novembre decembre janv fevr avr juil sept oct nov dec ' +
+  'janvier fevrier mars avril mai juin juillet aout septembre octobre novembre decembre janv fevr avr juil juill sept oct nov dec ' +
   'january february march april may june july august september october november december jan feb mar apr jun jul aug sep ' +
   'km kms kilometres kilometers kmh mph miles mile h hr hrs heure heures hour hours min mins minute minutes seconde secondes ' +
   'seconds sec jour jours day days semaine semaines week weeks mois month months an ans annee annees year years fois times ' +
@@ -201,14 +201,14 @@ const TRUCKS = set('silverado sierra ram express savana transit sprinter promast
 const MORE_MODELS = set('transit sprinter promaster navigator escalade expedition mdx rdx tlx ilx tsx crv hrv rav4 cx mx xc60 xc90');
 /** a date, a time, a price or a measure said right after a number (ERRATA 18): never a civic number, even after a lead */
 const SAID = set(
-  'janvier fevrier mars avril mai juin juillet aout septembre octobre novembre decembre janv fevr avr juil sept oct nov dec ' +
+  'janvier fevrier mars avril mai juin juillet aout septembre octobre novembre decembre janv fevr avr juil juill sept oct nov dec ' +
   'january february march april may june july august september october november december jan feb mar apr jun jul aug sep ' +
   'h hr hrs heure heures hour hours min mins minute minutes sec secondes seconds am pm ' +
   'dollars dollar bucks piasses piasse piastres piastre balles cents cennes cad usd tx taxes comptant cash ' +
   'km kms kilometres kilometers kmh mph mi miles mile l litres litre liters liter gallons gallon v volts volt a amp amps amperes ' +
   'cca ah psi mm cm po pouces pouce inch inches pieds pied pi feet ft kg lb lbs livres w watts ch hp cv nm rpm tr');
 /** the months: a number of 1 or 2 digits before or after one is a date (« le 22 février », « Dec 18 ») */
-const MONTHS = set('janvier fevrier mars avril mai juin juillet aout septembre octobre novembre decembre janv fevr avr juil sept oct nov dec ' +
+const MONTHS = set('janvier fevrier mars avril mai juin juillet aout septembre octobre novembre decembre janv fevr avr juil juill sept oct nov dec ' +
   'january february march april may june july august september october november december jan feb mar apr jun jul aug sep');
 /** what may follow a count (« 3 rendez-vous », « 12 lignes », « 6 bougies », « 2 clients »), on top of `SHOP` and `NOT_STREET` */
 const COUNTED = set(
@@ -967,7 +967,7 @@ const UUID_IN = /(?<![A-Za-z0-9_-])[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
     `\S*` still swallows it, so a uuid inside a link goes with the link) */
 const KEPT = /([-])/g;
 
-/* ———————————— the FOURTH layer (ERRATA 18, 21, then the lead's principle of round 6: ERRATA 26–31) ————————————
+/* ———————————— the FOURTH layer (ERRATA 18, 21, then the lead's principle of round 6: ERRATA 26–31, 34) ————————————
    Recognising every street will always miss some (a name that starts like a common word, a make or a colour that is a
    street, a misspelled street, a street of no list, the street said in another sentence). An address needs its civic
    number. So, LAST, on every free text going to Meta, after the three street layers, a number's fate depends on three
@@ -987,7 +987,8 @@ const KEPT = /([-])/g;
    - a lead that says where someone lives (« j'habite », « adresse », « je reste », « I live at ») → « [n°] » whatever
      follows (but a measure, a currency or a month said right after it when no « au / at / adresse » stands right before);
    - a street near it → « [n°] », but `spared` (ERRATA 26);
-   - 3 to 5 digits: « [n°] » unless (1) explains it (ERRATA 21: DEFAULT-DENY);
+   - 3 to 5 digits: « [n°] » unless (1) explains it (ERRATA 21: DEFAULT-DENY); a 24-hour time (« vers 1430 », ERRATA 34)
+     only in a text that names no street (« jsuis sur wagner a 1430 » is a civic);
    - 1 or 2 digits, in a text that names a street: « [n°] » unless a count noun or a unit right after, a time, a date with
      its month or its weekday, money, an ordinal (« 1er / 2e »), « fois » or a highway / an exit explains it (ERRATA 31);
    - 1 or 2 digits otherwise: « [n°] » when a word follows it (on the same line or after line breaks) and nothing in (1)
@@ -1008,10 +1009,22 @@ const UNITS = set(
   'h hr hrs heure heures hour hours min mins minute minutes sec secondes seconde seconds am pm kwh kw deg');
 /** a single letter glued to a number that is a unit (« 1500w », « 12v », « 5l », « 4500h »), never a civic's letter */
 const GLUED_UNIT = set('v l w h k');
-/** said right before a price (ERRATA 21: payé, coûte, prix, total, montant, dépôt, facturé, chargé; and in English) */
+/** said right before a price (ERRATA 21: payé, coûte, prix, total, montant, dépôt, facturé, chargé; ERRATA 34: what is owed,
+    a balance, a deposit, a rate: reste, doit, dois, solde, balance, acompte, taux, tarif; and in English) */
 const PRICE_WORDS = set(
   'paye payee payes payees payer coute coutent coutera couterait cout prix total montant depot facture facturee factures chargé charge chargee ' +
-  'price cost costs paid deposit fee charged');
+  'reste doit dois solde balance acompte taux tarif price cost costs paid deposit fee charged');
+/** two words right before a price (ERRATA 34: « doit encore 240 », « taux horaire 125 ») */
+const PRICE_PAIRS = set('doit:encore dois:encore taux:horaire');
+/** said right after a price (ERRATA 34: « à 189 chacun », « 189 chaque », « 210 + pose », « 189 l'unité »; « unité » BEFORE a
+    number is a unit, ERRATA 30) */
+const PRICE_AFTER = set('chacun chacune chaque each pose l-unite');
+/** a part's number follows these (ERRATA 34: « pièce / part / réf », « # » between allowed) */
+const PART_WORDS = set('piece pieces part parts ref');
+/** the parts brands of ERRATA 34 (none is a street of the region: checked in scrub-backstop.test.ts) */
+const PART_BRANDS = set('napa ngk bosch denso motorcraft acdelco mopar monroe moog raybestos akebono wix fram purolator champion autolite dayco gates');
+/** a 24-hour time (« 1430 ») follows these (ERRATA 34: « vers / à / avant / après / entre / dès »; « à » with its accent) */
+const TIME_BEFORE = set('vers avant apres entre des');
 /** the units before a number, always hidden (ERRATA 30), and what may stand between (« no / n° / nº / numéro / num ») */
 const UNIT_BEFORE = set('app appt apt appart appartement logement log unite unit suite local bureau porte');
 const UNIT_NO = set('no n numero num');
@@ -1110,12 +1123,12 @@ function numAt(x: Text, i: number): { n: Num | null; skip: number } {
   return { n: { i, last, start: t.s, end: x.T[last].e, digits, value, decimal, tail, round }, skip: last };
 }
 /** the word right after the number on the same line (glued, or after spaces: its first token), or a sign (« $ », « % »);
-    « tx » for « + tx », « nm » for « N·m » */
+    « tx » for « + tx », « pose » for « + pose », « l-unite » for « l'unité », « nm » for « N·m » */
 function rightAfter(x: Text, n: Num): string {
   if (n.tail.length >= 2 || GLUED_UNIT.has(n.tail)) return n.tail;
   const rest = x.f.slice(n.end, n.end + 16);
   const sign = /^[ ]*([$€%¢+])/.exec(rest);
-  if (sign) return /^[ ]*\+[ ]*(?:tx|taxes|tax|tps|tvq)\b/.test(rest) ? 'tx' : sign[1];
+  if (sign) return /^[ ]*\+[ ]*(?:tx|taxes|tax|tps|tvq)\b/.test(rest) ? 'tx' : /^[ ]*\+[ ]*pose\b/.test(rest) ? 'pose' : sign[1];
   if (/^[ ]*n[·.-]?m\b/.test(rest)) return 'nm';
   if (/^[ ]*[ap]\.m\./.test(rest)) return 'pm';
   if (/^[ ]*°/.test(rest)) return 'deg';
@@ -1125,6 +1138,8 @@ function rightAfter(x: Text, n: Num): string {
   if (w === 'de' && gap(x, n.last + 1) === 'space' && MONEY_DE.has(x.T[n.last + 2]?.w ?? '')) return 'de-money';
   // « 187000 au compteur », « 98 750 à l'odomètre »
   if (/^[ ]+(?:au|a|sur le|sur l'|a l')[ ]?(?:compteur|odometre|odo)\b/.test(rest)) return 'mileage';
+  // « 189 l'unité »
+  if (w === 'l' && raw(x, n.last + 1) === "'" && x.T[n.last + 2]?.w === 'unite') return 'l-unite';
   return w;
 }
 /** the token right before the number on the same line (spaces, « : », « - » or « # » between), or -1 */
@@ -1262,7 +1277,7 @@ const EVERYDAY = set(
 const VOCABULARY: ReadonlySet<string> = new Set([...EVERYDAY, ...STOP, ...NOT_STREET, ...FIRST_NOT, ...DE_NOT, ...CARS, ...SHOP, ...COLORS, ...TOWNS,
   ...SAID, ...COUNTED, ...DONE, ...ADJ, ...LINK, ...DIRECTION, ...UNITS, ...CURRENCY, ...MONEY_DE, ...PRICE_WORDS, ...DOC_NOUNS, ...TRIMS,
   ...MODELS_MORE, ...MORE_MODELS, ...WEEKDAYS, ...MILEAGE, ...VEHICLE_WORDS, ...LEADS, ...SPEC_LEADS, ...HIGHWAY_LEADS, ...UNIT_BEFORE,
-  ...THING_AFTER, ...JOIN]);
+  ...PART_WORDS, ...PART_BRANDS, ...PRICE_AFTER, ...THING_AFTER, ...JOIN]);
 /** the word (a run of joined tokens; « saint / st » with the next word) at k is a near-match of a street of the region or of
     our files (ERRATA 27b): squeezed, at most one edit from a name, the longer of the two of 5 letters or more (« cartie »,
     « belechasse », « viaux », « sommerled », « normanvile »), and no word of the scrub's own vocabulary */
@@ -1417,12 +1432,12 @@ function dateAround(x: Text, n: Num): boolean {
   if (MONTHS.has(x.T[p].w) || WEEKDAYS.has(x.T[p].w)) return true;
   return x.T[p].w === 'le' && p > 0 && /^[ ,]+$/.test(raw(x, p - 1)) && WEEKDAYS.has(x.T[p - 1].w);
 }
-/** the context right next to a number that says what it is (ERRATA 18, 20, 21, 27a, 29, 31), or null: the ONE place
+/** the context right next to a number that says what it is (ERRATA 18, 20, 21, 27a, 29, 31, 34), or null: the ONE place
     that decides « explained » */
 function explained(x: Text, n: Num): string | null {
   const small = n.digits <= 2;
   const a = rightAfter(x, n);
-  if (a === '$' || a === '€' || a === '¢' || CURRENCY.has(a) || a === 'de-money') return 'price';
+  if (a === '$' || a === '€' || a === '¢' || CURRENCY.has(a) || a === 'de-money' || PRICE_AFTER.has(a)) return 'price';
   // « a » and « w » written apart may be a civic's letter or « West » (« 450 A Zorblatt », « 450 W Sherbrooke »): a unit only
   // glued, or when no name follows them (« alternateur 140 A, 13,8 V », « 140 A remplacé », « 120 A au ralenti »)
   if (a === '%' || (UNITS.has(a) && !((a === 'a' || a === 'w') && n.tail !== a && nameAfterLetter(x, n))) || a === 'mileage') return 'unit';
@@ -1431,6 +1446,7 @@ function explained(x: Text, n: Num): string | null {
   if (/\$[ ]?$/.test(x.f.slice(Math.max(0, n.start - 2), n.start))) return 'price';
   const p = before(x, n), pw = p >= 0 ? x.T[p].w : '';
   if (p >= 0 && PRICE_WORDS.has(pw)) return 'price';
+  if (p >= 1 && /^[ ]+$/.test(raw(x, p - 1)) && PRICE_PAIRS.has(`${x.T[p - 1].w}:${pw}`)) return 'price';
   // « prix de 1250 », « odomètre à 98 750 »
   if (p >= 1 && /^[ ]+$/.test(raw(x, p - 1)) && ((pw === 'de' && PRICE_WORDS.has(x.T[p - 1].w)) || ((pw === 'a' || pw === 'de') && MILEAGE.has(x.T[p - 1].w)))) return pw === 'de' && PRICE_WORDS.has(x.T[p - 1].w) ? 'price' : 'unit';
   if (p >= 0 && MILEAGE.has(pw)) return 'unit';
@@ -1445,6 +1461,8 @@ function explained(x: Text, n: Num): string | null {
     const dw = x.T[d].w;
     if (DOC_NOUNS.has(dw) || (dw === 'bon' && (no || hash)) || ((dw === 'travail' || dw === 'commande') && x.T[d - 1]?.w === 'de' && x.T[d - 2]?.w === 'bon') || (dw === 'order' && /^(?:work|purchase)$/.test(x.T[d - 1]?.w ?? ''))) return 'document';
   }
+  // a part's number: « pièce 52-1145 », « Napa #4502 », « NGK 6619 » (ERRATA 34)
+  if (p >= 0 && (PART_WORDS.has(pw) || PART_BRANDS.has(pw))) return 'part';
   // a phone's last 4: « (…1234) », « cell …1234 »; the end of a number said as such: « finit par 1234 », « le VIN se
   // termine par 48213 », « ending in 1234 »
   if (n.last === n.i) {
@@ -1464,6 +1482,11 @@ function explained(x: Text, n: Num): string | null {
   }
   // a model's number, from its make's closed list (ERRATA 29)
   if (n.digits <= 4 && n.last === n.i && modelNumber(x, n.i)) return 'model';
+  // a 24-hour time (« vers 1430 », « à 0730 »: ERRATA 34)
+  const time24 = (w: string) => /^(?:[01]\d|2[0-3])[0-5]\d$/.test(w);
+  if (n.digits === 4 && n.last === n.i && !n.tail && time24(n.value) && p >= 0 && (TIME_BEFORE.has(pw) || accentedA(x, p)
+    // « entre 1300 et 1500 »
+    || (pw === 'et' && p >= 2 && time24(x.T[p - 1].w) && x.T[p - 2].w === 'entre'))) return 'time24';
   // a code: no civic number starts with 0 (« 0142 »)
   if (!small && n.value[0] === '0') return 'code';
   if (!small) return null;
@@ -1536,7 +1559,7 @@ function spared(x: Text, n: Num, s: Street): boolean {
 }
 /** why the number is hidden (the rules of the layer's head), or '' when it stays: `unit` (ERRATA 30), `lead` (a lead that
     says where someone lives), `street:typed / file / region / deny / near` (ERRATA 26, 27b: the kind of street near it),
-    `deny` (3–5 digits nothing explains: ERRATA 21), `text`
+    `deny` (3–5 digits nothing explains: ERRATA 21), `time-street` (a 24-hour time in a text that names a street), `text`
     (1–2 digits in a text that names a street: ERRATA 31), `word` (1–2 digits a word follows: ERRATA 27a) */
 function hidden(x: Text, n: Num, inText: boolean): string {
   const near = streetAfter(x, n.last, n.digits);
@@ -1551,7 +1574,7 @@ function hidden(x: Text, n: Num, inText: boolean): string {
   }
   if (near && !spared(x, n, near)) return nearWhy;
   const why = explained(x, n);
-  if (n.digits >= 3) return !why ? 'deny' : '';
+  if (n.digits >= 3) return !why ? 'deny' : why === 'time24' && inText ? 'time-street' : '';
   if (inText) return why && IN_STREET_TEXT.has(why) ? '' : 'text';
   return !why && !!x.T[n.last + 1] && /^\p{L}/u.test(x.T[n.last + 1].w) ? 'word' : '';
 }

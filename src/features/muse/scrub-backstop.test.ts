@@ -527,6 +527,44 @@ describe('ERRATA 32: postal codes and phones, after ERRATA 28\'s normalisation',
   });
 });
 
+describe('ERRATA 34: the price won back — each context closed, each under the street veto', () => {
+  it('money after « reste / doit / dois / doit encore / solde / balance / acompte / taux (horaire) / tarif / prix : » and before « chacun / chaque / + pose / l\'unité »', () => {
+    for (const s of ['Il me doit encore 240 pour la batterie', 'Payé 450 en cash, reste 120', 'il doit 180 pour les plaquettes', 'je dois 300 au garage', 'solde 1450 à la livraison',
+      'balance 320 à payer', 'acompte 200 reçu', 'Taux horaire 125, diag 1,5 h', 'taux 115', 'tarif 95 de l\'heure', 'Prix : 210', '4 pneus Michelin X-Ice à 189 chacun',
+      'à 189 chaque', 'Prix du pneu 245 75 R16 : 210 + pose 25', 'Bougies à 12 $ l\'unité']) {
+      expect(scrubText(s), s).toBe(s);
+    }
+    // « 189 l'unité »: the street layers read « 189 de l'Unité » first (Rue de l'Unité is a street of the region)
+    expect(scrubText('Bougies à 189 l\'unité')).toBe(`Bougies à ${A}`);
+  });
+  it('a part\'s number after « pièce / part / réf » or a parts brand of the closed list (« # » between allowed); no brand of the list is a street of the region', () => {
+    for (const s of ['Pièce Napa #4502 en back order', 'Bougies NGK 6619 x 6', 'Pièce 52-1145 commandée', 'part 4471 en stock', 'filtre Fram 3614', 'Motorcraft 1234 et Wix 51515',
+      'Bosch 3330 à poser', 'réf 8812 arrivée']) {
+      expect(scrubText(s), s).toBe(s);
+    }
+    const names = new Set(REGION_STREETS.split('\n'));
+    for (const b of ['napa', 'ngk', 'bosch', 'denso', 'motorcraft', 'acdelco', 'mopar', 'monroe', 'moog', 'raybestos', 'akebono', 'wix', 'fram', 'purolator', 'champion', 'autolite', 'dayco', 'gates']) {
+      expect(names.has(b), b).toBe(false);
+    }
+  });
+  it('a 24-hour time (0000–2359) after « vers / à / avant / après / entre / dès », in a text that names no street', () => {
+    for (const s of ['Le client arrive vers 1430', 'à 0730 demain', 'avant 1600 svp', 'après 1215', 'entre 1300 et 1500', 'dès 0800']) expect(scrubText(s), s).toBe(s);
+    for (const [s, out] of [['vers 2460', `vers ${N}`], ['vers 1290', `vers ${N}`], ['il a 1430', `il a ${N}`], ['jsuis sur wagner a 1430', `jsuis sur wagner a ${N}`],
+      ['on est sur Wagner, à 1430', `on est sur Wagner, à ${N}`]] as const) {
+      expect(scrubText(s), s).toBe(out);
+    }
+  });
+  it('the street veto beats each of them; a door code stays hidden', () => {
+    for (const [s, out] of [['reste 120 papineau', `reste ${A}`], ['reste 120 cartie', `reste ${N} cartie`], ['vers 1430 fleury', `vers ${A}`], ['vers 1430 sommerled', `vers ${N} sommerled`], ['Napa #4502 dunlop', `Napa #${N} dunlop`], ['solde 1450 cartie', `solde ${N} cartie`],
+      ['à 189 chacun, 1490 tilemont', `à 189 chacun, ${N} tilemont`], ['Code de la porte du garage : 4471', `Code de la porte du garage : ${N}`]] as const) {
+      expect(scrubText(s), s).toBe(out);
+    }
+  });
+  it('a date with « juill. » (the short month the app writes) is a date', () => {
+    for (const s of ['dim. 4 juill. · 13 h – 17 h · avec le camion', 'le 4 juill.']) expect(scrubText(s), s).toBe(s);
+  });
+});
+
 describe('ERRATA 21: Unicode white space before every layer; postal codes and phone numbers in any spacing', () => {
   it('a non-breaking, a narrow non-breaking or a thin space, a tab: read as a space; a zero-width space dropped', () => {
     expect(scrubText('mon cell: 514\u00a0555\u00a01234')).toBe('mon cell: [téléphone]');
@@ -566,13 +604,13 @@ describe('the shop\'s own words: fix3\'s 215 phrases, verify3\'s 40, fix4\'s 160
     expect(all.length).toBeGreaterThanOrEqual(445);
     for (const p of F.keep) expect(all, p).toContain(p);
   });
-  it('« [adresse] » where there is no address: at most 2 %; « [n°] » on a harmless number (the price of ERRATA 21, then 26–31: fix5 46 of 445, fix6 83): at most 19 %', () => {
+  it('« [adresse] » where there is no address: at most 2 %; « [n°] » on a harmless number (the price of ERRATA 21, then 26–31 and 34: fix5 46 of 445, fix6 80): at most 18 %', () => {
     const adr = all.filter((p) => scrubText(p).includes(A)).map((p) => `${p} → ${scrubText(p)}`);
     const num = all.filter((p) => !scrubText(p).includes(A) && scrubText(p).includes(N)).map((p) => `${p} → ${scrubText(p)}`);
     const other = all.filter((p) => scrubText(p) !== p && !scrubText(p).includes(A) && !scrubText(p).includes(N)).map((p) => `${p} → ${scrubText(p)}`);
     console.log(`SHOP-TALK ${all.length} phrases: [adresse] ${adr.length} (${(100 * adr.length / all.length).toFixed(1)} %), [n°] only ${num.length} (${(100 * num.length / all.length).toFixed(1)} %), other ${other.length}\n${[...adr, ...num, ...other].join('\n')}`);
     expect(adr.length / all.length, adr.join('\n')).toBeLessThanOrEqual(0.02);
-    expect(num.length / all.length, num.join('\n')).toBeLessThanOrEqual(0.19);
+    expect(num.length / all.length, num.join('\n')).toBeLessThanOrEqual(0.18);
     expect(other, 'no other change (a phone, a link)').toEqual([]);
   });
 });

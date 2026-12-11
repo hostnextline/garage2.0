@@ -1277,9 +1277,9 @@
       "out": "Prix : 89,99 $ + tx, 15 % de rabais pour 2 Pneus"
     },
     {
-      "why": "ERRATA 21, price: verify2 k20, « 450 Ouest » (a highway) is hidden; « 30 Nord » stays",
+      "why": "verify2 k20, shop talk — ERRATA 34: « reste 450 » is money (« reste » before a number); « 30 Nord » a highway's way (ERRATA 27a)",
       "in": "Il reste 450 Ouest à faire ce soir, 30 Nord demain",
-      "out": "Il reste [n°] Ouest à faire ce soir, 30 Nord demain"
+      "out": "Il reste 450 Ouest à faire ce soir, 30 Nord demain"
     },
     {
       "why": "verify3 f1 (L, Montréal), ERRATA 18",
