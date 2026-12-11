@@ -214,9 +214,12 @@ end $do$;
   the real map), « Confirmer » claims it once and runs each step with its own op (`opOf(proposal, step)`); a booking sends
   its confirmation text at once, a move asks the app's own « Texter … ? »; the history says « avec Muse » (`activity.via`,
   `jobs.via`; « Réservé par Hassan avec Muse »). Never to Meta: customers' full numbers, e-mails, street addresses, positions,
-  links (`scrub.ts`, `columns.ts`; the 3-character postal area and the last 4 digits go); words a customer or another member
+  links (`scrub.ts`, `columns.ts`; the 3-character postal area and the last 4 digits go; streets in three layers: our
+  files' streets, the generic forms, and the region's 16 918 street names from OpenStreetMap, `muse/data/region-streets.ts`,
+  rebuilt by `ops/generateurs/rues/build.mjs`, © les contributeurs d'OpenStreetMap, ODbL); words a customer or another member
   wrote mark the question (then one proposal at most, on what the person named). Phone: a full-screen sheet that folds when
-  Muse opens a screen; computer: docked right, the « Texto entrant » window stays beside it. Photos (JPEG ≤ 1600 px, redrawn:
+  Muse opens a screen; computer: docked right from 1 280 px of window, the « Texto entrant » window stays beside it;
+  narrower (960–1 279), over the page as a sheet (one tap folds it); « Muse a ouvert … » is a line in the page's flow. Photos (JPEG ≤ 1600 px, redrawn:
   no GPS), dictation, « Arrêter ». Brakes: 30 questions an hour and 150 a day a person, 200 an hour for the garage, one
   question at a time; a monthly budget in US $ (`settings.muse.budget_usd`, 100; the owner warned at 80 %). The owners read
   every question and action (« Questions de l'équipe »), except Hassan's private ones. In the conversations (« Texto

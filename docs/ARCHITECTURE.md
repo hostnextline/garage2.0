@@ -490,7 +490,7 @@ without a tap: a change is a card, « Confirmer » runs it.
 | `thread`, `log`, `actions`, `usage` | `history.ts` | the person's own conversation (last 20, cards drawn again); the owner's « Questions de l'équipe » (100 a page, the admin's `private` rows to him only); the month's spend |
 | `confirm`, `pick`, `revise`, `cancel`, `undo`, `proposal` | `actions.ts` | the cards' buttons: claim once (`muse_claim`), re-check the switches and the gates, the basis, then each step with its own op `opOf(proposal, step)` (UUID v5, `ops.ts`), as the person with the audit headers (`db.ts`: `x-his-via: muse`, `x-his-muse-action`) |
 | `chat_draft` (+ `hold`), `chat_sent`, `chat_ignore`, `pilot_pause` | `chat/draft.ts` | a reply drafted when a person OPENS a customer's conversation (`chat/profile.ts`: the least-privilege profile; `chat/lint.ts`; `chat/who.ts`: « C'est qui ? ») |
-| `auto`, `pilot` | `pilot/run.ts` | the autopilot (built, OFF): woken by `ring` with the text's id and an HMAC (`MUSE_AUTO_SECRET`), signs in as « Muse (auto) » (`pilot/bot.ts`), « Essai » first; `pilot/caps.ts` (hand-off words, hours, caps, time), `pilot/push.ts` |
+| `auto`, `pilot` | `pilot/run.ts` | the autopilot (built, OFF): woken by `ring` with the text's id and an HMAC (`MUSE_AUTO_SECRET`), signs in as « Muse (auto) » (`pilot/bot.ts`: a kept token that no longer works — the account made again — is dropped and the pilot signs in again in the same run, errata 17), « Essai » first; `pilot/caps.ts` (hand-off words, hours, caps, time), `pilot/check.ts` (the second read), `pilot/push.ts` |
 | `requests`, `request_note` | `tools/admin/requests.ts` | « Demandes de changement » (the admin only) |
 
 Pure modules (no value import, read by the unit tests): `meta.ts` (the request body, the stream reader of Meta's real
@@ -500,17 +500,46 @@ question's words, the generic verbs (« ajoute »…), the screen's pack last; `
 `chat/lint.ts`, `pilot/caps.ts`, `ops.ts`, `words.ts`. What reaches Meta: each tool's `model` part only (`card` goes to the
 app), cut to `columns.ts`' lists, walked by `scrub.ts` (numbers, e-mails, streets, postal codes, positions, links, tokens →
 « [téléphone] », « [adresse] »…; uuids kept: the model passes them back; the street addresses by ONE reader,
-`addressSpans`, which `words.ts` uses for the card's address box too: the text read folded (case, accents), the streets
-of OUR OWN files first — `streets.ts` keeps their names in the instance's memory, read with the server's key and refreshed
-at each question, draft and pilot run — then the generic forms: a civic number and a type, « de / du / de la / des / d' »,
-« Saint- », a direction, after « adresse / au / chez / at / habite », capitalised words, a numbered street; corpus
-`tests/fixtures/scrub-qc.json`, end to end `tests/api/muse-privacy.test.mjs`), and marked tainted by any free text the person did not write (`taint.ts`: then at most one proposal, on a target
+`addressSpans`, which `words.ts` uses for the card's address box too, the text read folded (case, accents), in THREE
+layers: (1) the streets of OUR OWN files — `streets.ts` keeps their names in the instance's memory, read with the server's
+key and refreshed at each question, draft and pilot run (errata 12); (2) the generic forms: a civic number and a type
+(« ch / pl / crois » without their period too when « de / du » and a name follow, « mtée »), « de / du / de la / des /
+d' », « Saint- », a direction, after « adresse / au / chez (nous, moi…) / c'est le / je reste / at / my place is / come
+to / habite », capitalised words or ALL CAPS ones, a numbered street; a number and its street on two lines are read as
+one; (3) the streets of the REGION (errata 13): `data/region-streets.ts`, 16 918 street names of Montréal, Laval,
+Longueuil, the Rive-Sud and the Rive-Nord, Vaudreuil and Saint-Jean (latitude 45.0–46.0, longitude −74.6 to −72.8), built
+once from OpenStreetMap — « © les contributeurs d'OpenStreetMap », licence ODbL 1.0
+(https://www.openstreetmap.org/copyright) — by `node ops/generateurs/rues/build.mjs` (one Overpass query, names and road
+kinds only; `--raw <csv>` rebuilds from a saved answer), folded like a text (no type, no « de / du », no direction, « st »
+= « saint »), loaded once per instance by `region.ts` (imported first by `handler.ts`: about 19 ms, the first scrub about
+6 ms); a listed name that is also a make, a model, a tire brand, a unit, a month, a day, a number word or a shop word
+(scrub.ts `DENY`, built from `tests/fixtures/shop-talk.json`, 215 phrases, 0 changed) counts only with its type, a town or
+a number of 1 or 2 digits needs a lead; the unit after a street goes with it (« #204 », « app 3 », « bureau 2300 »,
+« suite 1100 », « local 4 », « unité 5 », « porte 2 »: one « [adresse] »); corpus `tests/fixtures/scrub-qc.json` (with
+verify2's 40 forms and 20 phrases), `src/features/muse/scrub-region.test.ts`, end to end `tests/api/muse-privacy.test.mjs`
+(a customer's note, a job's note, a web booking's problem, GoHighLevel's thread, `incoming_texts`, the « Conversation »
+draft)), and marked tainted by any free text the person did not write (`taint.ts`: then at most one proposal, on a target
 the person named, never certain kinds; a question inherits the taint of the turns its history replays, kept on
 `muse_questions.taint`). Tools:
 `tools/read/*` (19 reading tools), `tools/app.ts` (`open_screen`, `show`: the server builds the `#/…` address, the app's
 `nav.ts` checks it again), `tools/act/*` (the `propose_*` kinds), `tools/book/{moments,area}.ts` (`suggest_moments`; an
 area's point: our customers' median, else Photon with the area's words only), `tools/admin/{health,settings,requests}.ts`
 (Hassan's account only: `settings.muse.admin_staff`, set by SQL at release).
+
+**The pilot's net before « En vrai »** (errata 15; the pilot stays OFF at release). In code, every reply: `chat/lint.ts`
+flags a link in any form (an e-mail, « point com », « [.] », « .xyz »), any number that is not a price of the list (with
+or without « $ »), a time or an offered date, a count of a few things (« 4 pneus ») or the customer's car year (`years` of
+`lintFacts`), a number in words of ten and more, a discount said any way (« au lieu de », « baisser le prix »,
+« c'est sur nous », « gratis », « pour cent de moins », « knock 10 off », « two for one »…); `pilot/caps.ts` `handOffOf`
+stops on the carriers' opt-out words (STOP, STOPALL, UNSUBSCRIBE, CANCEL, END, QUIT, ARRÊT alone or repeated) and
+phrases (« retirez-moi de votre liste », « no more texts »…), and hands to a person « parler à / speak to / talk to »,
+« appel », « caller », « call », « phone », « téléphone ». Then THE SECOND READ (`pilot/check.ts`): before every reply,
+in « Essai » too, one short separate call to Meta — no tools, `reasoning_effort` « low », `max_completion_tokens` 1 200,
+`prompt_cache_key` « his-muse-check-v1 », a fixed developer prompt (the rules, the price list, the offered moments) and as
+input only the pilot's words and the customer's last text, both scrubbed — must answer exactly `{"ok": true, "reasons":
+[]}`; « no », a fault, 8 s or an answer that is not that object → nothing is sent, outcome `second_read` (the 16th,
+« Bloqué à la relecture : … » in « Pilote automatique »), the owners pushed in « En vrai »; its tokens are the run's (the
+pilot's budget). The fake Meta answers it from `/control?muse_check=ok|no|garbage|slow|error` (`tests/stack/mocks.mjs`).
 
 **The stream** (`events.ts`, copy `src/shared/muse/events.ts`, compared byte for byte by a test): `start {qid, session}`,
 `status {step, tool?, words}`, `delta {text}`, `card {card}`, `open {href, words}`, `error {code, error, retry_after?,
@@ -530,13 +559,17 @@ requests and screenshots), `muse_leases` (one at a time), `muse_areas` (an area'
 is stored « Essai »), `ops_backup_runs.source` (nightly vs by hand). Backed up: the four first tables.
 
 **The app.** `src/features/muse/`: `host.tsx` (the ✨ button bottom right, its dot and red number; `<html>` classes
-`has-muse`, `muse-docked` (computer, panel open: the « Texto entrant » window sits left of it and the page makes room
-beside the panel, so nothing of the screen is under it), `muse-push` (≥ 1 680 px: the screen keeps its whole computer
-layout; narrower, `#main` is a size container and `muse.css` gives each two-column screen the layout of a narrower
-computer, one column, and a screen Muse opens or a card's « Modifier » folds the panel with « Muse a ouvert : … ·
-Revenir à Muse », `foldMuse` of `services/bubbles.ts`), `muse-sheet` (phone); the classes are set in a layout effect,
-before the browser paints), `MusePanel.tsx` (phone: a full-screen sheet that folds when Muse opens a screen; computer:
-docked right 420 px), `Thread.tsx`,
+`has-muse`, `muse-docked` (a computer of 1 280 px of window and more, panel open — the DOCK RULE, errata 14: `dockWide` of
+`platform/media.ts` —: the « Texto entrant » window sits left of it and the page makes room beside the panel, so nothing
+of the screen is under it), `muse-push` (≥ 1 680 px: the screen keeps its whole computer layout; narrower, `#main` is a
+size container and `muse.css` gives each two-column screen the layout of a narrower computer, one column, and a screen
+Muse opens or a card's « Modifier » folds the panel, `foldMuse` of `services/bubbles.ts`), `muse-over` (a computer under
+1 280 px, 960–1 279: the same panel OVER the page as a sheet, a scrim `muse-scrim` under it that folds it in one tap,
+nothing of the page moves; a screen Muse opens folds it), `muse-sheet` (phone); the classes are set in a layout effect,
+before the browser paints), `MuseBack.tsx` (« Muse a ouvert : … · Revenir à Muse », `museBack` of `services/bubbles.ts`:
+a line of the shell's banners, `app/ShellBanners.tsx`, in the page's OWN flow, so it never covers a control of the screen
+it opened; it goes with ✕, « Revenir à Muse » or another screen), `MusePanel.tsx` (phone: a full-screen sheet that folds
+when Muse opens a screen; computer: docked right 420 px, or over the page under 1 280 px), `Thread.tsx`,
 `AskBox.tsx`, `markdown.tsx` (Preact nodes, never `innerHTML`), `stream.ts` (fetch + reader), `session.ts`, `photo.ts`
 (always redrawn as JPEG ≤ 1600 px: no EXIF), `speech.ts` (dictation, read aloud, « Envoi dans 3 s » on a phone),
 `nav.ts`, `where.ts`, `TeamLog.tsx` (« Questions de l'équipe »), `admin/Requests.tsx`, `pilot/PilotLog.tsx`. The cards and
@@ -552,7 +585,7 @@ Test ids: `muse-bubble`, `muse-count`, `muse-dot`, `muse-panel`, `muse-close`, `
 `muse-privacy`, `muse-private`, `muse-offline`, `muse-off`, `muse-body`, `muse-turn`, `muse-question`, `muse-answer`,
 `muse-card` (the thread's wrapper; a card's own root is `muse-cv`, `data-card` = its type), `muse-status`, `muse-end`,
 `muse-read`, `muse-copy`, `muse-retry`, `muse-ask`, `muse-send`, `muse-stop`, `muse-photo`, `muse-photo-input`, `muse-pics`,
-`muse-mic`, `muse-countdown`, `muse-countdown-cancel`, `muse-note`, `muse-opened`, `muse-reopen`, `muse-team`,
+`muse-mic`, `muse-countdown`, `muse-countdown-cancel`, `muse-note`, `muse-opened`, `muse-reopen`, `muse-scrim`, `muse-team`,
 `muse-team-who`, `muse-log-row`, `muse-action-row`; the booking card's `muse-booking-book`, `muse-card-sms`.
 
 Tests: unit (`src/features/muse/*.test.*`, `muse-server.test.ts` = the server's pure modules, `admin/admin-server.test.ts`;
