@@ -1,17 +1,18 @@
-// The scrub after verify3 (ERRATA-v2 item 18, round 4): no LEAK — a civic number with its street, a unit with its street, a
-// full postal code — in any form verify2 and verify3 wrote (tests/fixtures/scrub-qc.json, privacy-forms.json), the street
-// layers widened (A1–A6: a listed name that starts with « notre / le / la / grand… », a make that is a street, a number
-// after « rdv / job / 10h », 1- and 2-digit civic numbers, « parc / park », a postal code spaced around its dash), the
-// FOURTH layer (A7, the number backstop: a number no context explains, a word after it → « [n°] »; a lead before it →
-// « [n°] »), and the false positives verify3 found (A8). The shop's own words (fix3's 215 + verify3's 40) are measured:
-// « [adresse] » where there is no address and « [n°] » on an unexplained number are counted APART (the second is the
-// intended cost of the backstop).
+// The scrub after verify3 and verify4 (ERRATA-v2 items 18, 21 and 22): no LEAK — a civic number with its street in any
+// order at any distance, a unit with its street, a full postal code, a full phone number — in any form verify2, verify3 and
+// verify4 wrote (tests/fixtures/scrub-qc.json, privacy-forms.json), the street layers widened (A1–A6: a listed name that
+// starts with « notre / le / la / grand… », a make that is a street, a number after « rdv / job / 10h », 1- and 2-digit civic
+// numbers, « parc / park », a postal code spaced around its dash), the FOURTH layer as ERRATA 21 rules it (DEFAULT-DENY: a
+// number of 3 to 5 digits is « [n°] » unless a context right next to it explains it and no street follows; a number of 1 or
+// 2 digits is « [n°] » when a street follows; a lead before it → « [n°] »), Unicode white space normalised first. The shop's
+// own words (fix3's 215 + verify3's 40 + fix4's 160) are measured: « [adresse] » where there is no address and « [n°] » on
+// a harmless number are counted APART (the second is the price ERRATA 21 accepts).
 import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import shopTalk from '../../../tests/fixtures/shop-talk.json';
 import scrubQc from '../../../tests/fixtures/scrub-qc.json';
 import forms from '../../../tests/fixtures/privacy-forms.json';
 import { REGION_STREETS } from '../../../supabase/functions/muse/data/region-streets';
-import { scrubText, setRegionStreets, setKnownStreets, addressSpans } from '../../../supabase/functions/muse/scrub';
+import { scrubText, scrubDeep, setRegionStreets, setKnownStreets, addressSpans } from '../../../supabase/functions/muse/scrub';
 import { addressWords } from '../../../supabase/functions/muse/words';
 // @ts-ignore: plain JavaScript shared with the stack's tests (no types)
 import { leakOf } from '../../../tests/fixtures/leaks.mjs';
@@ -58,6 +59,21 @@ describe('no LEAK in any form of verify2 and verify3 (ERRATA 18: a civic with it
     expect(left).toEqual([]);
     setKnownStreets(F.onfile.addresses);
     expect(F.onfile.forms.filter((f) => leakIs(f, scrubText(f.in)).nameOnly).map((f) => f.in)).toEqual([]);
+  });
+});
+
+describe('ERRATA 21: verify4\'s 60 forms and its variants, 0 LEAK (ERRATA 22: civic + street in any order, unit + street, postal code, phone)', () => {
+  type F4 = Form & { id: number; civic?: string; street?: string; unit?: string; postal?: string; phone?: string };
+  const V4 = (forms as unknown as { v4: { forms: F4[]; variants: F4[] } }).v4;
+  const leaky4 = (list: readonly F4[]) => list.map((f) => ({ f, out: scrubText(f.in) })).filter(({ f, out }) => leakIs(f, out).leak)
+    .map(({ f, out }) => `${f.id} ${JSON.stringify(f.in)} → ${JSON.stringify(out)} (${leakIs(f, out).why.join(', ')})`);
+  it('verify4\'s 60 forms (nothing on file): 0 leak', () => {
+    expect(V4.forms).toHaveLength(60);
+    expect(leaky4(V4.forms)).toEqual([]);
+  });
+  it('verify4\'s variants (the number\'s context, « numéro / no », phones and postal codes in any spacing): 0 leak', () => {
+    expect(V4.variants.length).toBeGreaterThanOrEqual(50);
+    expect(leaky4(V4.variants)).toEqual([]);
   });
 });
 
@@ -129,8 +145,12 @@ describe('A3: a number after « rdv / rendez-vous / job / camion / 10h » still 
     expect(scrubText('camion 2 au 4500 papineau')).toBe(`camion 2 au ${A}`);
     expect(scrubText('rdv 2250 de lorimier')).toBe(`rdv ${A}`);
   });
-  it('a time\'s minutes are never a civic number (« 10 h 30 Julie », « 3 h 30 de route »)', () => {
-    for (const s of ['rendez-vous à 10 h 30 Julie', '3 h 30 de route', 'à 9h 15 Pierre arrive']) expect(scrubText(s), s).toBe(s);
+  it('a time\'s minutes stay when no street follows (« 3 h 30 de route »); a street after them hides them (ERRATA 21: « 9h 12 rue villeray »)', () => {
+    for (const s of ['3 h 30 de route', 'rdv à 10 h 30 demain', 'vers 9 h 15 le matin', 'à 9h 15 il arrive']) expect(scrubText(s), s).toBe(s);
+    // « Julie », « Pierre » are streets of the region: as « 10h 45 bellechasse »
+    expect(scrubText('rendez-vous à 10 h 30 Julie')).toBe(`rendez-vous à 10 h ${N} Julie`);
+    expect(scrubText('à 9h 15 Pierre arrive')).toBe(`à 9h ${N} Pierre arrive`);
+    expect(scrubText('job demain 9h 12 rue villeray')).toBe(`job demain 9h ${A}`);
   });
 });
 
@@ -169,64 +189,91 @@ describe('A6: a postal code with any spaces around its dash', () => {
   });
 });
 
-describe('A7: the backstop, the fourth and last layer (ERRATA 18)', () => {
-  it('an unexplained number with a word after it (same line or the next) → « [n°] »; the word stays', () => {
-    // no street layer reads these (not listed, not on file, no type): the backstop takes the number
+describe('ERRATA 21: the backstop, the fourth and last layer — default-deny for 3–5 digits, the street rule for 1–2', () => {
+  it('a number of 3 to 5 digits nothing explains → « [n°] », its words kept; glued to any sign, with its letter, at the end of a sentence', () => {
     expect(scrubText('le client est au fond, 7781 zorblatt')).toBe(`le client est au fond, ${N} zorblatt`);
     expect(scrubText('aller 9123 qwertyville après dîner')).toBe(`aller ${N} qwertyville après dîner`);
     expect(scrubText('8124\nxyzabc')).toBe(`${N}\nxyzabc`);
     expect(scrubText('4500, zorblatt')).toBe(`${N}, zorblatt`);
+    for (const [s, out] of [['4500', N], ['job 1234', `job ${N}`], ['ok,3515 zorblatt', `ok,${N} zorblatt`], ['demain…6790 zorblatt', `demain…${N} zorblatt`],
+      ['c @2280 zorblatt', `c @${N} zorblatt`], ['4550 b zorblatt', `${N} b zorblatt`], ['4500A zorblatt', `${N} zorblatt`], ['3-2415 zorblatt', `${N} zorblatt`],
+      ['on est sur zorblatt. c\'est le 1490', `on est sur zorblatt. c'est le ${N}`], ['numéro 3595 zorblatt', `numéro ${N} zorblatt`],
+      ['no 3595 zorblatt', `no ${N} zorblatt`], ['jsuis en route 2675 zorblatt', `jsuis en route ${N} zorblatt`], ['rdv mardi 12 3340 zorblatt', `rdv mardi 12 ${N} zorblatt`],
+      ['Le code de la porte est 4512', `Le code de la porte est ${N}`], ['12 340 zorblatt', `${N} zorblatt`]] as const) {
+      expect(scrubText(s), s).toBe(out);
+    }
   });
   it('a lead before a number → « [n°] » whatever follows (but a date, a time, a price or a measure said as such)', () => {
     expect(scrubText("j'habite au 7781")).toBe(`j'habite au ${N}`);
     expect(scrubText('adresse: 7781 Ford')).toBe(`adresse: ${A}`);
     expect(scrubText("mon adresse c'est le 4500, merci")).toBe(`mon adresse c'est le ${N}, merci`);
     expect(scrubText('adresse :\n4500\n')).toBe(`adresse :\n${N}\n`);
-    // a lead beats a make (A2): the street layers take it whole
     expect(scrubText('mon adresse est 9123 Mustang')).toBe(`mon adresse est ${A}`);
     expect(scrubText("I'm at 2000 Mustang")).toBe(`I'm at ${A}`);
+    expect(scrubText("j'habite à 4500 km d'ici")).toBe("j'habite à 4500 km d'ici");
+    expect(scrubText("j'habite au 4500 miles")).toBe(`j'habite au ${N} miles`);
     for (const s of ['on se voit au 25 décembre', 'au 10 h', 'payé au 40 $ près', 'rotation au 10 000 km', 'come to 3 appointments a day', 'at 8 appointments a day']) {
       expect(scrubText(s), s).toBe(s);
     }
   });
-  it('explained, kept: a price (« $ » or a price word)', () => {
-    for (const s of ['40 $', '$40 de pièces', '40 dollars', '80 piasses', '80 balles', '40 + tx', 'prix 250 pour la job', 'total 1250 avec taxes', 'payé 600 comptant',
-      'dépôt 50 reçu', '150 de pièces', '120 de main-d’oeuvre']) expect(scrubText(s), s).toBe(s);
+  it('explained, kept: a price (a currency after, « $ » before, a price word before, money after « de »)', () => {
+    for (const s of ['1250 $', '$400 de pièces', '800 dollars', '180 piasses', '250 balles', '350 + tx', '350 tx', 'prix 250 pour la job', 'total 1250 avec taxes',
+      'payé 600 comptant', 'dépôt 500 reçu', 'ça coûte 450', 'montant 1250', 'facturé 320', 'chargé 380 pour la vidange', 'prix de 1250', '150 de pièces',
+      '120 de main-d’oeuvre', '300 de rabais', '100 de plus']) expect(scrubText(s), s).toBe(s);
   });
-  it('explained, kept: a time (« 10 h », « 10h30 », « 10:30 », its minutes)', () => {
-    for (const s of ['rdv 10 h demain', 'à 10h30 Julie', 'vers 14:30 Pierre', 'le client arrive vers 14 h 15, prévoir 1 h 30', 'entre 13 et 17 jeudi', 'de 9 à 5 tous les jours']) {
+  it('explained, kept: a unit, a time, a date in figures, a tire size, a decimal, round thousands, a mileage word', () => {
+    for (const s of ['120 000 km', '300 mi de plus', '650 CCA Interstate', '240 V', '1500W', '220A à changer', '100 %', '225 lb-pi', '108 N·m', '300 hp', '250 psi',
+      '1030 h de moteur', '14:30', 'à 14:02:33.1234', 'le 2026-12-17', 'créé 2026-12-10T14:02:00.123456+00:00', 'le 17/12/2026', '4 pneus 225/65R17',
+      'Pneus 225 65 17 en stock', '129,99 pour les freins', 'Total 1 245,30', 'il est rendu à 98 000', 'Odomètre 134500', 'Odomètre à 98 750', '187000 au compteur',
+      'alternateur 140 A, 13,8 V', 'alternateur 140 A remplacé']) {
       expect(scrubText(s), s).toBe(s);
     }
+    // « A » and « W » written apart may be a civic's letter or « West »: a name after them is no unit's
+    expect(scrubText('450 A Zorblatt')).toBe(`${N} A Zorblatt`);
   });
-  it('explained, kept: a measure (km, mi, L, V, A, CCA, %, psi…)', () => {
-    for (const s of ['120 000 km', '30 mi de plus', '5 L d\'huile', '12 V batterie', '120 A alternateur', '650 CCA Interstate', '50 % usé', '35 psi partout', '17 po jantes']) {
+  it('explained, kept: a car\'s year next to the car\'s words, a model\'s number next to a make or a model that has numbers', () => {
+    for (const s of ['2012 Honda Civic', 'Civic 2012 grise', 'Honda CR-V 2019', 'Lexus RX 350 2015, 4 pneus', 'Silverado 1500 noir', 'un 1500 Silverado blanc',
+      'Ford F-150 rouge', 'Mercedes Sprinter 2500 2018 diesel', 'Ford Transit 250 2019 toit haut', 'Mazda 3 2014 grise', 'Acura MDX 2014 blanche', 'Ram 2500 Cummins',
+      'Silverado 2500 HD 2019', 'Silverado 2500HD 2016', 'BMW 328i 2012', 'BMW X5 2018', 'Infiniti Q50 2017', 'Hyundai Santa Fe 2019', 'Tesla Model 3 2021',
+      'une 2015 de Toyota', 'ma 2012', 'modèle 2019', 'depuis 2019', 'le 17 décembre 2026', 'GLC 300 4MATIC', 'Filtre FL-910S', 'Motorcraft FL-820S']) {
       expect(scrubText(s), s).toBe(s);
     }
+    // a car before a number is no model's number unless that model has numbers (verify4: « Corolla 455 charlevoix »)
+    expect(scrubText('Corolla 455 zorblatt')).toBe(`Corolla ${N} zorblatt`);
+    expect(scrubText('Civic 2012 455 zorblatt')).toBe(`Civic 2012 ${N} zorblatt`);
+    // a year a listed street follows is hidden (ERRATA 21: « AND not followed by a street type or a listed / on-file street »)
+    expect(scrubText('Le Malibu 2018 de Julie')).toBe(`Le Malibu ${N} de Julie`);
+    expect(scrubText('Civic 2012 rue Fleury')).toBe(`Civic ${A}`);
   });
-  it('explained, kept: a car\'s year next to its make or model, a model\'s number next to its make or model', () => {
-    for (const s of ['2012 Honda Civic', 'Civic 2012 grise', 'Lexus RX 350 2015, 4 pneus', 'Silverado 1500 noir', 'un 1500 Silverado blanc', 'Ford F-150 rouge',
-      'Mercedes Sprinter 2500 2018 diesel', 'Ford Transit 250 2019 toit haut', 'Mazda 3 2014 grise', 'Acura MDX 2014 blanche', 'Ram 2500 Cummins']) {
+  it('explained, kept: a document number after « facture / soumission / estimation / commande / dossier / bon / PO / réf » (« no / n° / # » between); hidden when a street follows', () => {
+    for (const s of ['Soumission 2231 acceptée', 'Facture no 1234 envoyée', 'Estimation 1045 envoyée par texto', 'Commande 2210 Napa pour la Civic 2012',
+      'dossier 4412 en retard', 'Réf. 7781, pièces arrivées', 'Bon de travail 4512 : freins', 'facture #2287', 'PO 5521', 'facture n° 1234', 'Bon de travail 1187 fermé à 17 h 05']) {
       expect(scrubText(s), s).toBe(s);
     }
+    // a surname that is a street of the region after the number: hidden (« facture 4500 papineau » is the job at that address)
+    expect(scrubText('Soumission 2231 Bouchard acceptée')).toBe(`Soumission ${N} Bouchard acceptée`);
+    expect(scrubText('Facture 4500 papineau envoyée')).toBe(`Facture ${N} papineau envoyée`);
+    // « n° / no » alone is no document noun (ERRATA 21)
+    expect(scrubText('n° 5521 zorblatt')).toBe(`n° ${N} zorblatt`);
   });
-  it('explained, kept: a count before a countable noun (an adjective between), a date with its month, a highway or an exit', () => {
-    for (const s of ['4 pneus', '3 derniers jours', '2 gros camions', '6 bougies NGK', '3 rendez-vous demain', '2 clients ce matin', '12 lignes de facture',
-      'le 22 février', 'Dec 18 between 9 and 1', 'le 15 de chaque mois', 'la 20 Ouest', 'autoroute 40 direction', 'sortie 76 Laval', 'Sur la 640 Est vers Terrebonne',
-      'Prendre la 440 Laval puis la 15 Nord', 'Sortie 41 de l\'autoroute 20, puis 2 km sur la route 132']) {
+  it('explained, kept: a phone\'s last 4 digits shown as such, the end of a number said as such', () => {
+    for (const s of ['son numéro finit par 1234', 'cell …1234', 'Julie (…1234)', 'se terminant par 5678 aussi', 'VIN finit par 48213']) expect(scrubText(s), s).toBe(s);
+    // « … » alone is no phone's end (verify4: « ok demain…6790 lacordaire »)
+    expect(scrubText('ok demain…6790 zorblatt')).toBe(`ok demain…${N} zorblatt`);
+  });
+  it('1–2 digits: « [n°] » when a street follows (a type, a listed street; after one letter or « sur / dans »), even after a time or in a list of counts', () => {
+    for (const [s, out] of [['rdv 10h 45 bellechasse', `rdv 10h ${N} bellechasse`], ['demain 2 jobs: 12 greene et 45 victoria', `demain 2 jobs: ${N} greene et ${N} victoria`],
+      ['Mazda 3 45 querbes', `Mazda 3 ${N} querbes`], ['On a 2 Tremblay et 1 Gagnon demain', `On a ${N} Tremblay et ${N} Gagnon demain`],
+      ['au 12 sur cartier', `au ${N} sur cartier`], ['sortie 76 Laval', `sortie ${N} Laval`]] as const) expect(scrubText(s), s).toBe(out);
+    // no street after it: stays (a count, a measure, a time, a car, « à Laval »)
+    for (const s of ['4 pneus d\'hiver', '3 derniers jours', '2 gros camions', '6 bougies NGK', '3 rendez-vous demain', '12 lignes de facture', 'le 22 février',
+      'Dec 18 between 9 and 1', 'le 15 de chaque mois', 'la 20 Ouest', 'autoroute 40 direction', 'J\'ai 3 clients à Laval et 2 à Longueuil', 'après 16 h Laval',
+      'Pneus 4 saisons', 'Camion 2', 'Pneus: 4\nHuile: 5W-30', '4 x 4 = 16', '3,0 L twin turbo']) {
       expect(scrubText(s), s).toBe(s);
     }
-  });
-  it('explained, kept: a document number after « soumission / facture / estimation / commande / dossier / n° / # / réf / bon de travail »', () => {
-    for (const s of ['Soumission 2231 Bouchard acceptée', 'Facture 1234 Julie', 'Estimation 1045 Roy envoyée par texto', 'Commande 2210 Napa pour la Civic 2012',
-      'dossier 4412 Gagnon', 'n° 5521 Tremblay', 'No. 5521 Tremblay', 'Réf. 7781 Gagnon, pièces arrivées', 'Bon de travail 4512 Tremblay : freins']) {
-      expect(scrubText(s), s).toBe(s);
-    }
-  });
-  it('explained, kept: a phone\'s last 4 digits already shown as such', () => {
-    for (const s of ['son numéro finit par 1234 Julie', 'cell …1234 Pierre', 'se terminant par 5678 aussi']) expect(scrubText(s), s).toBe(s);
-  });
-  it('no word after it: nothing to hide (« Camion 2 », « 2026-12-17 », « 4500 » alone, « 4500 - 12 »)', () => {
-    for (const s of ['Camion 2', '2026-12-17', '4500', 'job 1234', 'Total 125\nTaxes incluses', 'Pneus: 4\nHuile: 5W-30', '4 x 4 = 16']) expect(scrubText(s), s).toBe(s);
+    // after « camion / truck / van / job / équipe / voiture / unité »: stays when no street TYPE follows
+    for (const s of ['camion 2 Denis', 'voiture 2 Ibrahim', 'job 14 Lavoie à 9 h']) expect(scrubText(s), s).toBe(s);
+    expect(scrubText('camion 2 rue Fleury')).toBe(`camion ${A}`);
   });
   it('the card\'s address box is not the backstop: it shows the card\'s own words (§12)', () => {
     expect(addressWords(['aller 9123 qwertyville après dîner'])).toBeNull();
@@ -234,11 +281,32 @@ describe('A7: the backstop, the fourth and last layer (ERRATA 18)', () => {
   });
 });
 
+describe('ERRATA 21: Unicode white space before every layer; postal codes and phone numbers in any spacing', () => {
+  it('a non-breaking, a narrow non-breaking or a thin space, a tab: read as a space; a zero-width space dropped', () => {
+    expect(scrubText('mon cell: 514\u00a0555\u00a01234')).toBe('mon cell: [téléphone]');
+    expect(scrubText('cell 514\u202f555\u202f1234')).toBe('cell [téléphone]');
+    expect(scrubText('code postal H2G\u00a02P3')).toBe('code postal [code postal]');
+    expect(scrubText('code postal H2G\u202f2P3')).toBe('code postal [code postal]');
+    expect(scrubText('code H2G\t2P3')).toBe('code [code postal]');
+    expect(scrubText('4500\u200b papineau')).toBe(A);
+  });
+  it('a line break, 4 spaces or a comma between the halves of a postal code, glued to « QC »; a phone\'s groups on two lines or with a comma', () => {
+    for (const [s, out] of [['Longueuil J4K    2T3', 'Longueuil [code postal]'], ['mon code H2S\n3J9', 'mon code [code postal]'], ['code postal h4c,2b8', 'code postal [code postal]'],
+      ['Montreal QCH3N1T5', 'Montreal QC[code postal]'], ['Montréal, qch2g 2p3', 'Montréal, qc[code postal]'], ['code postal H2G , 2P3', 'code postal [code postal]'],
+      ['cell 514\n555-1234', 'cell [téléphone]'], ['cell 514 555\n1234', 'cell [téléphone]'], ['cell 514,555-1234', 'cell [téléphone]'],
+      ['appelez au 514, 555 1234 svp', 'appelez au [téléphone] svp']] as const) expect(scrubText(s), s).toBe(out);
+  });
+  it('a customer\'s last 4 digits in a tool\'s result (`last4`, computed on the server) stay as such', () => {
+    const r = scrubDeep({ last4: '1234', notes: 'zorblatt, 4500 ou 1234' }) as { last4: string; notes: string };
+    expect(r).toEqual({ last4: '1234', notes: `zorblatt, ${N} ou ${N}` });
+    expect(scrubDeep({ last4: '4500 papineau' })).toEqual({ last4: A });
+  });
+});
+
 describe('A8: verify3\'s other false positives', () => {
-  it('a document number followed by a surname, a model\'s number then its year (not a phone), an exit of a highway', () => {
-    for (const s of ['Soumission 2231 Bouchard acceptée, 4 pneus 225/60R18', 'Estimation 1045 Roy envoyée par texto', 'Bon de travail 4512 Tremblay : freins avant et arrière',
-      'Réf. 7781 Gagnon, pièces arrivées', 'Commande 2210 Napa pour la Civic 2012', 'Lexus RX 350 2015, 4 pneus 235/55R20', 'Ford Transit 250 2019 toit haut, 210 000 km',
-      'Ford F-250 2017 6,2 L, essieu 3.73, 162 000 km', 'Sortie 41 de l\'autoroute 20, puis 2 km sur la route 132', 'Prendre la 440 Laval puis la 15 Nord']) {
+  it('a model\'s number then its year (not a phone), an exit of a highway, a document\'s number', () => {
+    for (const s of ['Lexus RX 350 2015, 4 pneus 235/55R20', 'Ford Transit 250 2019 toit haut, 210 000 km', 'Ford F-250 2017 6,2 L, essieu 3.73, 162 000 km',
+      'Sortie 41 de l\'autoroute 20', 'Commande 2210 Napa pour la Civic 2012', 'Estimation 1045 envoyée par texto']) {
       expect(scrubText(s), s).toBe(s);
     }
     // a real local number with a space is still a phone
@@ -246,19 +314,19 @@ describe('A8: verify3\'s other false positives', () => {
   });
 });
 
-describe('the shop\'s own words: fix3\'s 215 phrases, verify3\'s 40, fix4\'s 160 (false positives, counted apart)', () => {
+describe('the shop\'s own words: fix3\'s 215 phrases, verify3\'s 40, fix4\'s 160, fix5\'s 30 (false positives, counted apart)', () => {
   const all = [...(shopTalk as { phrases: string[] }).phrases];
-  it('shop-talk.json holds fix3\'s 215 phrases, verify3\'s 40 and fix4\'s 160', () => {
-    expect(all.length).toBeGreaterThanOrEqual(415);
+  it('shop-talk.json holds fix3\'s 215 phrases, verify3\'s 40, fix4\'s 160 and fix5\'s 30', () => {
+    expect(all.length).toBeGreaterThanOrEqual(445);
     for (const p of F.keep) expect(all, p).toContain(p);
   });
-  it('« [adresse] » where there is no address: at most 2 %; « [n°] » on a number nobody explained: at most 3 % (measured, fix4)', () => {
+  it('« [adresse] » where there is no address: at most 2 %; « [n°] » on a harmless number (ERRATA 21\'s price, measured at fix5: 46 of 445): at most 11 %', () => {
     const adr = all.filter((p) => scrubText(p).includes(A)).map((p) => `${p} → ${scrubText(p)}`);
     const num = all.filter((p) => !scrubText(p).includes(A) && scrubText(p).includes(N)).map((p) => `${p} → ${scrubText(p)}`);
     const other = all.filter((p) => scrubText(p) !== p && !scrubText(p).includes(A) && !scrubText(p).includes(N)).map((p) => `${p} → ${scrubText(p)}`);
     console.log(`SHOP-TALK ${all.length} phrases: [adresse] ${adr.length} (${(100 * adr.length / all.length).toFixed(1)} %), [n°] only ${num.length} (${(100 * num.length / all.length).toFixed(1)} %), other ${other.length}\n${[...adr, ...num, ...other].join('\n')}`);
     expect(adr.length / all.length, adr.join('\n')).toBeLessThanOrEqual(0.02);
-    expect(num.length / all.length, num.join('\n')).toBeLessThanOrEqual(0.03);
+    expect(num.length / all.length, num.join('\n')).toBeLessThanOrEqual(0.11);
     expect(other, 'no other change (a phone, a link)').toEqual([]);
   });
 });

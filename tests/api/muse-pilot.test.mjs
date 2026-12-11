@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { randomUUID, createHash, createHmac } from 'node:crypto';
 import pg from '../stack/node_modules/pg/lib/index.js';
+import { leakOf } from '../fixtures/leaks.mjs';
 
 const K = JSON.parse(readFileSync(new URL('../stack/keys.json', import.meta.url)));
 const API = 'http://127.0.0.1:54331', MOCK = 'http://127.0.0.1:8021', BASE = 'http://127.0.0.1:4173/';
@@ -592,4 +593,26 @@ test('verify3 S6: a customer\'s street in his text never reaches Meta, in the pi
   assert.doesNotMatch(text, /3550/);
   assert.doesNotMatch(text, /h2x ?1y4/i);
   assert.match(text, /Je suis au \[adresse\]/);
+});
+
+test('verify4 P4: « au 2160 sur cartier », « ok,3515 viau », the street said before its number — never a LEAK in the pilot\'s call nor in its second read (ERRATA 21, 22)', async () => {
+  await pilotMode('on');
+  for (const [inbound, form] of [
+    ['je suis au 2160 sur cartier, avez-vous de la place jeudi ?', { in: 'je suis au 2160 sur cartier', civic: '2160', street: 'cartier' }],
+    ['ok,3515 viau, vous pouvez venir jeudi ?', { in: 'ok,3515 viau', civic: '3515', street: 'viau' }],
+    ["on est sur tillemont. c'est le 1490, vous passez jeudi ?", { in: "on est sur tillemont. c'est le 1490", civic: '1490', street: 'tillemont' }]
+  ]) {
+    await fetch(`${MOCK}/log/clear`, { method: 'POST' });
+    const c = await customer('Adresse4');
+    await queue({ text: 'Bonjour, nous avons de la place jeudi.' });
+    await ended(await texted(c.phone, inbound));
+    const all = (await log()).filter((l) => l.svc === 'meta');
+    assert.ok(all.some((l) => l.check), `the second read was asked (${inbound})`);
+    for (const l of all) {
+      const body = JSON.stringify(l.body).replace(/\\+n/g, '\n');
+      const r = leakOf(form, body);
+      assert.equal(r.leak, false, `${l.check ? 'second read' : 'pilot call'}: ${inbound} → ${r.why.join(', ')}`);
+    }
+    console.log('MUSE-PILOT verify4 P4', JSON.stringify(inbound), 'Meta calls', all.length, 'no leak');
+  }
 });

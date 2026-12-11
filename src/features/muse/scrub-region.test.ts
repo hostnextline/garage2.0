@@ -58,9 +58,14 @@ describe('with the region\'s list (as on the server)', () => {
   });
   it('the deny list: a make, a model, a brand, a unit, a shop word or a town counted is no street without its type', () => {
     for (const s of ['Il conduit un 1500 Silverado 2017', 'On a fait 12 Civic et 14 Corolla', '2 Ranger et 1 Explorer', 'jantes 18 Pirelli Scorpion',
-      '2 Golf et 1 Jetta', '4 Cooper CS5', '3 Laval et 2 Longueuil', '2 Tremblay et 1 Gagnon', 'Le Malibu 2018 de Julie', '120 de main d’oeuvre',
-      'connecteur 4 pins', 'J’ai fait 2 Saint-Laurent et 1 Anjou', 'Déjà venu chez nous : 1 visite']) {
+      '2 Golf et 1 Jetta', '4 Cooper CS5', '120 de main d’oeuvre', 'connecteur 4 pins', 'Déjà venu chez nous : 1 visite']) {
       expect(scrubText(s), s).toBe(s);
+    }
+    // a count before a listed street or town is no « [adresse] » (the street layers' count list), but ERRATA 21 hides its
+    // number: « countList yields to a street »; a year a listed street follows (« de Julie ») is hidden the same way
+    for (const [s, out] of [['3 Laval et 2 Longueuil', '[n°] Laval et [n°] Longueuil'], ['2 Tremblay et 1 Gagnon', '[n°] Tremblay et [n°] Gagnon'],
+      ['J’ai fait 2 Saint-Laurent et 1 Anjou', 'J’ai fait [n°] Saint-Laurent et [n°] Anjou'], ['Le Malibu 2018 de Julie', 'Le Malibu [n°] de Julie']] as const) {
+      expect(scrubText(s), s).toBe(out);
     }
     // ERRATA 18, A4: a 1- or 2-digit civic number before a listed street is an address (a count only in a list of counts)
     expect(scrubText('J’ai fait 2 Saint-Laurent')).toBe(`J’ai fait ${A}`);
@@ -69,11 +74,10 @@ describe('with the region\'s list (as on the server)', () => {
     expect(scrubText('350 Laval, app 2')).toBe(A);
     expect(scrubText('350 Victoria payée')).toBe(`${A} payée`);
   });
-  it('the shop\'s own words (tests/fixtures/shop-talk.json, ≥ 150 phrases): at most 3 % change', () => {
+  it('the shop\'s own words (tests/fixtures/shop-talk.json, ≥ 150 phrases): no « [adresse] » but the two left on purpose (the « [n°] » of ERRATA 21 are measured in scrub-backstop.test.ts)', () => {
     const phrases = (shopTalk as { phrases: string[] }).phrases;
     expect(phrases.length).toBeGreaterThanOrEqual(150);
-    const changed = phrases.filter((p) => scrubText(p) !== p).map((p) => `${p} → ${scrubText(p)}`);
-    expect(changed.length / phrases.length, changed.join('\n')).toBeLessThanOrEqual(0.03);
+    const changed = phrases.filter((p) => scrubText(p).includes(A)).map((p) => `${p} → ${scrubText(p)}`);
     // measured at fix3: 0 of 215; fix4 (255 with verify3's 40): the two left on purpose — « client 6789 st-hubert » is an
     // address (verify3 f2), so « Client 3307 Lapointe » goes too; a fleet's « unité 14 » reads like an apartment's
     expect(changed).toEqual([
@@ -97,10 +101,13 @@ describe('the generic layers alone (no list): what verify2 found', () => {
       expect(scrubText(s), s).toBe(A);
     }
     expect(scrubText("c'est le 3456 ch du coteau-rouge a longueuil")).toBe(`c'est le ${A} a longueuil`);
-    // horsepower and « plus » stay
-    for (const s of ['un moteur de 400 ch de puissance', 'moteur de 300 ch, 2 turbos', 'il reste 2 pl de libre', '5W-30, P0420, 4,4 L, 650 CCA, 400 ch']) {
-      expect(scrubText(s), s).toBe(s);
+    // horsepower and « plus » are no street (no « [adresse] »); « ch » is a street's type, so never a unit: ERRATA 21 hides a
+    // number of 3 digits before it
+    for (const s of ['il reste 2 pl de libre', 'un moteur de 400 ch de puissance', 'moteur de 300 ch, 2 turbos', '5W-30, P0420, 4,4 L, 650 CCA, 400 ch']) {
+      expect(scrubText(s), s).not.toContain(A);
     }
+    expect(scrubText('il reste 2 pl de libre')).toBe('il reste 2 pl de libre');
+    expect(scrubText('un moteur de 400 ch de puissance')).toBe('un moteur de [n°] ch de puissance');
     // on file, « ch » without its period is a type too (the street on file is the proof)
     setKnownStreets(['3400 chemin du Coteau-Rouge, Longueuil']);
     expect(scrubText('3456 ch coteau-rouge')).toBe(A);
@@ -110,8 +117,9 @@ describe('the generic layers alone (no list): what verify2 found', () => {
     expect(scrubText('Mon adresse:\n3200\nrue Hochelaga')).toBe(`Mon adresse:\n${A}`);
     expect(scrubText('1600 boul.\nSaint-Martin Ouest')).toBe(A);
     expect(scrubText('4500\nde lorimier')).toBe(A);
-    // two line breaks, or a list, stay apart
-    for (const s of ['Pneus: 4\nHuile: 5W-30', 'Total 125\nTaxes incluses', '3200\n\nrue Hochelaga est fermée']) expect(scrubText(s), s).toBe(s);
+    // two line breaks, or a list, stay apart (no « [adresse] »); ERRATA 21: a number of 3 to 5 digits nothing explains is hidden
+    for (const s of ['Pneus: 4\nHuile: 5W-30', 'Total 125\nTaxes incluses']) expect(scrubText(s), s).toBe(s);
+    expect(scrubText('3200\n\nrue Hochelaga est fermée')).toBe('[n°]\n\nrue Hochelaga est fermée');
   });
   it('the words before the number that say an address follows (A3)', () => {
     for (const [s, out] of [

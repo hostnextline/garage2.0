@@ -252,9 +252,9 @@
       "out": "à 14:02:33.1234, créé 2026-12-10T14:02:00.123456+00:00"
     },
     {
-      "why": "keep: job and invoice numbers",
+      "why": "ERRATA 21, price: a job's number after « # » is hidden (« rendez-vous » is no document noun: « job 2830 masson » is an address); the invoice's « 2026-0142 » stays (a part that starts with 0 is a code)",
       "in": "rendez-vous #1234, facture 2026-0142",
-      "out": "rendez-vous #1234, facture 2026-0142"
+      "out": "rendez-vous #[n°], facture 2026-0142"
     },
     {
       "why": "keep: a long city name",
@@ -267,14 +267,14 @@
       "out": "job_id 8f14e45f-ceea-467a-9b36-02d4c9d0f2a1"
     },
     {
-      "why": "keep: horsepower and places",
+      "why": "ERRATA 21, price: horsepower (« ch » is also a street's type: never a unit); « 2 places » stays",
       "in": "un moteur de 400 ch, il reste 2 places jeudi",
-      "out": "un moteur de 400 ch, il reste 2 places jeudi"
+      "out": "un moteur de [n°] ch, il reste 2 places jeudi"
     },
     {
-      "why": "keep: a door code",
+      "why": "ERRATA 21: a door code is hidden (no context explains it; it opens the customer's door)",
       "in": "Le code de la porte est 4512",
-      "out": "Le code de la porte est 4512"
+      "out": "Le code de la porte est [n°]"
     },
     {
       "why": "keep: the postal area alone",
@@ -377,9 +377,9 @@
       "out": "Ram 1500 Laramie, F-150 Lariat"
     },
     {
-      "why": "keep: a time before a name",
+      "why": "ERRATA 21, price: a time's minutes before a street of the region (« Jean ») are hidden, as « 10h 45 bellechasse »",
       "in": "rendez-vous à 9 h 30 Jean Tremblay",
-      "out": "rendez-vous à 9 h 30 Jean Tremblay"
+      "out": "rendez-vous à 9 h [n°] Jean Tremblay"
     },
     {
       "why": "keep: dates, hours and measures with capitals",
@@ -387,9 +387,9 @@
       "out": "le 17 Décembre, at 10 AM, vers 10 Heures, Batterie 650 CCA"
     },
     {
-      "why": "an invoice’s number before a name stays; a number after « rendez-vous » goes through the street list (ERRATA-v2 18, A3: « rdv demain 10h 2250 rachel »), and « Jean » is a street of the region: when in doubt, scrub",
+      "why": "an invoice’s number before a street of the region (« Julie ») is hidden (ERRATA 21: even explained, a number a street follows); a number after « rendez-vous » goes through the street list (ERRATA-v2 18, A3: « rdv demain 10h 2250 rachel »), and « Jean » is a street of the region: when in doubt, scrub",
       "in": "facture 1234 Julie Tremblay, Rendez-vous 1234 Jean",
-      "out": "facture 1234 Julie Tremblay, Rendez-vous [adresse]"
+      "out": "facture [n°] Julie Tremblay, Rendez-vous [adresse]"
     },
     {
       "why": "keep: « au » before a date or other words",
@@ -764,14 +764,14 @@
       "out": "j’ai fait 150 de pièces et 120 de main d’oeuvre, 100 de plus, 20 de moins, 300 de rabais"
     },
     {
-      "why": "keep: an invoice, a job number, an extension",
+      "why": "ERRATA 21, price: the same, with an extension (« poste 22 » stays)",
       "in": "facture 2026-0142, rendez-vous #1234, poste 22",
-      "out": "facture 2026-0142, rendez-vous #1234, poste 22"
+      "out": "facture 2026-0142, rendez-vous #[n°], poste 22"
     },
     {
-      "why": "keep: oil, a code, litres, a battery, horsepower",
+      "why": "ERRATA 21, price: oil, a code, litres, a battery stay; horsepower in « ch » is hidden",
       "in": "5W-30, P0420, 4,4 L, 650 CCA, 400 ch",
-      "out": "5W-30, P0420, 4,4 L, 650 CCA, 400 ch"
+      "out": "5W-30, P0420, 4,4 L, 650 CCA, [n°] ch"
     },
     {
       "why": "keep: lengths of road in English",
@@ -794,9 +794,9 @@
       "out": "à 2 rues d’ici, 1 rue plus loin"
     },
     {
-      "why": "keep: a tire size before its brand",
+      "why": "ERRATA 21, price: a tire's width alone before its brand (« pneus 225 Michelin ») is hidden; « 225/60R18 » stays",
       "in": "Batterie 12 Volts, pneus 225 Michelin",
-      "out": "Batterie 12 Volts, pneus 225 Michelin"
+      "out": "Batterie 12 Volts, pneus [n°] Michelin"
     },
     {
       "why": "keep: a floor, a door",
@@ -1237,9 +1237,9 @@
       "out": "Batterie 650 CCA, alternateur 140 A, 13,8 V au ralenti"
     },
     {
-      "why": "keep: verify2 k12, shop talk (fix3 A)",
+      "why": "ERRATA 21, price: verify2 k12, a highway of 3 digits (« la 132 ») is hidden; « la 20 », « sortie 76 » stay",
       "in": "prendre la 20 Ouest puis la 132 Est, sortie 76",
-      "out": "prendre la 20 Ouest puis la 132 Est, sortie 76"
+      "out": "prendre la 20 Ouest puis la [n°] Est, sortie 76"
     },
     {
       "why": "keep: verify2 k13, shop talk (fix3 A)",
@@ -1257,9 +1257,9 @@
       "out": "Entre 13 h et 17 h, il arrive 45 Minutes avant"
     },
     {
-      "why": "verify2 k16: « 350 Victoria » is a street of the region: when in doubt, scrub (errata 13); the invoice's number stays",
+      "why": "verify2 k16: « 350 Victoria » is a street of the region: when in doubt, scrub (errata 13); the invoice's number before « Wellington » (a street of the region) is hidden (ERRATA 21)",
       "in": "Facture 2045 Wellington Motors, 350 Victoria payée",
-      "out": "Facture 2045 Wellington Motors, [adresse] payée"
+      "out": "Facture [n°] Wellington Motors, [adresse] payée"
     },
     {
       "why": "keep: verify2 k17, shop talk (fix3 A)",
@@ -1277,9 +1277,9 @@
       "out": "Prix : 89,99 $ + tx, 15 % de rabais pour 2 Pneus"
     },
     {
-      "why": "keep: verify2 k20, shop talk (fix3 A)",
+      "why": "ERRATA 21, price: verify2 k20, « 450 Ouest » (a highway) is hidden; « 30 Nord » stays",
       "in": "Il reste 450 Ouest à faire ce soir, 30 Nord demain",
-      "out": "Il reste 450 Ouest à faire ce soir, 30 Nord demain"
+      "out": "Il reste [n°] Ouest à faire ce soir, 30 Nord demain"
     },
     {
       "why": "verify3 f1 (L, Montréal), ERRATA 18",
