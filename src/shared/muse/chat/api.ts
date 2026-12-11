@@ -6,7 +6,7 @@ import { callFn } from '../../../data/auth';
 import type { Card, StopCard, WhoCard } from '../cardTypes';
 
 /** what the lint flagged in a draft (§21.3): its kind and the words that raised it */
-export type LintFlag = 'url' | 'number' | 'amount' | 'day' | 'hour' | 'staff' | 'customer' | 'promise' | 'long';
+export type LintFlag = 'url' | 'number' | 'amount' | 'day' | 'hour' | 'staff' | 'customer' | 'promise' | 'long' | 'reader';
 export interface Flag { flag: LintFlag; words: string }
 /** the customer asks to move or cancel his next visit: the strip opens the app's own screen */
 export interface ChatAsks { kind: 'move' | 'cancel'; job_id: string; day: string }

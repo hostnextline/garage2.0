@@ -33,7 +33,8 @@ export const museChat = {
     staff: 'le nom de quelqu’un de l’équipe ({words})',
     customer: 'le nom d’un autre client ({words})',
     promise: 'une promesse ({words})',
-    long: 'un texto trop long ({words} caractères, 480 au plus)'
+    long: 'un texto trop long ({words} caractères, 480 au plus)',
+    reader: 'des mots pour le relecteur ou des accolades ({words})'
   },
   /* « Questions de l’équipe » → « Pilote automatique » (§21.5) */
   log: {

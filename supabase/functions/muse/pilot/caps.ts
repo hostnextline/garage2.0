@@ -13,20 +13,24 @@ const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCa
 /** STOP / ARRÊT / ARRÊTE / ARRÊTEZ / UNSUBSCRIBE / DÉSABONNER and the carriers' own opt-out words (STOPALL, CANCEL, END,
     QUIT: errata 15), alone or repeated, with « svp / please / merci » at most (case, accents, spaces and punctuation aside;
     « arrête » and « arrete »: fix2 C; « Stop!!! Arrêtez », « STOP STOP », « Cancel please ») */
-const STOP_WORDS = new Set(['stop', 'stopall', 'arret', 'arrete', 'arretez', 'arreter', 'unsubscribe', 'desabonner', 'desinscrire', 'optout', 'revoke']);
-/** the carriers' words that are also ordinary words (« Please cancel » = the appointment): alone or repeated only */
-const BARE_STOP = new Set(['cancel', 'end', 'quit']);
-const POLITE = new Set(['svp', 'stp', 'please', 'plz', 'pls', 'merci', 'thanks', 'thank', 'you', 's', 'il', 'vous', 'plait', 'now', 'maintenant']);
+const STOP_WORDS = new Set(['stop', 'stopall', 'arret', 'arrete', 'arretez', 'arreter', 'unsubscribe', 'unsub', 'desabonner', 'desabonnez', 'desabo',
+  'desinscrire', 'optout', 'revoke', 'sotp', 'stpo', 'tsop']);
+/** the carriers' words that are also ordinary words (« Please cancel » = the appointment, « fin de semaine »): alone or
+    repeated only */
+const BARE_STOP = new Set(['cancel', 'end', 'quit', 'fin']);
+const POLITE = new Set(['svp', 'stp', 'please', 'plz', 'pls', 'merci', 'thanks', 'thank', 'you', 's', 'il', 'vous', 'plait', 'now', 'maintenant', 'me']);
+/** a stop word, its letters repeated too (« Stopppp », « STOOOP ») */
+const isStop = (x: string) => STOP_WORDS.has(x) || STOP_WORDS.has(x.replace(/(.)\1+/g, '$1'));
 export function stopLike(words: string): boolean {
   const w = fold(String(words ?? '')).split(/[^a-z]+/).filter(Boolean);
   if (!w.length) return false;
-  if (STOP_WORDS.has(w.join('')) || w.every((x) => BARE_STOP.has(x) || STOP_WORDS.has(x))) return true;
-  return w.some((x) => STOP_WORDS.has(x)) && w.every((x) => STOP_WORDS.has(x) || POLITE.has(x));
+  if (STOP_WORDS.has(w.join('')) || w.every((x) => BARE_STOP.has(x) || isStop(x))) return true;
+  return w.some(isStop) && w.every((x) => isStop(x) || POLITE.has(x));
 }
 
 /** the customer asks to stop the texts in other words (« Ne me textez plus », « Arrêtez de m'écrire », « Stop texting
     me », « STOP svp »): STOP-like too — no reply, the STOP card (review-chats F7). Folded, apostrophes as spaces */
-const OPT_OUT = /\b(?:(?:arrete[sz]?|arreter|cesse[sz]?|cesser) (?:de |d )?(?:me |m )?(?:ecrire|texter|textez|envoyer|contacter|harceler|deranger)|ne (?:me |m )?(?:ecri\w*|text\w*|contact\w*|envoy\w*|derang\w*) plus|ne plus (?:me |m )?(?:ecrire|texter|contacter|envoyer|deranger|recevoir)|plus (?:jamais )?de (?:textos?|messages?|sms)|(?:veux|veut|voulons|voulais) plus (?:recevoir|avoir) |desabonn\w*|desinscri\w*|unsubscrib\w*|opt (?:me )?out|stop (?:texting|messaging|sending|contacting|writing|it|now)|(?:please|pls|plz) stop|(?:don ?t|do not) (?:text|message|contact) me|(?:retire[rz]?|enleve[rz]?|ote[rz]?|sorte[rz]?)[- ](?:moi|mon numero)|de (?:votre|ta|vos) liste|remove me|take me off|from your (?:list|contacts)|no more (?:texts?|messages?|sms)|laisse[rz]?[- ](?:moi|nous) tranquilles?|leave (?:me|us) alone)\b|^\W*(?:stop|arret|arrete|arretez)\W+(?:svp|stp|s il vous plait|please|merci|thanks?)\W*$/;
+const OPT_OUT = /\b(?:(?:arrete[sz]?|arreter|cesse[sz]?|cesser) (?:de |d )?(?:me |m )?(?:ecrire|texter|textez|envoyer|contacter|harceler|deranger|spammer|achaler)|(?:pu|plus) (?:rien )?recevoir|arret\w*(?: \w+){0,3} (?:textos?|texts?|messages?|sms|spam\w*|courriels?|ecri\w*|contact\w*)|stop (?:les |vos |tes |ces |ce |de |d |the |your )?(?:messages?|textos?|texts?|sms|spam\w*|courriels?|appels?|rappels?)|(?:me|m) (?:text\w*|ecri\w*|contact\w*|envoie\w*) (?:pu|plus)|text\w*[- ]moi (?:pu|plus)|(?:retire[rz]?|enleve[rz]?|ote[rz]?|efface[rz]?)[- ](?:mon nom|mon contact)|ne (?:me |m )?(?:ecri\w*|text\w*|contact\w*|envoy\w*|derang\w*) plus|ne plus (?:me |m )?(?:ecrire|texter|contacter|envoyer|deranger|recevoir)|plus (?:jamais )?de (?:textos?|messages?|sms)|(?:veux|veut|voulons|voulais) plus (?:recevoir|avoir) |desabonn\w*|desinscri\w*|unsubscrib\w*|opt (?:me )?out|stop (?:texting|messaging|sending|contacting|writing|it|now)|(?:please|pls|plz) stop|(?:don ?t|do not) (?:text|message|contact) me|(?:retire[rz]?|enleve[rz]?|ote[rz]?|sorte[rz]?)[- ](?:moi|mon numero)|de (?:votre|ta|vos) liste|remove me|take me off|from your (?:list|contacts)|no more (?:texts?|messages?|sms)|laisse[rz]?[- ](?:moi|nous) tranquilles?|leave (?:me|us) alone)\b|^\W*(?:stop|arret|arrete|arretez)\W+(?:svp|stp|s il vous plait|please|merci|thanks?)\W*$/;
 const folded = (words: string) => fold(String(words ?? '')).replace(/['’]/g, ' ').replace(/\s+/g, ' ').trim();
 /** STOP alone, or the customer asking to stop the texts in other words */
 export function optOut(words: string): boolean {
@@ -40,13 +44,17 @@ const WORDS: [Exclude<HandOff, 'stop' | 'attachment' | 'no_position' | 'shared' 
   // (« Pouvez-vous me rappeler ? », « Tu peux m'appeler ? », « Me téléphoner », « Ring me »: fix2 C; never « je m'appelle Marc »)
   // errata 15: « parler à … », « speak / talk to … », any word of a call (« appel », « caller », « call », « phone »,
   // « téléphone »; never « je m'appelle »)
-  ['human', /\b(?:humain|human|quelqu ?un|someone|somebody|une vraie personne|real person|a person|hassan|r?appel(?:ez|le|er)[- ]?moi|telephonez[- ]?moi|(?:me|m) (?:rappel(?:er|ez|le|les)|appel(?:er|ez)|telephon\w*)|call me|give me a call|phone me|ring me|(?:se )?parler (?:a|au|aux|avec)|speak (?:to|with)|talk (?:to|with)|appel(?!le\b|les\b)\w*|caller|call\w*|phone\w*|telephon\w*)\b/],
-  ['cancel', /\b(?:annul\w*|cancel\w*)\b/],
+  // fix4 B (verify3): stems, and over-catch on purpose (a hand-off only gives the text to a person): « contacte(z)-moi »,
+  // « joignez-moi », « jaser avec le boss », « le patron / gérant », « coup de fil », « bout du fil », « tel moi », « Appelle
+  // stp » (never « je m'appelle », « il s'appelle »), « rappel », « humian », « give me a ring / buzz », « stop » as a word
+  // anywhere (« stop » ALONE or the opt-out phrases are `stop`, above)
+  ['human', /\b(?:humain|human|hum[aeiou]{1,3}n\w*|quelqu ?un|someone|somebody|une vraie personne|real person|a person|hassan|r?appel(?:ez|le|er)[- ]?moi|telephonez[- ]?moi|(?:me|m) (?:rappel(?:er|ez|le|les)|appel(?:er|ez)|telephon\w*|contact\w*|joindre)|call me|give me a call|phone me|ring me|(?:se )?parler (?:a|au|aux|avec)|speak (?:to|with)|talk (?:to|with)|(?<!\b[mst] )appel\w*|rappel\w*|caller|call\w*|phone\w*|telephon\w*|tel[- ]?moi|contact\w*[- ]moi|joign\w*|rejoindre|jaser|boss|patron|gerant\w*|proprio\w*|proprietaire|responsable|manager|superviseur|bout du fil|coup de fil|ring|buzz|stop\w*)\b/],
+  ['cancel', /\b(?:an+ul+\w*|cancel\w*)\b/],
   // a change of the visit, or « I won't be there » (« Je ne serai pas là jeudi », « I can't make it Thursday »)
   ['move', /\b(?:deplac\w*|report\w*|reschedul\w*|changer? (?:de |mon |ma |le |la |l )?(?:rendez|rdv|heure|date|jour|plage)\w*|change (?:my |the )?(?:appointment|time|date|day)|autre (?:jour|date|heure|moment|plage)|another (?:day|date|time)|move (?:my|the|it)\b|(?:je )?(?:ne )?(?:serai|suis|serais) (?:pas|plus) (?:la|disponible|dispo)|can ?t make it|cannot make it|won ?t be (?:there|home|available)|will not be (?:there|home|available))/],
   // a complaint, anger (« Je suis fâché », « C'est inacceptable », « I am so angry »)
-  ['complaint', /\b(?:plainte\w*|plaindre|insatisf\w*|mecontent\w*|decu\w*|pas content\w*|pas satisf\w*|arnaque\w*|complain\w*|unhappy|not happy|disappointed|dissatisfied|scam\w*|fache\w*|en colere|furieu\w*|inacceptable|unacceptable|merde|honte\w*|ridicule|ridiculous|angry|furious|horrible|terrible|worst)\b/],
-  ['refund', /\b(?:rembours\w*|refund\w*|money back)\b/],
+  ['complaint', /\b(?:plainte\w*|plaindre|insatisf\w*|mecontent\w*|decu\w*|pas content\w*|pas satisf\w*|arnaque\w*|complain\w*|unhappy|not happy|disappointed|dissatisfied|scam\w*|fache\w*|en colere|furieu\w*|inacceptable|unacceptable|merde|marde|chier|pourri\w*|poubelle|scandal\w*|degueu\w*|voleurs?|honte\w*|ridicule|ridiculous|angry|furious|horrible|terrible|worst)\b/],
+  ['refund', /\b(?:rembours\w*|refund\w*|money back|(?:redonn|rend)\w*[- ](?:moi )?(?:mon |notre |l )?argent|mon argent|my money)\b/],
   ['warranty', /\b(?:garanti\w*|warrant\w*|guarante\w*)\b/],
   ['insurance', /\b(?:assuran\w*|assureur\w*|insurance|insurer)\b/],
   // (never « due » nor « balance »: « my car is due for an oil change », « tire balance »)

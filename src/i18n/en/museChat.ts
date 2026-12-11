@@ -33,7 +33,8 @@ export const museChat: typeof fr = {
     staff: 'a team member’s name ({words})',
     customer: 'another customer’s name ({words})',
     promise: 'a promise ({words})',
-    long: 'a text too long ({words} characters, 480 at most)'
+    long: 'a text too long ({words} characters, 480 at most)',
+    reader: 'words for the reviewer, or braces ({words})'
   },
   log: {
     title: 'Autopilot',
