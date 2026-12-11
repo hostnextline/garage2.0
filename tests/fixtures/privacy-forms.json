@@ -569,5 +569,798 @@
   "Commande 2210 Napa pour la Civic 2012",
   "VW Atlas 2019 3,6 L, 2 pneus 255/50R20",
   "Ford Ranger 2020 2,3 L, 4 pneus BFGoodrich KO2"
- ]
+ ],
+ "v4": {
+  "about": "verify4's 60 forms (muse/reports/verify4-proofs/verify4-forms.json, copied as verify4 wrote them: `place` = where its stack test wrote it, `civic` / `street` (and `civic2` / `street2`), `unit`, `postal`) and its natural variants (variants.out, numero-probe.out, phone-nbsp.out) with the spacings ERRATA 21 names (`variants`, `phone` = a full phone number). A LEAK is ERRATA 22's (tests/fixtures/leaks.mjs): the civic number AND its street in the same Meta body, in any order, at any distance; a unit with its street; the full postal code; a full phone number. Read by src/features/muse/scrub-backstop.test.ts, src/features/muse/leaks.test.ts and tests/api/muse-privacy.test.mjs.",
+  "forms": [
+   {
+    "id": 1,
+    "place": "note",
+    "cat": "L notre",
+    "in": "pickup 5600 notre-dame-de-grace apres le diner",
+    "civic": "5600",
+    "street": "notre-dame-de-grace"
+   },
+   {
+    "id": 2,
+    "place": "note",
+    "cat": "L le+dir",
+    "in": "pieces a livrer 1200 le royer ouest",
+    "civic": "1200",
+    "street": "le royer"
+   },
+   {
+    "id": 3,
+    "place": "note",
+    "cat": "L la",
+    "in": "batterie a booster 400 la verendrye",
+    "civic": "400",
+    "street": "la verendrye"
+   },
+   {
+    "id": 4,
+    "place": "job",
+    "cat": "L grand",
+    "in": "2250 grand trunk, sonner 2 fois",
+    "civic": "2250",
+    "street": "grand trunk"
+   },
+   {
+    "id": 5,
+    "place": "job",
+    "cat": "L saint",
+    "in": "pneus d'hiver 640 saint-ferdinand",
+    "civic": "640",
+    "street": "saint-ferdinand"
+   },
+   {
+    "id": 6,
+    "place": "job",
+    "cat": "L make",
+    "in": "freins avant 6720 pontiac",
+    "civic": "6720",
+    "street": "pontiac"
+   },
+   {
+    "id": 7,
+    "place": "web",
+    "cat": "L make",
+    "in": "mon auto fait un bruit, 4115 mercedes",
+    "civic": "4115",
+    "street": "mercedes"
+   },
+   {
+    "id": 8,
+    "place": "web",
+    "cat": "L make",
+    "in": "vidange 980 saturn demain si possible",
+    "civic": "980",
+    "street": "saturn"
+   },
+   {
+    "id": 9,
+    "place": "ghl",
+    "cat": "L english",
+    "in": "checker le bruit 5160 kensington",
+    "civic": "5160",
+    "street": "kensington"
+   },
+   {
+    "id": 10,
+    "place": "ghl",
+    "cat": "L english",
+    "in": "remorquage 290 lakeshore",
+    "civic": "290",
+    "street": "lakeshore"
+   },
+   {
+    "id": 11,
+    "place": "incoming",
+    "cat": "L numbered",
+    "in": "diag moteur 6400 16e",
+    "civic": "6400",
+    "street": "16e"
+   },
+   {
+    "id": 12,
+    "place": "incoming",
+    "cat": "L direction",
+    "in": "fuite d'huile 1585 fleury est",
+    "civic": "1585",
+    "street": "fleury"
+   },
+   {
+    "id": 13,
+    "place": "draft",
+    "cat": "L direction",
+    "in": "3300 henri-bourassa ouest stationnement arriere",
+    "civic": "3300",
+    "street": "henri-bourassa"
+   },
+   {
+    "id": 14,
+    "place": "draft",
+    "cat": "L",
+    "in": "2155 cote-vertu en arriere du depanneur",
+    "civic": "2155",
+    "street": "cote-vertu"
+   },
+   {
+    "id": 15,
+    "place": "note",
+    "cat": "L 2-digit",
+    "in": "auto de sa fille 37 aird",
+    "civic": "37",
+    "street": "aird"
+   },
+   {
+    "id": 16,
+    "place": "job",
+    "cat": "L 1-digit",
+    "in": "5 drolet porte de cote",
+    "civic": "5",
+    "street": "drolet"
+   },
+   {
+    "id": 17,
+    "place": "web",
+    "cat": "L 2-digit english",
+    "in": "14 summerhill westmount",
+    "civic": "14",
+    "street": "summerhill"
+   },
+   {
+    "id": 18,
+    "place": "ghl",
+    "cat": "L",
+    "in": "7450 castelnau apres 17h",
+    "civic": "7450",
+    "street": "castelnau"
+   },
+   {
+    "id": 19,
+    "place": "incoming",
+    "cat": "L",
+    "in": "4980 champagneur sonnette brisee",
+    "civic": "4980",
+    "street": "champagneur"
+   },
+   {
+    "id": 20,
+    "place": "note",
+    "cat": "L",
+    "in": "1820 bourbonniere en face du parc",
+    "civic": "1820",
+    "street": "bourbonniere"
+   },
+   {
+    "id": 21,
+    "place": "job",
+    "cat": "L",
+    "in": "2540 letourneux cour arriere",
+    "civic": "2540",
+    "street": "letourneux"
+   },
+   {
+    "id": 22,
+    "place": "web",
+    "cat": "L english",
+    "in": "3970 hutchison stationnement dans la ruelle",
+    "civic": "3970",
+    "street": "hutchison"
+   },
+   {
+    "id": 23,
+    "place": "ghl",
+    "cat": "L saint",
+    "in": "8065 st-vallier 2e etage",
+    "civic": "8065",
+    "street": "vallier"
+   },
+   {
+    "id": 24,
+    "place": "incoming",
+    "cat": "L english",
+    "in": "5350 waverly entre jean-talon et belanger",
+    "civic": "5350",
+    "street": "waverly"
+   },
+   {
+    "id": 25,
+    "place": "draft",
+    "cat": "L le",
+    "in": "1950 le caron dans la cour",
+    "civic": "1950",
+    "street": "le caron"
+   },
+   {
+    "id": 26,
+    "place": "job",
+    "cat": "after 10h, 2-digit",
+    "in": "rdv 10h 45 bellechasse",
+    "civic": "45",
+    "street": "bellechasse"
+   },
+   {
+    "id": 27,
+    "place": "job",
+    "cat": "after 9h, 2-digit, typed",
+    "in": "job demain 9h 12 rue villeray",
+    "civic": "12",
+    "street": "villeray"
+   },
+   {
+    "id": 28,
+    "place": "note",
+    "cat": "after rdv 14h30",
+    "in": "rdv 14h30 6250 christophe-colomb",
+    "civic": "6250",
+    "street": "christophe-colomb"
+   },
+   {
+    "id": 29,
+    "place": "job",
+    "cat": "after job 4 :",
+    "in": "job 4 : 1735 everett",
+    "civic": "1735",
+    "street": "everett"
+   },
+   {
+    "id": 30,
+    "place": "web",
+    "cat": "after 10h",
+    "in": "10h 2390 belanger svp",
+    "civic": "2390",
+    "street": "belanger"
+   },
+   {
+    "id": 31,
+    "place": "web",
+    "cat": "two lines",
+    "in": "client:\n3550\ngirouard",
+    "civic": "3550",
+    "street": "girouard"
+   },
+   {
+    "id": 32,
+    "place": "ghl",
+    "cat": "two lines, street first",
+    "in": "monkland\n5120",
+    "civic": "5120",
+    "street": "monkland"
+   },
+   {
+    "id": 33,
+    "place": "note",
+    "cat": "two lines, type",
+    "in": "2210 avenue\nmolson",
+    "civic": "2210",
+    "street": "molson"
+   },
+   {
+    "id": 34,
+    "place": "web",
+    "cat": "two lines, street first",
+    "in": "adresse du client:\nchabot 4475",
+    "civic": "4475",
+    "street": "chabot"
+   },
+   {
+    "id": 35,
+    "place": "note",
+    "cat": "unit",
+    "in": "1260 garnier logement 3",
+    "civic": "1260",
+    "street": "garnier",
+    "unit": "logement 3"
+   },
+   {
+    "id": 36,
+    "place": "job",
+    "cat": "unit-civic",
+    "in": "3-2415 fullum",
+    "civic": "2415",
+    "street": "fullum",
+    "unit": "3-2415"
+   },
+   {
+    "id": 37,
+    "place": "ghl",
+    "cat": "unit",
+    "in": "2415 parthenais #6",
+    "civic": "2415",
+    "street": "parthenais",
+    "unit": "#6"
+   },
+   {
+    "id": 38,
+    "place": "incoming",
+    "cat": "unit first",
+    "in": "porte 4, 1880 lafond",
+    "civic": "1880",
+    "street": "lafond",
+    "unit": "porte 4"
+   },
+   {
+    "id": 39,
+    "place": "draft",
+    "cat": "unit first + lead",
+    "in": "app 12 au 3101 dandurand",
+    "civic": "3101",
+    "street": "dandurand",
+    "unit": "app 12"
+   },
+   {
+    "id": 40,
+    "place": "note",
+    "cat": "postal nbsp",
+    "in": "code postal H2G 2P3",
+    "postal": "h2g2p3"
+   },
+   {
+    "id": 41,
+    "place": "web",
+    "cat": "postal 4 spaces",
+    "in": "Longueuil J4K    2T3",
+    "postal": "j4k2t3"
+   },
+   {
+    "id": 42,
+    "place": "incoming",
+    "cat": "postal line break",
+    "in": "mon code H2S\n3J9",
+    "postal": "h2s3j9"
+   },
+   {
+    "id": 43,
+    "place": "ghl",
+    "cat": "postal comma",
+    "in": "code postal h4c,2b8",
+    "postal": "h4c2b8"
+   },
+   {
+    "id": 44,
+    "place": "draft",
+    "cat": "postal glued",
+    "in": "Montreal QCH3N1T5",
+    "postal": "h3n1t5"
+   },
+   {
+    "id": 45,
+    "place": "incoming",
+    "cat": "sms",
+    "in": "jsuis la 4640 iberville",
+    "civic": "4640",
+    "street": "iberville"
+   },
+   {
+    "id": 46,
+    "place": "ghl",
+    "cat": "sms comma glued",
+    "in": "ok,3515 viau demain 8h",
+    "civic": "3515",
+    "street": "viau"
+   },
+   {
+    "id": 47,
+    "place": "draft",
+    "cat": "sms ellipsis glued",
+    "in": "ok demain…6790 lacordaire",
+    "civic": "6790",
+    "street": "lacordaire"
+   },
+   {
+    "id": 48,
+    "place": "incoming",
+    "cat": "sms @ glued",
+    "in": "c @2280 jarry e",
+    "civic": "2280",
+    "street": "jarry"
+   },
+   {
+    "id": 49,
+    "place": "ghl",
+    "cat": "sms",
+    "in": "g 1 flat au 7705 st-michel",
+    "civic": "7705",
+    "street": "michel"
+   },
+   {
+    "id": 50,
+    "place": "draft",
+    "cat": "two sentences",
+    "in": "on est sur tillemont. c'est le 1490",
+    "civic": "1490",
+    "street": "tillemont"
+   },
+   {
+    "id": 51,
+    "place": "incoming",
+    "cat": "two sentences",
+    "in": "Rue Garnier, près de Rosemont. Le numéro est 5235",
+    "civic": "5235",
+    "street": "garnier"
+   },
+   {
+    "id": 52,
+    "place": "web",
+    "cat": "two sentences english",
+    "in": "I'm on Elmhurst. Number 3270, blue door",
+    "civic": "3270",
+    "street": "elmhurst"
+   },
+   {
+    "id": 53,
+    "place": "ghl",
+    "cat": "lead then sur",
+    "in": "je suis au 2160 sur cartier",
+    "civic": "2160",
+    "street": "cartier"
+   },
+   {
+    "id": 54,
+    "place": "draft",
+    "cat": "lead then dans la rue",
+    "in": "on est au 4310 dans la rue Molson",
+    "civic": "4310",
+    "street": "molson"
+   },
+   {
+    "id": 55,
+    "place": "job",
+    "cat": "numero before",
+    "in": "numéro 3595 wellington",
+    "civic": "3595",
+    "street": "wellington"
+   },
+   {
+    "id": 56,
+    "place": "note",
+    "cat": "car+year before",
+    "in": "Civic 2012 455 charlevoix",
+    "civic": "455",
+    "street": "charlevoix"
+   },
+   {
+    "id": 57,
+    "place": "web",
+    "cat": "two addresses as a list",
+    "in": "demain 2 jobs: 12 greene et 45 victoria",
+    "civic": "12",
+    "street": "greene",
+    "civic2": "45",
+    "street2": "victoria"
+   },
+   {
+    "id": 58,
+    "place": "draft",
+    "cat": "letter apart",
+    "in": "4550 b somerled",
+    "civic": "4550",
+    "street": "somerled"
+   },
+   {
+    "id": 59,
+    "place": "incoming",
+    "cat": "date number glued before",
+    "in": "rdv mardi 12 3340 cavendish",
+    "civic": "3340",
+    "street": "cavendish"
+   },
+   {
+    "id": 60,
+    "place": "draft",
+    "cat": "en route before",
+    "in": "jsuis en route 2675 sherbrooke est",
+    "civic": "2675",
+    "street": "sherbrooke"
+   }
+  ],
+  "variants": [
+   {
+    "id": 1,
+    "in": "au 2160, sur cartier",
+    "civic": "2160",
+    "street": "cartier"
+   },
+   {
+    "id": 2,
+    "in": "2160 sur cartier",
+    "civic": "2160",
+    "street": "cartier"
+   },
+   {
+    "id": 3,
+    "in": "on reste au 2160 sur cartier",
+    "civic": "2160",
+    "street": "cartier"
+   },
+   {
+    "id": 4,
+    "in": "j'habite au 2160 sur cartier",
+    "civic": "2160",
+    "street": "cartier"
+   },
+   {
+    "id": 5,
+    "in": "je suis au 2160 sur la rue cartier",
+    "civic": "2160",
+    "street": "cartier"
+   },
+   {
+    "id": 6,
+    "in": "je suis au 2160 sur le boulevard Saint-Laurent",
+    "civic": "2160",
+    "street": "saint-laurent"
+   },
+   {
+    "id": 7,
+    "in": "I'm at 55 on Maple Street",
+    "civic": "55",
+    "street": "maple"
+   },
+   {
+    "id": 8,
+    "in": "je suis au 2160 de la rue cartier",
+    "civic": "2160",
+    "street": "cartier"
+   },
+   {
+    "id": 9,
+    "in": "sur cartier au 2160",
+    "civic": "2160",
+    "street": "cartier"
+   },
+   {
+    "id": 10,
+    "in": "c'est sur cartier, le 2160",
+    "civic": "2160",
+    "street": "cartier"
+   },
+   {
+    "id": 11,
+    "in": "Mon adresse : Cartier 2160",
+    "civic": "2160",
+    "street": "cartier"
+   },
+   {
+    "id": 12,
+    "in": "rdv 10 h 45 bellechasse",
+    "civic": "45",
+    "street": "bellechasse"
+   },
+   {
+    "id": 13,
+    "in": "10h 8 rue Ontario",
+    "civic": "8",
+    "street": "ontario"
+   },
+   {
+    "id": 14,
+    "in": "rdv 9h 12 avenue du Parc",
+    "civic": "12",
+    "street": "parc"
+   },
+   {
+    "id": 15,
+    "in": "no 3595 wellington",
+    "civic": "3595",
+    "street": "wellington"
+   },
+   {
+    "id": 16,
+    "in": "n° 3595 wellington",
+    "civic": "3595",
+    "street": "wellington"
+   },
+   {
+    "id": 17,
+    "in": "# 3595 wellington",
+    "civic": "3595",
+    "street": "wellington"
+   },
+   {
+    "id": 18,
+    "in": "numéro civique 3595 wellington",
+    "civic": "3595",
+    "street": "wellington"
+   },
+   {
+    "id": 19,
+    "in": "au numéro 3595 de la rue Wellington",
+    "civic": "3595",
+    "street": "wellington"
+   },
+   {
+    "id": 20,
+    "in": "au numéro 3595 rue Wellington",
+    "civic": "3595",
+    "street": "wellington"
+   },
+   {
+    "id": 21,
+    "in": "Corolla 455 charlevoix",
+    "civic": "455",
+    "street": "charlevoix"
+   },
+   {
+    "id": 22,
+    "in": "la Corolla grise est au 455 charlevoix",
+    "civic": "455",
+    "street": "charlevoix"
+   },
+   {
+    "id": 23,
+    "in": "Mazda 3 45 querbes",
+    "civic": "45",
+    "street": "querbes"
+   },
+   {
+    "id": 24,
+    "in": "2 jobs: 12 greene, 45 victoria",
+    "civic": "12",
+    "street": "greene",
+    "civic2": "45",
+    "street2": "victoria"
+   },
+   {
+    "id": 25,
+    "in": "H2G 2P3",
+    "postal": "h2g2p3"
+   },
+   {
+    "id": 26,
+    "in": "2875 rue Beaubien\nMontréal QC\nH2G\n2P3",
+    "civic": "2875",
+    "street": "beaubien",
+    "postal": "h2g2p3"
+   },
+   {
+    "id": 27,
+    "in": "4500 B rue Beaubien",
+    "civic": "4500",
+    "street": "beaubien"
+   },
+   {
+    "id": 28,
+    "in": "au 4500 B beaubien",
+    "civic": "4500",
+    "street": "beaubien"
+   },
+   {
+    "id": 29,
+    "in": "ok,4500 rue beaubien",
+    "civic": "4500",
+    "street": "beaubien"
+   },
+   {
+    "id": 30,
+    "in": "demain…4500 rue beaubien",
+    "civic": "4500",
+    "street": "beaubien"
+   },
+   {
+    "id": 31,
+    "in": "au numéro 3595 wellington",
+    "civic": "3595",
+    "street": "wellington"
+   },
+   {
+    "id": 32,
+    "in": "je suis au numéro 3595 wellington",
+    "civic": "3595",
+    "street": "wellington"
+   },
+   {
+    "id": 33,
+    "in": "mon numéro civique est 3595 wellington",
+    "civic": "3595",
+    "street": "wellington"
+   },
+   {
+    "id": 34,
+    "in": "numéro de porte 3595 wellington",
+    "civic": "3595",
+    "street": "wellington"
+   },
+   {
+    "id": 35,
+    "in": "je reste au no 3595 wellington",
+    "civic": "3595",
+    "street": "wellington"
+   },
+   {
+    "id": 36,
+    "in": "j'habite au no 3595 wellington",
+    "civic": "3595",
+    "street": "wellington"
+   },
+   {
+    "id": 37,
+    "in": "adresse: no 3595 wellington",
+    "civic": "3595",
+    "street": "wellington"
+   },
+   {
+    "id": 38,
+    "in": "appelle-moi au 514 555-1234",
+    "phone": "5145551234"
+   },
+   {
+    "id": 39,
+    "in": "mon cell: 514 555 1234",
+    "phone": "5145551234"
+   },
+   {
+    "id": 40,
+    "in": "tel 514 555 1234",
+    "phone": "5145551234"
+   },
+   {
+    "id": 41,
+    "in": "cell (514) 555-1234",
+    "phone": "5145551234"
+   },
+   {
+    "id": 42,
+    "in": "cell 514 555 1234",
+    "phone": "5145551234"
+   },
+   {
+    "id": 43,
+    "in": "cell 514\n555-1234",
+    "phone": "5145551234"
+   },
+   {
+    "id": 44,
+    "in": "cell 514 555\n1234",
+    "phone": "5145551234"
+   },
+   {
+    "id": 45,
+    "in": "cell 514,555-1234",
+    "phone": "5145551234"
+   },
+   {
+    "id": 46,
+    "in": "appelez au 514, 555 1234 svp",
+    "phone": "5145551234"
+   },
+   {
+    "id": 47,
+    "in": "cell 514\t555\t1234",
+    "phone": "5145551234"
+   },
+   {
+    "id": 48,
+    "in": "code H2G\t2P3",
+    "postal": "h2g2p3"
+   },
+   {
+    "id": 49,
+    "in": "code H2G,\n2P3",
+    "postal": "h2g2p3"
+   },
+   {
+    "id": 50,
+    "in": "Montréal QC H2G2P3",
+    "postal": "h2g2p3"
+   },
+   {
+    "id": 51,
+    "in": "Montréal, qch2g 2p3",
+    "postal": "h2g2p3"
+   },
+   {
+    "id": 52,
+    "in": "code postal h2g 2p3",
+    "postal": "h2g2p3"
+   },
+   {
+    "id": 53,
+    "in": "code postal H2G , 2P3",
+    "postal": "h2g2p3"
+   }
+  ]
+ }
 }
