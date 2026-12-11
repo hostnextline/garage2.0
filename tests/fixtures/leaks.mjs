@@ -15,10 +15,47 @@
 //     the form (a type, « de / du / des / d' / de la », a comma or one line break between), else the first number after it;
 //   - or { in, civic, street, civic2?, street2?, unit?, postal?, phone? } as verify4 wrote them (privacy-forms.json `v4`).
 // A full phone number written in `in` is found by itself too. Plain JavaScript, no import.
+// ERRATA 28 (round 6): the reader reads what a READER understands, after its OWN normalisation (written here, separately
+// from the scrub's `normalise`, so a fault in one is not the other's): NFKC, every decimal digit of any script → its ASCII
+// digit, the dingbat circled digits, keycaps and decorations on a digit, invisible and format characters dropped, blank
+// fillers and every Unicode space → a space, the Unicode line breaks → a line break. A civic number is read whole even
+// when spaces or one line break split its digits (« 4 500 », « 45⏎00 »). Spelled-out numbers (« quarante-cinq cents ») and
+// letters for digits (« 2l60 ») are NOT read: ERRATA 28 accepts them as residual risk (docs/ARCHITECTURE.md).
+// Code points are written as numbers (no invisible character in this file).
 
-/** folded the way the scrub reads (lower case, no accent, ’ → ', any dash → -, any Unicode space → a space) */
-export const foldW = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’‘ʼ´]/g, "'")
-  .replace(/[‐‑‒–—―−]/g, '-').replace(/[   -   　\t]/g, ' ');
+/** the first code point (its « 0 ») of every run of ten decimal digits of Unicode outside ASCII (Arabic-Indic, Persian,
+    Devanagari, Thai, fullwidth, mathematical…), listed once from the Unicode tables */
+const ZEROS = [0x660, 0x6f0, 0x7c0, 0x966, 0x9e6, 0xa66, 0xae6, 0xb66, 0xbe6, 0xc66, 0xce6, 0xd66, 0xde6, 0xe50, 0xed0, 0xf20, 0x1040,
+  0x1090, 0x17e0, 0x1810, 0x1946, 0x19d0, 0x1a80, 0x1a90, 0x1b50, 0x1bb0, 0x1c40, 0x1c50, 0xa620, 0xa8d0, 0xa900, 0xa9d0, 0xa9f0, 0xaa50,
+  0xabf0, 0xff10, 0x104a0, 0x10d30, 0x10d40, 0x11066, 0x110f0, 0x11136, 0x111d0, 0x112f0, 0x11450, 0x114d0, 0x11650, 0x116c0, 0x116d0,
+  0x116da, 0x11730, 0x118e0, 0x11950, 0x11bf0, 0x11c50, 0x11d50, 0x11da0, 0x11de0, 0x11f50, 0x16130, 0x16a60, 0x16ac0, 0x16b50, 0x16d70,
+  0x1ccf0, 0x1d7ce, 0x1d7d8, 0x1d7e2, 0x1d7ec, 0x1d7f6, 0x1e140, 0x1e2f0, 0x1e4f0, 0x1e5f1, 0x1e950, 0x1fbf0];
+/** the dingbat circled digits NFKC leaves alone: [first, last, value of the first] (« ❶ », « ➀ », « ⓫ ») */
+const DINGBATS = [[0x2776, 0x277f, 1], [0x2780, 0x2789, 1], [0x278a, 0x2793, 1], [0x24eb, 0x24f4, 11], [0x24ff, 0x24ff, 0], [0x1f10b, 0x1f10c, 0]];
+const cp = (n) => String.fromCodePoint(n);
+/** dropped: format characters, variation selectors, the combining grapheme joiner, the Mongolian vowel separator */
+const INVISIBLE = new RegExp(`[\\p{Cf}${cp(0x34f)}${cp(0x180e)}${cp(0xfe00)}-${cp(0xfe0f)}${cp(0xe0100)}-${cp(0xe01ef)}]`, 'gu');
+/** blank-looking fillers (Hangul fillers, the Braille blank) */
+const FILLERS = new RegExp(`[${cp(0x115f)}${cp(0x1160)}${cp(0x3164)}${cp(0xffa0)}${cp(0x2800)}]`, 'gu');
+const LINES = new RegExp(`\\r\\n?|[${cp(0x2028)}${cp(0x2029)}${cp(0x85)}${cp(0xb)}${cp(0xc)}]`, 'gu');
+/** a text as a reader understands it (ERRATA 28, the reader's own copy) */
+export function meaning(s) {
+  let t = String(s ?? '').normalize('NFKC');
+  let o = '';
+  for (const ch of t) {
+    const n = ch.codePointAt(0);
+    const z = n > 0x7f ? ZEROS.filter((a) => n >= a && n < a + 10).pop() : undefined;
+    const d = DINGBATS.find(([a, b]) => n >= a && n <= b);
+    o += z !== undefined ? String(n - z) : d ? String(d[2] + n - d[0]) : ch;
+  }
+  // a keycap (« 4️⃣ ») or a mark put on a digit (« 4̲ ») is the digit
+  o = o.replace(/([0-9])\p{M}+/gu, '$1');
+  return o.replace(INVISIBLE, '').replace(FILLERS, ' ').replace(LINES, '\n').replace(/[\p{Zs}\t]/gu, ' ');
+}
+/** folded the way the scrub reads (lower case, no accent, ’ → ', any dash → -, any Unicode space → a space), after the
+    reader's own normalisation */
+export const foldW = (s) => meaning(s).toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[’‘ʼ´]/g, "'")
+  .replace(/[‐‑‒–—―−]/g, '-');
 const esc = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const POSTAL = /^[a-z]\s*\d\s*[a-z]/i;
 const UNIT = /^(?:app|apt|appt|appartement|unit|unite|suite|bureau|local|porte|logement|#)\b/i;
@@ -52,8 +89,9 @@ function loose(w) {
   const core = esc(w).replace(/(?:\\-|[\s-])+/g, '[\\s-]+').replace(/^saint(?=e?\b|\[)/, '(?:saint|st)').replace(/^st(?=e?\[)/, '(?:saint|st)');
   return new RegExp(`(?<![\\p{L}])${core}(?![\\p{L}])`, 'u');
 }
-/** a number as a whole number (no digit glued before or after; « 3-2150 » with any dash or space at its dash) */
-const whole = (n) => new RegExp(`(?<![\\p{N}])${esc(n).replace(/\\-/g, '[\\s-]*')}(?![\\p{N}])`, 'u');
+/** a number as a whole number (no digit glued before or after; « 3-2150 » with any dash or space at its dash); its digits
+    may be split by spaces or one line break (« 4 500 », « 45⏎00 »: ERRATA 28) */
+const whole = (n) => new RegExp(`(?<![\\p{N}])${n.split('-').map((p) => [...p].map(esc).join('[ \\t]*\\n?[ \\t]*')).join('[\\s-]*')}(?![\\p{N}])`, 'u');
 /** the civic number of a street in the form's words: the run of 1–5 digits (with a letter, or « 3-2150 ») right before it
     (a type, « de / du / des / d' / de la », a comma or one line break between); else the first such number after it */
 function civicOf(input, street) {

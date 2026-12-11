@@ -52,3 +52,39 @@ describe('the leak reader reads both orders and any distance (ERRATA 22)', () =>
     expect(leakIs({ id: 0, in: 'rappeler au (514) 555-1234', leak: [] }, 'rappeler, cell …1234').leak).toBe(false);
   });
 });
+
+// ERRATA 28 (round 6): the reader normalises first, with its OWN code (not the scrub's `normalise`), so it sees what a reader
+// understands: verify5 proved it blind to Unicode digits, keycaps and fillers (its « meaning » leaks #25–30, #37, #43, and
+// #31 keycap digits). Spelled-out numbers (#32, #33) and letters for digits (#36) stay unread: accepted residual risk.
+describe('the leak reader reads after its own normalisation (ERRATA 28)', () => {
+  type F5 = Form & { real: string; mean?: string[] };
+  const V5 = (forms as unknown as { v5: { forms: F5[] } }).v5;
+  const v = (id: number) => V5.forms.find((f) => f.id === id)!;
+  it('verify5\'s Unicode-digit, keycap, filler and split-digit forms, as they reached Meta at a7a5e9bb (unchanged), are leaks', () => {
+    // at a7a5e9bb these reached Meta exactly as written (verify5-proofs/api-privacy-1.full.log, unit5.out)
+    for (const id of [25, 26, 27, 28, 29, 30, 31, 37, 43]) {
+      const f = v(id);
+      expect(leakIs(f, f.in), `#${id} ${JSON.stringify(f.in)}`).toMatchObject({ leak: true });
+    }
+    expect(leakIs(v(26), '٢١٦٠ cartier').why).toEqual(['civic 2160 cartier']);
+    expect(leakIs(v(28), v(28).in).why).toEqual(['phone 5145551234']);
+    expect(leakIs(v(29), v(29).in).why).toEqual(['postal h2g2p3']);
+    // their numbers hidden: no leak
+    expect(leakIs(v(26), '[n°] cartier')).toMatchObject({ leak: false, nameOnly: true });
+    expect(leakIs(v(43), '45\n[n°] papineau').leak).toBe(false);
+  });
+  it('spelled-out numbers and letters for digits are not read (accepted residual risk, ERRATA 28)', () => {
+    for (const id of [32, 33, 36]) expect(leakIs(v(id), v(id).in).leak, `#${id}`).toBe(false);
+  });
+  it('digits of every script, the dingbat circled digits, a mark on a digit, invisible characters, fillers, Unicode line breaks', () => {
+    const f = { id: 0, in: 'x', civic: '4500', street: 'papineau' };
+    for (const s of ['४५०० papineau', '๔๕๐๐ papineau', '④⑤⓪⓪ papineau', '⁴⁵⁰⁰ papineau', '➃➄⓿⓿ papineau', '4̲5̲0̲0̲ papineau',
+      '45︀00 papineau', '45⁣00 papineau', '45͏00 papineau', '45᠎00 papineau', '4500 papineau', '4 500 papineau']) {
+      expect(leakIs(f, s).leak, JSON.stringify(s)).toBe(true);
+    }
+    expect(leakIs({ id: 0, in: 'cell 514ㅤ555ㅤ1234', leak: [] }, 'cell 514ㅤ555ㅤ1234').why).toEqual(['phone 5145551234']);
+    expect(leakIs({ id: 0, in: 'x', postal: 'H2G2P3' }, 'H2G⁣2P3').why).toEqual(['postal h2g2p3']);
+    // never a number inside another one
+    expect(leakIs(f, 'papineau, facture 45001').leak).toBe(false);
+  });
+});

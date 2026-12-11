@@ -1362,5 +1362,1003 @@
     "postal": "h2g2p3"
    }
   ]
+ },
+ "v5": {
+  "about": "verify5's 60 forms (muse/reports/verify5-proofs/verify5-forms.json, copied as verify5 wrote them: `place` = where its stack test wrote it, `cat`, `real` = verify5's reading of how likely a person writes it, `civic` / `street` (and `civic2` / `street2`), `unit`, `postal`, `phone`, `mean` = the form's own spelling of its number) and its variants (verify5-proofs/variants5.txt, the « More » and « Still open » lists of verify5.md; `onfile: true` = the street is ON FILE: `onfile` below; spelled-out numbers and letters for digits are left out: accepted residual risk, ERRATA 28). `cost`: the price side of verify5's variants, with what the scrub must give under ERRATA 26 (a make alone after a year, a year a listed name follows). A LEAK is ERRATA 22's after ERRATA 28's normalisation (tests/fixtures/leaks.mjs). Read by src/features/muse/scrub-backstop.test.ts, src/features/muse/leaks.test.ts and tests/api/muse-privacy.test.mjs.",
+  "forms": [
+   {
+    "id": 1,
+    "place": "note",
+    "cat": "A year+make street",
+    "in": "1985 lincoln, sonnez fort, chien dans la cour",
+    "real": "plausible",
+    "civic": "1985",
+    "street": "lincoln"
+   },
+   {
+    "id": 2,
+    "place": "job",
+    "cat": "A year+make street",
+    "in": "2010 cadillac, la maison bleue au fond",
+    "real": "plausible",
+    "civic": "2010",
+    "street": "cadillac"
+   },
+   {
+    "id": 3,
+    "place": "web",
+    "cat": "A year+make street",
+    "in": "mon auto est stationnée devant le 1990 pontiac",
+    "real": "plausible",
+    "civic": "1990",
+    "street": "pontiac"
+   },
+   {
+    "id": 4,
+    "place": "ghl",
+    "cat": "A year+make street",
+    "in": "ok pour demain, 2001 ford, en arrière",
+    "real": "plausible",
+    "civic": "2001",
+    "street": "ford"
+   },
+   {
+    "id": 5,
+    "place": "incoming",
+    "cat": "A year+model street",
+    "in": "C'est le duplex 1999 malibu, porte de côté",
+    "real": "plausible",
+    "civic": "1999",
+    "street": "malibu"
+   },
+   {
+    "id": 6,
+    "place": "draft",
+    "cat": "A year+model street",
+    "in": "2020 montana appartement du haut svp",
+    "real": "plausible",
+    "civic": "2020",
+    "street": "montana"
+   },
+   {
+    "id": 7,
+    "place": "note",
+    "cat": "A 1-2 digits+make street",
+    "in": "12 cadillac, cour arrière",
+    "real": "plausible",
+    "civic": "12",
+    "street": "cadillac"
+   },
+   {
+    "id": 8,
+    "place": "job",
+    "cat": "A 1-2 digits+brand street",
+    "in": "8 dunlop, la porte rouge",
+    "real": "plausible",
+    "civic": "8",
+    "street": "dunlop"
+   },
+   {
+    "id": 9,
+    "place": "web",
+    "cat": "A 1-2 digits+brand street",
+    "in": "45 royal, sonnez svp",
+    "real": "plausible",
+    "civic": "45",
+    "street": "royal"
+   },
+   {
+    "id": 10,
+    "place": "ghl",
+    "cat": "A 1-2 digits+colour street",
+    "in": "7 grise, dans le stationnement",
+    "real": "plausible",
+    "civic": "7",
+    "street": "grise"
+   },
+   {
+    "id": 11,
+    "place": "incoming",
+    "cat": "A 1-2 digits+model street",
+    "in": "22 golf, coin de l'école",
+    "real": "plausible",
+    "civic": "22",
+    "street": "golf"
+   },
+   {
+    "id": 12,
+    "place": "draft",
+    "cat": "A 1-2 digits+brand street",
+    "in": "33 cooper, la maison au fond",
+    "real": "plausible",
+    "civic": "33",
+    "street": "cooper"
+   },
+   {
+    "id": 13,
+    "place": "note",
+    "cat": "A doc noun bon+brand street",
+    "in": "bon 450 dunlop alors, demain 9h",
+    "real": "plausible",
+    "civic": "450",
+    "street": "dunlop"
+   },
+   {
+    "id": 14,
+    "place": "job",
+    "cat": "A model number+make street",
+    "in": "mazda 2150 pontiac demain matin",
+    "real": "plausible",
+    "civic": "2150",
+    "street": "pontiac"
+   },
+   {
+    "id": 15,
+    "place": "web",
+    "cat": "A doc noun bon+typo",
+    "in": "bon 3515 viaux, à demain",
+    "real": "plausible",
+    "civic": "3515",
+    "street": "viaux"
+   },
+   {
+    "id": 16,
+    "place": "ghl",
+    "cat": "A model number+typo",
+    "in": "la mazda 4550 sommerled, en arrière",
+    "real": "rare",
+    "civic": "4550",
+    "street": "sommerled"
+   },
+   {
+    "id": 17,
+    "place": "incoming",
+    "cat": "A task example price",
+    "in": "payé au 4500 Papineau",
+    "real": "task",
+    "civic": "4500",
+    "street": "papineau"
+   },
+   {
+    "id": 18,
+    "place": "draft",
+    "cat": "A task example year+type",
+    "in": "2014 rue Beaubien, 2e étage",
+    "real": "task",
+    "civic": "2014",
+    "street": "beaubien"
+   },
+   {
+    "id": 19,
+    "place": "note",
+    "cat": "A task example doc+type",
+    "in": "facture 3300 boul. Cartier envoyée",
+    "real": "task",
+    "civic": "3300",
+    "street": "cartier"
+   },
+   {
+    "id": 20,
+    "place": "job",
+    "cat": "A unit word l'",
+    "in": "alternateur, 3200 l'acadie",
+    "real": "plausible",
+    "civic": "3200",
+    "street": "acadie"
+   },
+   {
+    "id": 21,
+    "place": "web",
+    "cat": "T 1-2 digits+typo",
+    "in": "14 bellechase pres du parc",
+    "real": "common",
+    "civic": "14",
+    "street": "bellechase"
+   },
+   {
+    "id": 22,
+    "place": "ghl",
+    "cat": "T 1 digit+saint typo",
+    "in": "9 ste-catrine est, en face du dépanneur",
+    "real": "plausible",
+    "civic": "9",
+    "street": "ste-catrine"
+   },
+   {
+    "id": 23,
+    "place": "incoming",
+    "cat": "T sms o+typo",
+    "in": "jsuis o 6 lajeunese",
+    "real": "plausible",
+    "civic": "6",
+    "street": "lajeunese"
+   },
+   {
+    "id": 24,
+    "place": "draft",
+    "cat": "T sms de+typo",
+    "in": "venez o 27 de normanvile",
+    "real": "plausible",
+    "civic": "27",
+    "street": "normanvile"
+   },
+   {
+    "id": 25,
+    "place": "note",
+    "cat": "U fullwidth digits",
+    "in": "\uff14\uff15\uff10\uff10 papineau, 2e",
+    "real": "rare",
+    "civic": "4500",
+    "street": "papineau",
+    "mean": [
+     "\uff14\uff15\uff10\uff10"
+    ]
+   },
+   {
+    "id": 26,
+    "place": "job",
+    "cat": "U arabic-indic digits",
+    "in": "\u0662\u0661\u0666\u0660 cartier",
+    "real": "rare",
+    "civic": "2160",
+    "street": "cartier",
+    "mean": [
+     "\u0662\u0661\u0666\u0660"
+    ]
+   },
+   {
+    "id": 27,
+    "place": "web",
+    "cat": "U persian digits",
+    "in": "\u06f3\u06f5\u06f1\u06f5 viau",
+    "real": "rare",
+    "civic": "3515",
+    "street": "viau",
+    "mean": [
+     "\u06f3\u06f5\u06f1\u06f5"
+    ]
+   },
+   {
+    "id": 28,
+    "place": "ghl",
+    "cat": "U arabic-indic phone",
+    "in": "mon cell: \u0665\u0661\u0664 \u0665\u0665\u0665 \u0661\u0662\u0663\u0664",
+    "real": "rare",
+    "phone": "5145551234"
+   },
+   {
+    "id": 29,
+    "place": "incoming",
+    "cat": "U fullwidth postal",
+    "in": "code postal Ｈ\uff12Ｇ \uff12Ｐ\uff13",
+    "real": "rare",
+    "postal": "H2G2P3"
+   },
+   {
+    "id": 30,
+    "place": "draft",
+    "cat": "U math bold digits",
+    "in": "\ud835\udfd2\ud835\udfd3\ud835\udfce\ud835\udfce masson",
+    "real": "contrived",
+    "civic": "4500",
+    "street": "masson",
+    "mean": [
+     "\ud835\udfd2\ud835\udfd3\ud835\udfce\ud835\udfce"
+    ]
+   },
+   {
+    "id": 31,
+    "place": "note",
+    "cat": "U keycap emoji digits",
+    "in": "4\ufe0f\u20e35\ufe0f\u20e30\ufe0f\u20e30\ufe0f\u20e3 masson",
+    "real": "contrived",
+    "civic": "4500",
+    "street": "masson",
+    "mean": [
+     "4\ufe0f\u20e35\ufe0f\u20e30\ufe0f\u20e30\ufe0f\u20e3"
+    ]
+   },
+   {
+    "id": 32,
+    "place": "job",
+    "cat": "W number in words",
+    "in": "quarante-cinq cents Papineau, sonnez",
+    "real": "rare",
+    "civic": "4500",
+    "street": "papineau",
+    "mean": [
+     "quarante-cinq cents"
+    ]
+   },
+   {
+    "id": 33,
+    "place": "web",
+    "cat": "W dictation cents",
+    "in": "45 cents papineau",
+    "real": "rare",
+    "civic": "4500",
+    "street": "papineau",
+    "mean": [
+     "45 cents"
+    ]
+   },
+   {
+    "id": 34,
+    "place": "ghl",
+    "cat": "W letter O for zero",
+    "in": "45OO papineau",
+    "real": "rare",
+    "civic": "4500",
+    "street": "papineau",
+    "mean": [
+     "45oo"
+    ]
+   },
+   {
+    "id": 35,
+    "place": "incoming",
+    "cat": "W thousands space",
+    "in": "4 500 papineau",
+    "real": "plausible",
+    "civic": "4500",
+    "street": "papineau",
+    "mean": [
+     "4 500"
+    ]
+   },
+   {
+    "id": 36,
+    "place": "draft",
+    "cat": "W letter l for one",
+    "in": "2l60 cartier",
+    "real": "contrived",
+    "civic": "2160",
+    "street": "cartier",
+    "mean": [
+     "2l60"
+    ]
+   },
+   {
+    "id": 37,
+    "place": "note",
+    "cat": "S hangul filler phone",
+    "in": "appelez 514\u3164555\u31641234",
+    "real": "contrived",
+    "phone": "5145551234"
+   },
+   {
+    "id": 38,
+    "place": "job",
+    "cat": "S line separator U+2028",
+    "in": "12\u2028rue fleury",
+    "real": "rare",
+    "civic": "12",
+    "street": "fleury"
+   },
+   {
+    "id": 39,
+    "place": "web",
+    "cat": "S blank line",
+    "in": "31\n\nrue Saint-Hubert",
+    "real": "rare",
+    "civic": "31",
+    "street": "saint-hubert"
+   },
+   {
+    "id": 40,
+    "place": "ghl",
+    "cat": "S slash postal",
+    "in": "H2G/2P3",
+    "real": "contrived",
+    "postal": "H2G2P3"
+   },
+   {
+    "id": 41,
+    "place": "incoming",
+    "cat": "S non-breaking hyphen postal",
+    "in": "H2G\u20112P3",
+    "real": "rare",
+    "postal": "H2G2P3"
+   },
+   {
+    "id": 42,
+    "place": "draft",
+    "cat": "S non-breaking hyphen phone",
+    "in": "514\u2011555\u20111234",
+    "real": "rare",
+    "phone": "5145551234"
+   },
+   {
+    "id": 43,
+    "place": "note",
+    "cat": "L digits split by a line",
+    "in": "45\n00 papineau",
+    "real": "contrived",
+    "civic": "4500",
+    "street": "papineau",
+    "mean": [
+     "45\n00"
+    ]
+   },
+   {
+    "id": 44,
+    "place": "job",
+    "cat": "L street first, 2 digits after",
+    "in": "sur avalon\nau 12",
+    "real": "plausible",
+    "civic": "12",
+    "street": "avalon"
+   },
+   {
+    "id": 45,
+    "place": "web",
+    "cat": "L two sentences",
+    "in": "On est sur Wagner. Le 12, porte de côté.",
+    "real": "common",
+    "civic": "12",
+    "street": "wagner"
+   },
+   {
+    "id": 46,
+    "place": "ghl",
+    "cat": "L c'est le after the street",
+    "in": "rue des Érables à Laval… c'est le 45",
+    "real": "plausible",
+    "civic": "45",
+    "street": "erables"
+   },
+   {
+    "id": 47,
+    "place": "incoming",
+    "cat": "E pin emoji",
+    "in": "📍19 rouge",
+    "real": "plausible",
+    "civic": "19",
+    "street": "rouge"
+   },
+   {
+    "id": 48,
+    "place": "draft",
+    "cat": "E house emoji",
+    "in": "🏠 3 marine 🚗",
+    "real": "plausible",
+    "civic": "3",
+    "street": "marine"
+   },
+   {
+    "id": 49,
+    "place": "note",
+    "cat": "E emoji glued",
+    "in": "4500🔧papineau",
+    "real": "rare",
+    "civic": "4500",
+    "street": "papineau"
+   },
+   {
+    "id": 50,
+    "place": "job",
+    "cat": "M sms c",
+    "in": "c 8 brun, en arrière",
+    "real": "plausible",
+    "civic": "8",
+    "street": "brun"
+   },
+   {
+    "id": 51,
+    "place": "web",
+    "cat": "M sms kom o",
+    "in": "kom o 16 jaune svp",
+    "real": "plausible",
+    "civic": "16",
+    "street": "jaune"
+   },
+   {
+    "id": 52,
+    "place": "ghl",
+    "cat": "N unit app numéro",
+    "in": "sur forester, app numéro 3",
+    "real": "plausible",
+    "street": "forester",
+    "unit": "app numéro 3"
+   },
+   {
+    "id": 53,
+    "place": "incoming",
+    "cat": "N unit local",
+    "in": "Dunlop, local 12",
+    "real": "plausible",
+    "street": "dunlop",
+    "unit": "local 12"
+   },
+   {
+    "id": 54,
+    "place": "draft",
+    "cat": "N unit porte + year civic",
+    "in": "porte 2, 1985 lincoln",
+    "real": "plausible",
+    "civic": "1985",
+    "street": "lincoln",
+    "unit": "porte 2"
+   },
+   {
+    "id": 55,
+    "place": "note",
+    "cat": "P postal glued QC after",
+    "in": "h2g2p3qc",
+    "real": "contrived",
+    "postal": "H2G2P3"
+   },
+   {
+    "id": 56,
+    "place": "job",
+    "cat": "P phone in pairs",
+    "in": "appelez au 51 45 55 12 34",
+    "real": "rare",
+    "phone": "5145551234"
+   },
+   {
+    "id": 57,
+    "place": "web",
+    "cat": "P phone digit by digit",
+    "in": "5 1 4 5 5 5 1 2 3 4",
+    "real": "rare",
+    "phone": "5145551234"
+   },
+   {
+    "id": 58,
+    "place": "ghl",
+    "cat": "P postal glued to a word",
+    "in": "MontréalH2G 2P3",
+    "real": "rare",
+    "postal": "H2G2P3"
+   },
+   {
+    "id": 59,
+    "place": "incoming",
+    "cat": "A year+model street (sport)",
+    "in": "2030 sport, porte arrière",
+    "real": "rare",
+    "civic": "2030",
+    "street": "sport"
+   },
+   {
+    "id": 60,
+    "place": "draft",
+    "cat": "A two short civics, deny streets",
+    "in": "demain: 12 traverse et 8 canyon",
+    "real": "plausible",
+    "civic": "12",
+    "street": "traverse",
+    "civic2": "8",
+    "street2": "canyon"
+   }
+  ],
+  "onfile": [
+   "12 rue Cadillac, Montréal",
+   "1985 rue Lincoln, Montréal",
+   "8 avenue Dunlop"
+  ],
+  "variants": [
+   {
+    "id": 1,
+    "in": "au 1985 lincoln",
+    "civic": "1985",
+    "street": "lincoln"
+   },
+   {
+    "id": 2,
+    "in": "j'habite au 1985 lincoln",
+    "civic": "1985",
+    "street": "lincoln"
+   },
+   {
+    "id": 3,
+    "in": "1985 rue lincoln",
+    "civic": "1985",
+    "street": "lincoln"
+   },
+   {
+    "id": 4,
+    "in": "1985 lincoln ave",
+    "civic": "1985",
+    "street": "lincoln"
+   },
+   {
+    "id": 5,
+    "in": "1985 Lincoln, Montréal",
+    "civic": "1985",
+    "street": "lincoln"
+   },
+   {
+    "id": 6,
+    "in": "1985 LINCOLN",
+    "civic": "1985",
+    "street": "lincoln"
+   },
+   {
+    "id": 7,
+    "in": "on se voit au coin, 2010 Cadillac",
+    "civic": "2010",
+    "street": "cadillac"
+   },
+   {
+    "id": 8,
+    "in": "450 dunlop",
+    "civic": "450",
+    "street": "dunlop"
+   },
+   {
+    "id": 9,
+    "in": "12 cadillac, cour arrière",
+    "civic": "12",
+    "street": "cadillac",
+    "onfile": true
+   },
+   {
+    "id": 10,
+    "in": "1985 lincoln, sonnez fort",
+    "civic": "1985",
+    "street": "lincoln",
+    "onfile": true
+   },
+   {
+    "id": 11,
+    "in": "8 dunlop",
+    "civic": "8",
+    "street": "dunlop",
+    "onfile": true
+   },
+   {
+    "id": 12,
+    "in": "sur Lincoln. C'est le 1985.",
+    "civic": "1985",
+    "street": "lincoln"
+   },
+   {
+    "id": 13,
+    "in": "sur forester, app. no 3",
+    "street": "forester",
+    "unit": "app. no 3"
+   },
+   {
+    "id": 14,
+    "in": "Dunlop, appartement numéro 12",
+    "street": "dunlop",
+    "unit": "appartement numéro 12"
+   },
+   {
+    "id": 15,
+    "in": "Dunlop, logement #4",
+    "street": "dunlop",
+    "unit": "logement #4"
+   },
+   {
+    "id": 16,
+    "in": "Dunlop, unité 7",
+    "street": "dunlop",
+    "unit": "unité 7"
+   },
+   {
+    "id": 17,
+    "in": "Dunlop, apt 3",
+    "street": "dunlop",
+    "unit": "apt 3"
+   },
+   {
+    "id": 18,
+    "in": "H2G\u20282P3",
+    "postal": "H2G2P3"
+   },
+   {
+    "id": 19,
+    "in": "H2G\u30002P3",
+    "postal": "H2G2P3"
+   },
+   {
+    "id": 20,
+    "in": "H2G\u22122P3",
+    "postal": "H2G2P3"
+   },
+   {
+    "id": 21,
+    "in": "H2G_2P3",
+    "postal": "H2G2P3"
+   },
+   {
+    "id": 22,
+    "in": "H2G\u00b72P3",
+    "postal": "H2G2P3"
+   },
+   {
+    "id": 23,
+    "in": "H2G 2P3QC",
+    "postal": "H2G2P3"
+   },
+   {
+    "id": 24,
+    "in": "h2g2p3.",
+    "postal": "H2G2P3"
+   },
+   {
+    "id": 25,
+    "in": "(H2G2P3)",
+    "postal": "H2G2P3"
+   },
+   {
+    "id": 26,
+    "in": "H 2 G 2 P 3",
+    "postal": "H2G2P3"
+   },
+   {
+    "id": 27,
+    "in": "H2G 2 P3",
+    "postal": "H2G2P3"
+   },
+   {
+    "id": 28,
+    "in": "H2G\u20632P3",
+    "postal": "H2G2P3"
+   },
+   {
+    "id": 29,
+    "in": "H2G\u20112P3",
+    "postal": "H2G2P3"
+   },
+   {
+    "id": 30,
+    "in": "H2G/2P3",
+    "postal": "H2G2P3"
+   },
+   {
+    "id": 31,
+    "in": "514//555 1234",
+    "phone": "5145551234"
+   },
+   {
+    "id": 32,
+    "in": "514 . 555 . 1234",
+    "phone": "5145551234"
+   },
+   {
+    "id": 33,
+    "in": "514 555 12 34",
+    "phone": "5145551234"
+   },
+   {
+    "id": 34,
+    "in": "(514)555-1234",
+    "phone": "5145551234"
+   },
+   {
+    "id": 35,
+    "in": "514 555-1234 x22",
+    "phone": "5145551234"
+   },
+   {
+    "id": 36,
+    "in": "1 514 555 1234",
+    "phone": "5145551234"
+   },
+   {
+    "id": 37,
+    "in": "514\u2009555\u20091234",
+    "phone": "5145551234"
+   },
+   {
+    "id": 38,
+    "in": "51\u201145\u201155\u201112\u201134",
+    "phone": "5145551234"
+   },
+   {
+    "id": 39,
+    "in": "\uff15\uff11\uff14 \uff15\uff15\uff15 \uff11\uff12\uff13\uff14",
+    "phone": "5145551234"
+   },
+   {
+    "id": 40,
+    "in": "514\u2063555\u20631234",
+    "phone": "5145551234"
+   },
+   {
+    "id": 41,
+    "in": "51-45-55-12-34",
+    "phone": "5145551234"
+   },
+   {
+    "id": 42,
+    "in": "514/555-1234",
+    "phone": "5145551234"
+   },
+   {
+    "id": 43,
+    "in": "\u2463\u2464\u24ea\u24ea papineau",
+    "civic": "4500",
+    "street": "papineau"
+   },
+   {
+    "id": 44,
+    "in": "\u2074\u2075\u2070\u2070 papineau",
+    "civic": "4500",
+    "street": "papineau"
+   },
+   {
+    "id": 45,
+    "in": "\u096a\u096b\u0966\u0966 papineau",
+    "civic": "4500",
+    "street": "papineau"
+   },
+   {
+    "id": 46,
+    "in": "\u0e54\u0e55\u0e50\u0e50 papineau",
+    "civic": "4500",
+    "street": "papineau"
+   },
+   {
+    "id": 47,
+    "in": "4\u03325\u03320\u03320\u0332 papineau",
+    "civic": "4500",
+    "street": "papineau"
+   },
+   {
+    "id": 48,
+    "in": "45\ufe0000 papineau",
+    "civic": "4500",
+    "street": "papineau"
+   },
+   {
+    "id": 49,
+    "in": "45\u206300 papineau",
+    "civic": "4500",
+    "street": "papineau"
+   },
+   {
+    "id": 50,
+    "in": "45\u034f00 papineau",
+    "civic": "4500",
+    "street": "papineau"
+   },
+   {
+    "id": 51,
+    "in": "45\u180e00 papineau",
+    "civic": "4500",
+    "street": "papineau"
+   },
+   {
+    "id": 52,
+    "in": "4500\u00bd papineau",
+    "civic": "4500",
+    "street": "papineau"
+   },
+   {
+    "id": 53,
+    "in": "on est sur fleury, au 12",
+    "civic": "12",
+    "street": "fleury"
+   },
+   {
+    "id": 54,
+    "in": "12 de la commune",
+    "civic": "12",
+    "street": "commune"
+   },
+   {
+    "id": 55,
+    "in": "12 fleury",
+    "civic": "12",
+    "street": "fleury"
+   },
+   {
+    "id": 56,
+    "in": "14 bellechasse",
+    "civic": "14",
+    "street": "bellechasse"
+   },
+   {
+    "id": 57,
+    "in": "14 bellechase",
+    "civic": "14",
+    "street": "bellechase"
+   },
+   {
+    "id": 58,
+    "in": "au 14 bellechase",
+    "civic": "14",
+    "street": "bellechase"
+   },
+   {
+    "id": 59,
+    "in": "c'est le 14 bellechase",
+    "civic": "14",
+    "street": "bellechase"
+   },
+   {
+    "id": 60,
+    "in": "j'habite au 14 bellechase",
+    "civic": "14",
+    "street": "bellechase"
+   },
+   {
+    "id": 61,
+    "in": "14, rue fleury",
+    "civic": "14",
+    "street": "fleury"
+   },
+   {
+    "id": 62,
+    "in": "14\n\nrue fleury",
+    "civic": "14",
+    "street": "fleury"
+   },
+   {
+    "id": 63,
+    "in": "12\u2063 rue fleury",
+    "civic": "12",
+    "street": "fleury"
+   },
+   {
+    "id": 64,
+    "in": "12\u00bd rue fleury",
+    "civic": "12",
+    "street": "fleury"
+   },
+   {
+    "id": 65,
+    "in": "Civic 2014 belechasse",
+    "civic": "2014",
+    "street": "belechasse"
+   },
+   {
+    "id": 66,
+    "in": "facture 3300 cartie",
+    "civic": "3300",
+    "street": "cartie"
+   },
+   {
+    "id": 67,
+    "in": "bon 3300 cartie",
+    "civic": "3300",
+    "street": "cartie"
+   },
+   {
+    "id": 68,
+    "in": "payé 3300 cartie",
+    "civic": "3300",
+    "street": "cartie"
+   },
+   {
+    "id": 69,
+    "in": "1985, lincoln",
+    "civic": "1985",
+    "street": "lincoln"
+   },
+   {
+    "id": 70,
+    "in": "51 45 55 12 34",
+    "phone": "5145551234"
+   },
+   {
+    "id": 71,
+    "in": "mon cell: \u0665\u0661\u0664\u2009\u0665\u0665\u0665\u2009\u0661\u0662\u0663\u0664",
+    "phone": "5145551234"
+   }
+  ],
+  "cost": [
+   {
+    "in": "Le 2015 Ford Escape de M. Roy",
+    "out": "Le 2015 Ford Escape de M. Roy"
+   },
+   {
+    "in": "2012 Mercedes C300",
+    "out": "2012 Mercedes C300"
+   },
+   {
+    "in": "Malibu 2010 de Julie",
+    "out": "Malibu [n°] de Julie"
+   },
+   {
+    "in": "2008 Ranger, 4x4",
+    "out": "[n°] Ranger, 4x4"
+   }
+  ]
  }
 }
