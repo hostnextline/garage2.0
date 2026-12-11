@@ -1,6 +1,6 @@
 /* « La journée »: a truck on the way says the trip's real arrival (« Je pars »: TomTom, else OSRM) or no time at all,
    never the plan's time said as an arrival (F10, like the map's legend); the ticket of « Ma journée » the same. */
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
 import { TruckCard } from './TruckCard';
@@ -8,7 +8,7 @@ import { ticketJob } from './select';
 import { arrivalOf } from './rules';
 import { replaceLocal } from '../../data/store';
 import { lang } from '../../lib/i18n';
-import { clock, minuteOf, today } from '../../lib/dates';
+import { clock, minuteOf, today, instantOf } from '../../lib/dates';
 import type { Job, Truck } from '../../data/types';
 import type { TruckNow } from './select';
 
@@ -71,7 +71,14 @@ describe('« Dit au client » reads what he was told', () => {
     await act(async () => { render(<TruckCard x={{ ...now(C), jobs: [C, next], next }} now={Date.now()} day={DAY} />, box); });
     return box.querySelector('[data-testid="today-truck-window"]')?.textContent ?? null;
   };
-  beforeEach(() => { replaceLocal('settings', [{ id: '1', booking: { windows_on: true } }] as never); });
+  // the garage's clock at 8 h today: a window of today that has already ended is owed to nobody (domain/jobs/told.ts), so
+  // these cases need a time before their windows — the real clock made them fail after 13 h / 17 h (fix3 F, errata 16)
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(instantOf(DAY, 8 * 60));
+    replaceLocal('settings', [{ id: '1', booking: { windows_on: true } }] as never);
+  });
+  afterEach(() => { vi.useRealTimers(); });
   it('told the window it has: « Dit au client : entre 13 h et 17 h », nothing more', async () => {
     expect(await card({ ...W, told_day: DAY, told_start: 780, told_end: 1020, told_at: '2026-11-20T10:00:00-05:00' } as Job)).toBe('Dit au client : entre 13 h et 17 h');
   });

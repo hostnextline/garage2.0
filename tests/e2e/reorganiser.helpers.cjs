@@ -95,14 +95,21 @@ async function centre(loc) {
   const b = await loc.boundingBox();
   return { x: b.x + b.width / 2, y: b.y + b.height / 2, box: b };
 }
-/** the ghost on screen (on document.body, never inside the sheet: code F8) contains that point */
+/** the ghost on screen (on document.body, never inside the sheet: code F8) contains that point — once the page has
+    handled the moves sent (fix3 F, errata 16): Chromium hands a pointermove to the page with the next animation frame, and
+    `page.mouse.move` / a DevTools touch returns before that frame; while dragging, a frame took 35–45 ms on the stack, so
+    the ghost read at once was still where the previous step had put it (« box y 484, pointer 479.9 »: one step behind,
+    verify2 B1/B2/B3). Two frames later every move sent has been handled. `before` = the box read at once (the lag, said) */
 async function ghostUnder(page, pt) {
   const g = page.getByTestId('dayorder-ghost');
   if (!(await g.count())) return { ok: false, why: 'no ghost' };
+  const before = await g.boundingBox();
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(null)))));
+  if (!(await g.count())) return { ok: false, why: 'no ghost after a frame' };
   const b = await g.boundingBox();
   const parent = await g.evaluate((el) => el.parentElement === document.body);
   const ok = !!b && pt.x >= b.x && pt.x <= b.x + b.width && pt.y >= b.y && pt.y <= b.y + b.height;
-  return { ok: ok && parent, box: b, parent, pt };
+  return { ok: ok && parent, box: b, parent, pt, before: before && { x: before.x, y: before.y } };
 }
 /** a drag with the mouse, the way a person does it: press on `from` (the grip or the row's main button), move a little,
     move to `to` in steps (`where`: 'top' = above its middle, 'bottom' = below, 'centre'), let go. Answers what the ghost

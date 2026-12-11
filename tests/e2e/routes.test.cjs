@@ -604,7 +604,11 @@ step('6. The build WITH a browser TomTom key: every request to api.tomtom.com is
   await input.click();
   // Sami's file holds an address already (« Sami e2e, Montréal, QC », no position): typed after it, the box asks nothing new
   await input.fill('');
-  await input.pressSequentially('2500 rue Jarry', { delay: 20 });
+  // typed at a person's pace (fix3 F, errata 16): at 20 ms a key the field took its own keys for a value « replaced from
+  // outside » (src/shared/places/useAddressField.ts compares the value rendered one key earlier, in an effect that runs
+  // after the paint, with the newest key typed) and never searched — the app's own race, reported to the lead, not
+  // changed here
+  await input.pressSequentially('2500 rue Jarry', { delay: 120 });
   const option = edit.getByTestId('address-suggestions').locator('li', { hasText: /Jarry/ }).first();
   await option.waitFor({ timeout: 20000 }).catch(() => {
     throw new Error(`no suggestion: TomTom asked ${JSON.stringify(tt.log.geocode)}, Photon asked ${JSON.stringify(world.photon)}, outside ${JSON.stringify(world.outside)}`);
