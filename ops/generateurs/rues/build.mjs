@@ -8,6 +8,12 @@
 //                                                    at a time), then the file
 //   node ops/generateurs/rues/build.mjs --raw <csv>  the same from a saved answer (tab-separated « highway <TAB> name »)
 //   OUT=<file> …                                     write there instead
+//   … --shorter-ok                                   a person said a list with FEWER names than the file may be written
+//
+// It never writes a cut list (ERRATA-v2 18, verify3): the WHOLE answer is searched for Overpass' error markers (« runtime
+// error », « runtime remark », « timed out », « out of memory », an HTML or XML page…) and every line must be « highway
+// <TAB> name »; fewer than MIN_NAMES (15 000) names, or fewer than the file already holds (without --shorter-ok) → the
+// file is not touched and the script fails.
 //
 // The query asks only names and road kinds (no position, no person): `[out:csv(highway,name;false)]`. The ways kept are the
 // roads people live on (residential … trunk, service, pedestrian, the links, a street being built); footways, cycleways,
@@ -88,12 +94,37 @@ export function namesOf(csv) {
   return [...out].sort();
 }
 
+/** the fewest names a whole answer gives (16 918 on 2026-12-10): fewer = a cut answer, never written */
+export const MIN_NAMES = 15_000;
+/** Overpass' ways of saying it stopped, anywhere in the answer (a CSV answer carries its error as a line, often at the END) */
+const ERROR_MARK = /runtime (?:error|remark)|timed out|time-?out|out of memory|rate_limited|too many requests|<html|<\?xml|<remark|<osm[ >]|"remark"/i;
+/** throws when the answer is not a whole « highway <TAB> name » list */
+export function checkAnswer(text) {
+  const m = ERROR_MARK.exec(text);
+  if (m) throw new Error(`the Overpass answer holds an error marker « ${text.slice(Math.max(0, m.index - 20), m.index + 80).replace(/\s+/g, ' ')} »`);
+  const bad = text.split('\n').filter((l) => l.trim() && l.split('\t').length !== 2);
+  if (bad.length) throw new Error(`the Overpass answer has ${bad.length} line(s) that are not « highway <TAB> name », the first: « ${bad[0].slice(0, 120)} »`);
+}
+/** how many names the file already holds (null: no file) */
+function namesNow(file) {
+  let s;
+  try { s = readFileSync(file, 'utf8'); } catch { return null; }
+  const at = s.indexOf('REGION_STREETS = `');
+  return at < 0 ? null : s.slice(at + 'REGION_STREETS = `'.length, s.lastIndexOf('`')).split('\n').filter(Boolean).length;
+}
+/** throws when the list must not be written: fewer than MIN_NAMES, or fewer than the file holds (unless `shorterOk`) */
+export function guard(count, now, shorterOk = false) {
+  if (count < MIN_NAMES) throw new Error(`${count} names, fewer than ${MIN_NAMES}: the answer was cut, nothing written`);
+  if (now != null && count < now && !shorterOk) throw new Error(`${count} names, fewer than the ${now} of the file: nothing written (--shorter-ok if a person checked it)`);
+}
+
 async function overpass(box) {
   const q = `[out:csv(highway,name;false)][timeout:180];way[highway][name](${box.join(',')});out tags;`;
   const r = await fetch(OVERPASS, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'user-agent': 'street-list-builder/1.0' },
     body: 'data=' + encodeURIComponent(q), signal: AbortSignal.timeout(400_000) });
   const text = await r.text();
-  if (!r.ok || /runtime error|timed out/i.test(text.slice(0, 2000))) throw new Error(`overpass ${r.status}: ${text.slice(0, 200)}`);
+  if (!r.ok) throw new Error(`overpass ${r.status}: ${text.slice(0, 200)}`);
+  checkAnswer(text);
   return text;
 }
 /** one query; when it fails, the box in four, ONE query at a time (Overpass' usage rules: no parallel requests) */
@@ -114,14 +145,17 @@ async function fetchAll() {
 async function main() {
   const i = process.argv.indexOf('--raw');
   const csv = i > 0 ? readFileSync(process.argv[i + 1], 'utf8') : await fetchAll();
+  checkAnswer(csv);
   const names = namesOf(csv);
-  const day = new Date().toISOString().slice(0, 10);
+  guard(names.length, namesNow(OUT), process.argv.includes('--shorter-ok'));
+  const day = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Toronto' });
+  const from = i > 0 ? 'a saved Overpass answer' : 'the Overpass API';
   for (const n of names) if (/[`$\\]/.test(n)) throw new Error(`unexpected character in ${n}`);
   const head = [
     '// Les noms de rues de la région (Montréal, Laval, Longueuil, Rive-Sud, Rive-Nord, Vaudreuil, Saint-Jean; latitude 45.0 à 46.0,',
     '// longitude −74.6 à −72.8): la troisième couche de la confidentialité de Muse (contrat §12, errata 13, scrub.ts `setRegionStreets`).',
     "// © les contributeurs d'OpenStreetMap — données sous licence ODbL 1.0 (https://www.openstreetmap.org/copyright).",
-    `// Built ${day} by ops/generateurs/rues/build.mjs from the Overpass API (${names.length} names): never edit by hand, run the`,
+    `// Built ${day} by ops/generateurs/rues/build.mjs from ${from} (${names.length} names): never edit by hand, run the`,
     '// script again. One name a line, folded: lower case, no accent, no street type, no « de / du / des / d\' / de la », no direction,',
     '// « st / ste » = « saint / sainte », a dash = a space; « de X » / « du X » of one word also glued (« delorimier »).'
   ];
@@ -129,4 +163,6 @@ async function main() {
   console.log(`${names.length} names → ${OUT}`);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) await main();
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  try { await main(); } catch (e) { console.error(String(e?.message ?? e)); process.exit(1); }
+}

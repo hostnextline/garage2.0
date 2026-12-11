@@ -1,7 +1,7 @@
 // Les noms de rues de la région (Montréal, Laval, Longueuil, Rive-Sud, Rive-Nord, Vaudreuil, Saint-Jean; latitude 45.0 à 46.0,
 // longitude −74.6 à −72.8): la troisième couche de la confidentialité de Muse (contrat §12, errata 13, scrub.ts `setRegionStreets`).
 // © les contributeurs d'OpenStreetMap — données sous licence ODbL 1.0 (https://www.openstreetmap.org/copyright).
-// Built 2026-12-11 by ops/generateurs/rues/build.mjs from the Overpass API (16948 names): never edit by hand, run the
+// Built 2026-12-10 by ops/generateurs/rues/build.mjs from a saved Overpass answer (16948 names): never edit by hand, run the
 // script again. One name a line, folded: lower case, no accent, no street type, no « de / du / des / d' / de la », no direction,
 // « st / ste » = « saint / sainte », a dash = a space; « de X » / « du X » of one word also glued (« delorimier »).
 export const REGION_STREETS = `
