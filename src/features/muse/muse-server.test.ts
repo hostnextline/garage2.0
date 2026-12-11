@@ -301,7 +301,8 @@ describe('the scrub (scrub.ts, §7.0, §12) on real texts of the app: tests/fixt
       expect(setKnownStreets(['1200, avenue Papineau, Montréal, QC H2K 4J1', null, '', 'Montréal'])).toBe(1);
       expect(scrubText(text)).toBe('Marc [adresse], puis [adresse], puis [adresse]');
       setKnownStreets([]);
-      expect(scrubText('Marc 4500 papineau')).toBe('Marc 4500 papineau');
+      // the street layers alone do not know it; the fourth layer (ERRATA 18, the backstop) still takes its number
+      expect(scrubText('Marc 4500 papineau')).toBe('Marc [n°] papineau');
     } finally { setRegionStreets(REGION_STREETS); }
   });
   it('the street of a file\'s address: no number, type, « de / du / de la », direction, unit, town; « St » is « Saint »', () => {
@@ -312,8 +313,13 @@ describe('the scrub (scrub.ts, §7.0, §12) on real texts of the app: tests/fixt
     expect(streetCore('2 place d’Youville')).toEqual(['youville']);
     expect(streetCore('1401 Saint-Denis Street West')).toEqual(['saint', 'denis']);
     expect(streetCore('1234 rue de l’Église app 4')).toEqual(['eglise']);
-    // no street in it: a town alone, a numbered route, a month, a make, a word too short
-    for (const a of ['Montréal', 'Laval, QC', '245 route 132', '12 rue Décembre', '9 rue Honda', '3 rue AB', '', '   ']) expect(streetCore(a), a).toBeNull();
+    // no street in it: a town alone, a numbered route, a month, a word too short
+    for (const a of ['Montréal', 'Laval, QC', '245 route 132', '12 rue Décembre', '3 rue AB', '', '   ']) expect(streetCore(a), a).toBeNull();
+    // a make that is a street of our files counts (« avenue Lincoln »: ERRATA 18, A2; « 2012 Lincoln » stays a car when read
+    // bare), and so does a name whose first word is a small word (« rue Notre-Dame », « boulevard Le Corbusier »: A1)
+    expect(streetCore('1650 avenue Lincoln, Montréal')).toEqual(['lincoln']);
+    expect(streetCore('3550 rue Notre-Dame Ouest, Montréal')).toEqual(['notre', 'dame']);
+    expect(streetCore('1600 boulevard Le Corbusier, Laval')).toEqual(['le', 'corbusier']);
   });
   it('the reader is one character for one (a span found in the folded text is the same span in the text)', () => {
     const s = 'Ça’s ÉCOLE – Côte‐des‑Neiges 4500 ŒIL 🚗 ﬁn';

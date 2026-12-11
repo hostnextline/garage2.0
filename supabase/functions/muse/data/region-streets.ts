@@ -1,7 +1,7 @@
 // Les noms de rues de la région (Montréal, Laval, Longueuil, Rive-Sud, Rive-Nord, Vaudreuil, Saint-Jean; latitude 45.0 à 46.0,
 // longitude −74.6 à −72.8): la troisième couche de la confidentialité de Muse (contrat §12, errata 13, scrub.ts `setRegionStreets`).
 // © les contributeurs d'OpenStreetMap — données sous licence ODbL 1.0 (https://www.openstreetmap.org/copyright).
-// Built 2026-12-10 by ops/generateurs/rues/build.mjs from the Overpass API (16918 names): never edit by hand, run the
+// Built 2026-12-11 by ops/generateurs/rues/build.mjs from the Overpass API (16948 names): never edit by hand, run the
 // script again. One name a line, folded: lower case, no accent, no street type, no « de / du / des / d' / de la », no direction,
 // « st / ste » = « saint / sainte », a dash = a space; « de X » / « du X » of one word also glued (« delorimier »).
 export const REGION_STREETS = `
@@ -585,6 +585,7 @@ allan point
 allancroft
 allanic
 allard
+allee
 allee du golf
 allen
 allenbrooke
@@ -2617,7 +2618,9 @@ carpentier
 carpiquet
 carr
 carr front
+carre
 carreau
+carrefour
 carrel
 carriage
 carrie derick
@@ -3235,6 +3238,7 @@ cinq
 cinquante quatre
 cinquantenaire
 circe
+circle
 cirier
 cirque
 citadel
@@ -3651,6 +3655,7 @@ cosmos
 cossette
 costa rica
 costain
+cote
 cote bissonnette
 cote boisee
 cote cachee
@@ -3746,6 +3751,7 @@ courseulles
 courseulles sur mer
 coursier
 coursol
+court
 court gables
 court laurier
 court mackenzie
@@ -3795,6 +3801,7 @@ cremazie
 crepeau
 crepin
 crepuscule
+crescent
 cresse
 cresson
 cressy
@@ -3820,6 +3827,7 @@ crocus
 croisee
 croisetiere
 croisille
+croissant
 croissant de lune
 croissant du
 croissant du bourg
@@ -5509,6 +5517,7 @@ dolnor
 dolomites
 dolores
 dom bellot
+domaine
 domaine astral
 domaine bastien
 domaine beaux lieux
@@ -5786,6 +5795,8 @@ ducarmel
 ducaroubier
 ducarouge
 ducaroussel
+ducarre
+ducarrefour
 ducarrousel
 ducaryer
 ducas
@@ -5919,6 +5930,7 @@ ducreusot
 ducriquet
 ducristal
 ducrochet
+ducroissant
 ducs
 ducuivre
 ducumberland
@@ -5945,6 +5957,7 @@ dudiamant
 dudiplomate
 dudix
 dudocteur
+dudomaine
 dudominion
 dudoral
 dudorset
@@ -6044,6 +6057,7 @@ dujabot
 dujade
 dujalon
 dujamboree
+dujardin
 dujarie
 dujasmin
 dujavelot
@@ -6244,6 +6258,7 @@ duparchemin
 duparcours
 duparthenon
 dupas
+dupassage
 dupassant
 dupasserin
 dupatrimoine
@@ -6323,6 +6338,7 @@ dupuis
 dupuit
 dupuits
 dupuy
+duquai
 duquarante
 duquartier
 duquartz
@@ -6409,6 +6425,7 @@ dusemeur
 dusemillon
 duseminaire
 dusenateur
+dusentier
 dusepale
 dusextant
 dushannon
@@ -6913,6 +6930,7 @@ escrime
 escuminac
 espace
 esperance
+esplanade
 espoir
 essex
 estacade
@@ -8229,6 +8247,7 @@ grou
 grouard
 groulx
 grouse
+grove
 grovehill
 gruchy
 gruyeres
@@ -9107,11 +9126,13 @@ janson
 janssen
 janssens
 janvier
+jardin
 jardin artcad
 jardin des hirondelles
 jardin des tourelles
 jardine
 jardiniers
+jardins
 jardins de l aurore
 jardins sainte dorothee
 jared
@@ -12892,6 +12913,7 @@ paradis
 paragon
 paramount
 parant
+parc
 parc angrignon
 parc bellevue
 parc burgoyne
@@ -12936,6 +12958,7 @@ parisien
 parisot
 parissi
 parizeau
+park
 park ridge
 park stanley
 parkdale
@@ -12950,6 +12973,7 @@ parkman
 parkside
 parkview
 parkville
+parkway
 parme
 parmentier
 parnasse
@@ -12973,6 +12997,7 @@ pasold
 pasquier
 pasquini
 passade
+passage
 passant
 passants
 passe
@@ -13926,6 +13951,7 @@ prive bertrand
 prizeau
 proctor
 progres
+promenade
 promenade du lac
 promenades
 promontoire
@@ -13968,6 +13994,7 @@ pygargues
 pyke
 pyramid
 pyrenees
+quai
 quai de l horloge
 quai king edward
 quais
@@ -14070,6 +14097,7 @@ randall
 randill
 randonnai
 randonnee
+rang
 rang saint andre
 rang saint georges
 ranger
@@ -15280,6 +15308,7 @@ senneterre
 senneville
 sentenne
 sentennes
+sentier
 sentier de l ours
 sentier de la foret
 sentier de la taniere
@@ -15857,6 +15886,7 @@ terra nova
 terrace africa
 terrace glendale
 terrapin
+terrasse
 terrasse boucher
 terrasse cyr
 terrasse drouin

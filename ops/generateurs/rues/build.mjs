@@ -49,6 +49,7 @@ const PREFIX = set('de du des d l');
 /** the street's name as the scrub matches it, or null (nothing left, a number, fewer than 3 letters) */
 export function core(name) {
   let w = words(name);
+  const n0 = w.length;
   // « Rue du Parc » → « du parc »; « Cul-de-sac des Pins »: the three words of the type
   if (w[0] === 'cul' && w[1] === 'de' && w[2] === 'sac') w = w.slice(3);
   else if (w[0] === 'rond' && w[1] === 'point') w = w.slice(2);
@@ -57,13 +58,16 @@ export function core(name) {
   if (w.length > 1 && DIRECTION.has(w[w.length - 1])) w = w.slice(0, -1);
   if (w.length > 1 && EN_TYPE.has(w[w.length - 1])) w = w.slice(0, -1);
   if (w.length > 1 && DIRECTION.has(w[w.length - 1])) w = w.slice(0, -1);
+  // a type, a direction or « de / du » taken off: what is left is the street's OWN name, even a word that is also a type
+  // (« avenue du Parc » → « parc », « Park Avenue » → « park », « rue de la Promenade », « chemin du Domaine »: ERRATA 18, A5)
+  const typed = w.length < n0;
   w = w.map((x) => (x === 'st' ? 'saint' : x === 'ste' ? 'sainte' : x));
   // « de la », « de l' », « du », « des », « d' », « l' »
   let glue = null;
   if (w[0] === 'de' && (w[1] === 'la' || w[1] === 'l') && w.length > 2) w = w.slice(2);
   else if (PREFIX.has(w[0]) && w.length > 1) { glue = w[0] === 'de' || w[0] === 'du' ? w[0] : null; w = w.slice(1); }
   if (!w.length || w.every((x) => /^\d/.test(x)) || (w.join('').match(/\p{L}/gu) ?? []).length < 3) return null;
-  if (w.length === 1 && (DIRECTION.has(w[0]) || FR_TYPE.has(w[0]) || EN_TYPE.has(w[0]))) return null;
+  if (w.length === 1 && (DIRECTION.has(w[0]) || (!typed && !glue && (FR_TYPE.has(w[0]) || EN_TYPE.has(w[0]))))) return null;
   return { name: w.join(' '), glued: glue && w.length === 1 ? glue + w[0] : null };
 }
 

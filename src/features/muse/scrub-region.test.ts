@@ -59,9 +59,11 @@ describe('with the region\'s list (as on the server)', () => {
   it('the deny list: a make, a model, a brand, a unit, a shop word or a town counted is no street without its type', () => {
     for (const s of ['Il conduit un 1500 Silverado 2017', 'On a fait 12 Civic et 14 Corolla', '2 Ranger et 1 Explorer', 'jantes 18 Pirelli Scorpion',
       '2 Golf et 1 Jetta', '4 Cooper CS5', '3 Laval et 2 Longueuil', '2 Tremblay et 1 Gagnon', 'Le Malibu 2018 de Julie', '120 de main d’oeuvre',
-      'connecteur 4 pins', 'J’ai fait 2 Saint-Laurent', 'Déjà venu chez nous : 1 visite']) {
+      'connecteur 4 pins', 'J’ai fait 2 Saint-Laurent et 1 Anjou', 'Déjà venu chez nous : 1 visite']) {
       expect(scrubText(s), s).toBe(s);
     }
+    // ERRATA 18, A4: a 1- or 2-digit civic number before a listed street is an address (a count only in a list of counts)
+    expect(scrubText('J’ai fait 2 Saint-Laurent')).toBe(`J’ai fait ${A}`);
     // with its type, or 3 digits for a town, it is one
     expect(scrubText('12 rue Ranger')).toBe(A);
     expect(scrubText('350 Laval, app 2')).toBe(A);
@@ -72,8 +74,12 @@ describe('with the region\'s list (as on the server)', () => {
     expect(phrases.length).toBeGreaterThanOrEqual(150);
     const changed = phrases.filter((p) => scrubText(p) !== p).map((p) => `${p} → ${scrubText(p)}`);
     expect(changed.length / phrases.length, changed.join('\n')).toBeLessThanOrEqual(0.03);
-    // measured at fix3: 0 of 215
-    expect(changed).toEqual([]);
+    // measured at fix3: 0 of 215; fix4 (255 with verify3's 40): the two left on purpose — « client 6789 st-hubert » is an
+    // address (verify3 f2), so « Client 3307 Lapointe » goes too; a fleet's « unité 14 » reads like an apartment's
+    expect(changed).toEqual([
+      'Flotte Sauvageau : unité 14, vidange faite à 182 000 km → Flotte Sauvageau : [adresse], vidange faite à 182 000 km',
+      'Client 3307 Lapointe : rappel huile → Client [adresse] : rappel huile'
+    ]);
   });
   it('the card\'s address box reads the same streets (words.ts → addressSpans)', () => {
     expect(addressWords(["prendre l'auto 2875 beaubien puis revenir"])).toBe('2875 beaubien');

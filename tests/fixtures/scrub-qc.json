@@ -387,9 +387,9 @@
       "out": "le 17 Décembre, at 10 AM, vers 10 Heures, Batterie 650 CCA"
     },
     {
-      "why": "keep: an invoice’s or a job’s number before a name",
+      "why": "an invoice’s number before a name stays; a number after « rendez-vous » goes through the street list (ERRATA-v2 18, A3: « rdv demain 10h 2250 rachel »), and « Jean » is a street of the region: when in doubt, scrub",
       "in": "facture 1234 Julie Tremblay, Rendez-vous 1234 Jean",
-      "out": "facture 1234 Julie Tremblay, Rendez-vous 1234 Jean"
+      "out": "facture 1234 Julie Tremblay, Rendez-vous [adresse]"
     },
     {
       "why": "keep: « au » before a date or other words",
@@ -1280,6 +1280,533 @@
       "why": "keep: verify2 k20, shop talk (fix3 A)",
       "in": "Il reste 450 Ouest à faire ce soir, 30 Nord demain",
       "out": "Il reste 450 Ouest à faire ce soir, 30 Nord demain"
+    },
+    {
+      "why": "verify3 f1 (L, Montréal), ERRATA 18",
+      "in": "pickup 3550 notre-dame ouest demain matin",
+      "out": "pickup [adresse] demain matin",
+      "leak": [
+        "notre-dame"
+      ]
+    },
+    {
+      "why": "verify3 f2 (L, Montréal), ERRATA 18",
+      "in": "client 6789 st-hubert, sonner 2 fois",
+      "out": "client [adresse], sonner 2 fois",
+      "leak": [
+        "st-hubert"
+      ]
+    },
+    {
+      "why": "verify3 f3 (L, Montréal), ERRATA 18",
+      "in": "aller 4125 saint-andré après dîner",
+      "out": "aller [adresse] après dîner",
+      "leak": [
+        "saint-andré"
+      ]
+    },
+    {
+      "why": "verify3 f4 (L, Montréal), ERRATA 18",
+      "in": "5160 decarie, entrée côté ruelle",
+      "out": "[adresse], entrée côté ruelle",
+      "leak": [
+        "decarie"
+      ]
+    },
+    {
+      "why": "verify3 f5 (L, Saint-Léonard), ERRATA 18",
+      "in": "7400 lacordaire en face du parc",
+      "out": "[adresse] en face du parc",
+      "leak": [
+        "lacordaire"
+      ]
+    },
+    {
+      "why": "verify3 f6 (L, Montréal (numbered)), ERRATA 18",
+      "in": "1250 4e avenue rosemont",
+      "out": "[adresse] rosemont",
+      "leak": [
+        "4e avenue"
+      ]
+    },
+    {
+      "why": "verify3 f7 (L, Montréal (English)), ERRATA 18",
+      "in": "4600 park 2e etage",
+      "out": "[adresse] 2e etage",
+      "leak": [
+        "4600 park"
+      ]
+    },
+    {
+      "why": "verify3 f8 (L, Montréal (English)), ERRATA 18",
+      "in": "4785 van horne",
+      "out": "[adresse]",
+      "leak": [
+        "van horne"
+      ]
+    },
+    {
+      "why": "verify3 f9 (L, Montréal (English)), ERRATA 18",
+      "in": "5490 queen-mary",
+      "out": "[adresse]",
+      "leak": [
+        "queen-mary"
+      ]
+    },
+    {
+      "why": "verify3 f10 (L, Laval), ERRATA 18",
+      "in": "1600 le corbusier",
+      "out": "[adresse]",
+      "leak": [
+        "corbusier"
+      ]
+    },
+    {
+      "why": "verify3 f11 (L, Laval), ERRATA 18",
+      "in": "3850 samson",
+      "out": "[adresse]",
+      "leak": [
+        "samson"
+      ]
+    },
+    {
+      "why": "verify3 f12 (L, Laval (direction)), ERRATA 18",
+      "in": "455 cartier ouest",
+      "out": "[adresse]",
+      "leak": [
+        "cartier"
+      ]
+    },
+    {
+      "why": "verify3 f13 (L, Longueuil), ERRATA 18",
+      "in": "1590 roland-therrien",
+      "out": "[adresse]",
+      "leak": [
+        "roland-therrien"
+      ]
+    },
+    {
+      "why": "verify3 f14 (L, Longueuil (direction)), ERRATA 18",
+      "in": "855 curé-poirier est",
+      "out": "[adresse]",
+      "leak": [
+        "curé-poirier"
+      ]
+    },
+    {
+      "why": "verify3 f15 (L, Brossard), ERRATA 18",
+      "in": "6000 rome",
+      "out": "[adresse]",
+      "leak": [
+        "6000 rome"
+      ]
+    },
+    {
+      "why": "verify3 f16 (L, Brossard), ERRATA 18",
+      "in": "3200 lapinière",
+      "out": "[adresse]",
+      "leak": [
+        "lapinière"
+      ]
+    },
+    {
+      "why": "verify3 f17 (L, Terrebonne), ERRATA 18",
+      "in": "1255 st-louis",
+      "out": "[adresse]",
+      "leak": [
+        "st-louis"
+      ]
+    },
+    {
+      "why": "verify3 f18 (L, Terrebonne), ERRATA 18",
+      "in": "3401 gascon",
+      "out": "[adresse]",
+      "leak": [
+        "gascon"
+      ]
+    },
+    {
+      "why": "verify3 f19 (L, Repentigny), ERRATA 18",
+      "in": "155 notre-dame",
+      "out": "[adresse]",
+      "leak": [
+        "notre-dame"
+      ]
+    },
+    {
+      "why": "verify3 f20 (L, Repentigny), ERRATA 18",
+      "in": "435 brien",
+      "out": "[adresse]",
+      "leak": [
+        "brien"
+      ]
+    },
+    {
+      "why": "verify3 f21 (L, Vaudreuil-Dorion), ERRATA 18",
+      "in": "400 harwood",
+      "out": "[adresse]",
+      "leak": [
+        "harwood"
+      ]
+    },
+    {
+      "why": "verify3 f22 (L, Vaudreuil-Dorion), ERRATA 18",
+      "in": "505 st-charles",
+      "out": "[adresse]",
+      "leak": [
+        "st-charles"
+      ]
+    },
+    {
+      "why": "verify3 f23 (L, Châteauguay), ERRATA 18",
+      "in": "235 st-jean-baptiste",
+      "out": "[adresse]",
+      "leak": [
+        "st-jean-baptiste"
+      ]
+    },
+    {
+      "why": "verify3 f24 (L, Châteauguay (English)), ERRATA 18",
+      "in": "245 maple",
+      "out": "[adresse]",
+      "leak": [
+        "245 maple"
+      ]
+    },
+    {
+      "why": "verify3 f25 (L, Saint-Jean-sur-Richelieu), ERRATA 18",
+      "in": "360 pierre-caisse",
+      "out": "[adresse]",
+      "leak": [
+        "pierre-caisse"
+      ]
+    },
+    {
+      "why": "verify3 f26 (L, Saint-Jean-sur-Richelieu), ERRATA 18",
+      "in": "750 champlain",
+      "out": "[adresse]",
+      "leak": [
+        "750 champlain"
+      ]
+    },
+    {
+      "why": "verify3 f27 (L, Pointe-aux-Trembles (numbered, English)), ERRATA 18",
+      "in": "350 1st avenue",
+      "out": "[adresse]",
+      "leak": [
+        "1st avenue"
+      ]
+    },
+    {
+      "why": "verify3 f28 (L, Montréal (direction)), ERRATA 18",
+      "in": "5850 jean-talon est",
+      "out": "[adresse]",
+      "leak": [
+        "jean-talon"
+      ]
+    },
+    {
+      "why": "verify3 f29 (L, Montréal), ERRATA 18",
+      "in": "2100 la fontaine",
+      "out": "[adresse]",
+      "leak": [
+        "la fontaine"
+      ]
+    },
+    {
+      "why": "verify3 f30 (L, Outremont (2 digits)), ERRATA 18",
+      "in": "88 querbes",
+      "out": "[adresse]",
+      "leak": [
+        "querbes"
+      ]
+    },
+    {
+      "why": "verify3 f31 (L, Montréal (a make's name)), ERRATA 18",
+      "in": "1650 lincoln",
+      "out": "[adresse]",
+      "leak": [
+        "1650 lincoln"
+      ]
+    },
+    {
+      "why": "verify3 f32 (L, Montréal (2 digits, st + space)), ERRATA 18",
+      "in": "45 ste catherine",
+      "out": "[adresse]",
+      "leak": [
+        "ste catherine"
+      ]
+    },
+    {
+      "why": "verify3 f33 (O, Châteauguay), ERRATA 18",
+      "in": "J'HABITE AU 2250 BOUL INDUSTRIEL, CHATEAUGUAY J6J 4Z2",
+      "out": "J'HABITE AU [adresse], CHATEAUGUAY [code postal]",
+      "leak": [
+        "INDUSTRIEL",
+        "J6J"
+      ]
+    },
+    {
+      "why": "verify3 f34 (O, Outremont), ERRATA 18",
+      "in": "Mon adresse c'est le 1234 Av Bloomfield app 6, Outremont",
+      "out": "Mon adresse c'est le [adresse], Outremont",
+      "leak": [
+        "Bloomfield",
+        "app 6"
+      ]
+    },
+    {
+      "why": "verify3 f35 (O, Saint-Laurent), ERRATA 18",
+      "in": "Venez au 3300 Côte-Vertu Ouest, Saint-Laurent h4r2b7",
+      "out": "Venez au [adresse], Saint-Laurent [code postal]",
+      "leak": [
+        "Côte-Vertu",
+        "h4r2b7"
+      ]
+    },
+    {
+      "why": "verify3 f36 (O, Montréal (two lines)), ERRATA 18",
+      "in": "adresse:\n1185\nst-hubert",
+      "out": "adresse:\n[adresse]",
+      "leak": [
+        "st-hubert"
+      ]
+    },
+    {
+      "why": "verify3 f37 (O, Montréal (two lines, type no period)), ERRATA 18",
+      "in": "7500 boul\nSaint-Michel",
+      "out": "[adresse]",
+      "leak": [
+        "Saint-Michel"
+      ]
+    },
+    {
+      "why": "verify3 f38 (O, Montréal (SMS)), ERRATA 18",
+      "in": "jsuis rendu au 2020 rue de la visitation app 4 h2l3c7",
+      "out": "jsuis rendu au [adresse] [code postal]",
+      "leak": [
+        "visitation",
+        "app 4",
+        "h2l3c7"
+      ]
+    },
+    {
+      "why": "verify3 f39 (O, Montréal (long sentence)), ERRATA 18",
+      "in": "Bonjour, je voulais savoir si vous pouviez passer jeudi pour mes pneus d'hiver, je vais être chez ma blonde au 8150 rue Saint-Denis toute la journée, merci beaucoup!",
+      "out": "Bonjour, je voulais savoir si vous pouviez passer jeudi pour mes pneus d'hiver, je vais être chez ma blonde au [adresse] toute la journée, merci beaucoup!",
+      "leak": [
+        "Saint-Denis"
+      ]
+    },
+    {
+      "why": "verify3 f40 (O, Montréal (English, unit first)), ERRATA 18",
+      "in": "Unit 305, 3460 Simpson St, Montreal H3G 2J4",
+      "out": "[adresse], [adresse], Montreal [code postal]",
+      "leak": [
+        "Unit 305",
+        "Simpson",
+        "H3G"
+      ]
+    },
+    {
+      "why": "verify3 f41 (O, (postal codes oddly spaced)), ERRATA 18",
+      "in": "code postal : H 7 N - 5 H 9, j4w   3m5, H7N  -  5H9",
+      "out": "code postal : [code postal], [code postal], [code postal]",
+      "leak": [
+        "H 7 N - 5 H 9",
+        "j4w   3m5",
+        "H7N  -  5H9"
+      ]
+    },
+    {
+      "why": "verify3 f42 (O, Montréal (ALL CAPS, unit)), ERRATA 18",
+      "in": "Adresse de facturation: 900 BOUL RENE-LEVESQUE O, BUREAU 1800",
+      "out": "Adresse de facturation: [adresse]",
+      "leak": [
+        "RENE-LEVESQUE",
+        "BUREAU 1800"
+      ]
+    },
+    {
+      "why": "verify3 f43 (O, Verdun (two lines)), ERRATA 18",
+      "in": "1890 rue Galt\nVerdun QC H4G 2R9",
+      "out": "[adresse]\nVerdun QC [code postal]",
+      "leak": [
+        "Galt",
+        "H4G"
+      ]
+    },
+    {
+      "why": "verify3 f44 (O, Montréal (unit-civic)), ERRATA 18",
+      "in": "La cliente est au 3-2150 rue Bélanger",
+      "out": "La cliente est au [adresse]",
+      "leak": [
+        "3-2150",
+        "Bélanger"
+      ]
+    },
+    {
+      "why": "verify3 f45 (O, Montréal (shop note, rdv + time)), ERRATA 18",
+      "in": "rdv demain 10h 2250 rachel",
+      "out": "rdv demain 10h [adresse]",
+      "leak": [
+        "2250 rachel"
+      ]
+    },
+    {
+      "why": "verify3 f46 (O, Montréal (shop note, job)), ERRATA 18",
+      "in": "job 2830 masson a 10h",
+      "out": "job [adresse] a 10h",
+      "leak": [
+        "masson"
+      ]
+    },
+    {
+      "why": "verify3 f47 (O, Lachine (capitalised)), ERRATA 18",
+      "in": "3550 Notre-Dame Ouest, Lachine",
+      "out": "[adresse], Lachine",
+      "leak": [
+        "Notre-Dame"
+      ]
+    },
+    {
+      "why": "verify3 f48 (O, Montréal (ALL CAPS, unit, postal)), ERRATA 18",
+      "in": "SVP VENIR AU 2785 JEAN-TALON EST APP 5 H2A 1V1",
+      "out": "SVP VENIR AU [adresse] [code postal]",
+      "leak": [
+        "JEAN-TALON",
+        "APP 5",
+        "H2A"
+      ]
+    },
+    {
+      "why": "verify3 f49 (O, Montréal (English, a make's name)), ERRATA 18",
+      "in": "I'm at 2000 Lincoln, apt 7",
+      "out": "I'm at [adresse]",
+      "leak": [
+        "2000 Lincoln",
+        "apt 7"
+      ]
+    },
+    {
+      "why": "verify3 f50 (O, Rosemont (SMS)), ERRATA 18",
+      "in": "slt c moi, chu au 6845 av christophe-colomb, sonne 2x",
+      "out": "slt c moi, chu au [adresse], sonne 2x",
+      "leak": [
+        "christophe-colomb"
+      ]
+    },
+    {
+      "why": "verify3 on file d1, ERRATA 18 (A1, A2, A4, A5)",
+      "in": "3550 Notre-Dame Ouest",
+      "out": "[adresse]",
+      "leak": [
+        "Notre-Dame"
+      ],
+      "known": [
+        "3550 rue Notre-Dame Ouest, Montréal",
+        "1650 avenue Lincoln, Montréal",
+        "88 avenue Querbes, Outremont",
+        "4600 avenue du Parc, Montréal",
+        "2250 rue Rachel Est, Montréal",
+        "1600 boulevard Le Corbusier, Laval"
+      ]
+    },
+    {
+      "why": "verify3 on file d2, ERRATA 18 (A1, A2, A4, A5)",
+      "in": "j'habite au 3550 notre-dame o",
+      "out": "j'habite au [adresse]",
+      "leak": [
+        "notre-dame"
+      ],
+      "known": [
+        "3550 rue Notre-Dame Ouest, Montréal",
+        "1650 avenue Lincoln, Montréal",
+        "88 avenue Querbes, Outremont",
+        "4600 avenue du Parc, Montréal",
+        "2250 rue Rachel Est, Montréal",
+        "1600 boulevard Le Corbusier, Laval"
+      ]
+    },
+    {
+      "why": "verify3 on file d3, ERRATA 18 (A1, A2, A4, A5)",
+      "in": "1650 lincoln",
+      "out": "[adresse]",
+      "leak": [
+        "1650 lincoln"
+      ],
+      "known": [
+        "3550 rue Notre-Dame Ouest, Montréal",
+        "1650 avenue Lincoln, Montréal",
+        "88 avenue Querbes, Outremont",
+        "4600 avenue du Parc, Montréal",
+        "2250 rue Rachel Est, Montréal",
+        "1600 boulevard Le Corbusier, Laval"
+      ]
+    },
+    {
+      "why": "verify3 on file d4, ERRATA 18 (A1, A2, A4, A5)",
+      "in": "88 querbes",
+      "out": "[adresse]",
+      "leak": [
+        "querbes"
+      ],
+      "known": [
+        "3550 rue Notre-Dame Ouest, Montréal",
+        "1650 avenue Lincoln, Montréal",
+        "88 avenue Querbes, Outremont",
+        "4600 avenue du Parc, Montréal",
+        "2250 rue Rachel Est, Montréal",
+        "1600 boulevard Le Corbusier, Laval"
+      ]
+    },
+    {
+      "why": "verify3 on file d5, ERRATA 18 (A1, A2, A4, A5)",
+      "in": "4600 park",
+      "out": "[adresse]",
+      "leak": [
+        "4600 park"
+      ],
+      "known": [
+        "3550 rue Notre-Dame Ouest, Montréal",
+        "1650 avenue Lincoln, Montréal",
+        "88 avenue Querbes, Outremont",
+        "4600 avenue du Parc, Montréal",
+        "2250 rue Rachel Est, Montréal",
+        "1600 boulevard Le Corbusier, Laval"
+      ]
+    },
+    {
+      "why": "verify3 on file d6, ERRATA 18 (A1, A2, A4, A5)",
+      "in": "rdv demain 10h 2250 rachel",
+      "out": "rdv demain 10h [adresse]",
+      "leak": [
+        "2250 rachel"
+      ],
+      "known": [
+        "3550 rue Notre-Dame Ouest, Montréal",
+        "1650 avenue Lincoln, Montréal",
+        "88 avenue Querbes, Outremont",
+        "4600 avenue du Parc, Montréal",
+        "2250 rue Rachel Est, Montréal",
+        "1600 boulevard Le Corbusier, Laval"
+      ]
+    },
+    {
+      "why": "verify3 on file d7, ERRATA 18 (A1, A2, A4, A5)",
+      "in": "1600 le corbusier",
+      "out": "[adresse]",
+      "leak": [
+        "corbusier"
+      ],
+      "known": [
+        "3550 rue Notre-Dame Ouest, Montréal",
+        "1650 avenue Lincoln, Montréal",
+        "88 avenue Querbes, Outremont",
+        "4600 avenue du Parc, Montréal",
+        "2250 rue Rachel Est, Montréal",
+        "1600 boulevard Le Corbusier, Laval"
+      ]
     }
   ]
 }

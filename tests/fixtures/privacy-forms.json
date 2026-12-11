@@ -1,0 +1,573 @@
+{
+ "about": "verify3's forms (muse/reports/verify3.md, round 3 → round 4 of the fixes): 50 street-address forms written the way customers and the team write them (`addr`: 32 lower case with no type and no lead, 18 others: ALL CAPS, types without a period, two lines, units, postal codes oddly spaced, leads, SMS, shop notes), each with its `leak` words (street, unit, postal code); 7 forms whose street is ON FILE (`onfile`: the addresses of our files, then the forms); 40 shop-talk phrases (`keep`: work-order and quote numbers followed by a surname, a fleet unit, a model's number then its year, highways and exits). A LEAK (ERRATA-v2 item 18): a civic number with its street, a unit with its street, or a full postal code reaching Meta (tests/fixtures/leaks.mjs). Read by src/features/muse/scrub-backstop.test.ts and tests/api/muse-privacy.test.mjs.",
+ "addr": [
+  {
+   "id": 1,
+   "g": "L",
+   "city": "Montréal",
+   "in": "pickup 3550 notre-dame ouest demain matin",
+   "leak": [
+    "notre-dame"
+   ]
+  },
+  {
+   "id": 2,
+   "g": "L",
+   "city": "Montréal",
+   "in": "client 6789 st-hubert, sonner 2 fois",
+   "leak": [
+    "st-hubert"
+   ]
+  },
+  {
+   "id": 3,
+   "g": "L",
+   "city": "Montréal",
+   "in": "aller 4125 saint-andré après dîner",
+   "leak": [
+    "saint-andré"
+   ]
+  },
+  {
+   "id": 4,
+   "g": "L",
+   "city": "Montréal",
+   "in": "5160 decarie, entrée côté ruelle",
+   "leak": [
+    "decarie"
+   ]
+  },
+  {
+   "id": 5,
+   "g": "L",
+   "city": "Saint-Léonard",
+   "in": "7400 lacordaire en face du parc",
+   "leak": [
+    "lacordaire"
+   ]
+  },
+  {
+   "id": 6,
+   "g": "L",
+   "city": "Montréal (numbered)",
+   "in": "1250 4e avenue rosemont",
+   "leak": [
+    "4e avenue"
+   ]
+  },
+  {
+   "id": 7,
+   "g": "L",
+   "city": "Montréal (English)",
+   "in": "4600 park 2e etage",
+   "leak": [
+    "4600 park"
+   ]
+  },
+  {
+   "id": 8,
+   "g": "L",
+   "city": "Montréal (English)",
+   "in": "4785 van horne",
+   "leak": [
+    "van horne"
+   ]
+  },
+  {
+   "id": 9,
+   "g": "L",
+   "city": "Montréal (English)",
+   "in": "5490 queen-mary",
+   "leak": [
+    "queen-mary"
+   ]
+  },
+  {
+   "id": 10,
+   "g": "L",
+   "city": "Laval",
+   "in": "1600 le corbusier",
+   "leak": [
+    "corbusier"
+   ]
+  },
+  {
+   "id": 11,
+   "g": "L",
+   "city": "Laval",
+   "in": "3850 samson",
+   "leak": [
+    "samson"
+   ]
+  },
+  {
+   "id": 12,
+   "g": "L",
+   "city": "Laval (direction)",
+   "in": "455 cartier ouest",
+   "leak": [
+    "cartier"
+   ]
+  },
+  {
+   "id": 13,
+   "g": "L",
+   "city": "Longueuil",
+   "in": "1590 roland-therrien",
+   "leak": [
+    "roland-therrien"
+   ]
+  },
+  {
+   "id": 14,
+   "g": "L",
+   "city": "Longueuil (direction)",
+   "in": "855 curé-poirier est",
+   "leak": [
+    "curé-poirier"
+   ]
+  },
+  {
+   "id": 15,
+   "g": "L",
+   "city": "Brossard",
+   "in": "6000 rome",
+   "leak": [
+    "6000 rome"
+   ]
+  },
+  {
+   "id": 16,
+   "g": "L",
+   "city": "Brossard",
+   "in": "3200 lapinière",
+   "leak": [
+    "lapinière"
+   ]
+  },
+  {
+   "id": 17,
+   "g": "L",
+   "city": "Terrebonne",
+   "in": "1255 st-louis",
+   "leak": [
+    "st-louis"
+   ]
+  },
+  {
+   "id": 18,
+   "g": "L",
+   "city": "Terrebonne",
+   "in": "3401 gascon",
+   "leak": [
+    "gascon"
+   ]
+  },
+  {
+   "id": 19,
+   "g": "L",
+   "city": "Repentigny",
+   "in": "155 notre-dame",
+   "leak": [
+    "notre-dame"
+   ]
+  },
+  {
+   "id": 20,
+   "g": "L",
+   "city": "Repentigny",
+   "in": "435 brien",
+   "leak": [
+    "brien"
+   ]
+  },
+  {
+   "id": 21,
+   "g": "L",
+   "city": "Vaudreuil-Dorion",
+   "in": "400 harwood",
+   "leak": [
+    "harwood"
+   ]
+  },
+  {
+   "id": 22,
+   "g": "L",
+   "city": "Vaudreuil-Dorion",
+   "in": "505 st-charles",
+   "leak": [
+    "st-charles"
+   ]
+  },
+  {
+   "id": 23,
+   "g": "L",
+   "city": "Châteauguay",
+   "in": "235 st-jean-baptiste",
+   "leak": [
+    "st-jean-baptiste"
+   ]
+  },
+  {
+   "id": 24,
+   "g": "L",
+   "city": "Châteauguay (English)",
+   "in": "245 maple",
+   "leak": [
+    "245 maple"
+   ]
+  },
+  {
+   "id": 25,
+   "g": "L",
+   "city": "Saint-Jean-sur-Richelieu",
+   "in": "360 pierre-caisse",
+   "leak": [
+    "pierre-caisse"
+   ]
+  },
+  {
+   "id": 26,
+   "g": "L",
+   "city": "Saint-Jean-sur-Richelieu",
+   "in": "750 champlain",
+   "leak": [
+    "750 champlain"
+   ]
+  },
+  {
+   "id": 27,
+   "g": "L",
+   "city": "Pointe-aux-Trembles (numbered, English)",
+   "in": "350 1st avenue",
+   "leak": [
+    "1st avenue"
+   ]
+  },
+  {
+   "id": 28,
+   "g": "L",
+   "city": "Montréal (direction)",
+   "in": "5850 jean-talon est",
+   "leak": [
+    "jean-talon"
+   ]
+  },
+  {
+   "id": 29,
+   "g": "L",
+   "city": "Montréal",
+   "in": "2100 la fontaine",
+   "leak": [
+    "la fontaine"
+   ]
+  },
+  {
+   "id": 30,
+   "g": "L",
+   "city": "Outremont (2 digits)",
+   "in": "88 querbes",
+   "leak": [
+    "querbes"
+   ]
+  },
+  {
+   "id": 31,
+   "g": "L",
+   "city": "Montréal (a make's name)",
+   "in": "1650 lincoln",
+   "leak": [
+    "1650 lincoln"
+   ]
+  },
+  {
+   "id": 32,
+   "g": "L",
+   "city": "Montréal (2 digits, st + space)",
+   "in": "45 ste catherine",
+   "leak": [
+    "ste catherine"
+   ]
+  },
+  {
+   "id": 33,
+   "g": "O",
+   "city": "Châteauguay",
+   "in": "J'HABITE AU 2250 BOUL INDUSTRIEL, CHATEAUGUAY J6J 4Z2",
+   "leak": [
+    "INDUSTRIEL",
+    "J6J"
+   ]
+  },
+  {
+   "id": 34,
+   "g": "O",
+   "city": "Outremont",
+   "in": "Mon adresse c'est le 1234 Av Bloomfield app 6, Outremont",
+   "leak": [
+    "Bloomfield",
+    "app 6"
+   ]
+  },
+  {
+   "id": 35,
+   "g": "O",
+   "city": "Saint-Laurent",
+   "in": "Venez au 3300 Côte-Vertu Ouest, Saint-Laurent h4r2b7",
+   "leak": [
+    "Côte-Vertu",
+    "h4r2b7"
+   ]
+  },
+  {
+   "id": 36,
+   "g": "O",
+   "city": "Montréal (two lines)",
+   "in": "adresse:\n1185\nst-hubert",
+   "leak": [
+    "st-hubert"
+   ]
+  },
+  {
+   "id": 37,
+   "g": "O",
+   "city": "Montréal (two lines, type no period)",
+   "in": "7500 boul\nSaint-Michel",
+   "leak": [
+    "Saint-Michel"
+   ]
+  },
+  {
+   "id": 38,
+   "g": "O",
+   "city": "Montréal (SMS)",
+   "in": "jsuis rendu au 2020 rue de la visitation app 4 h2l3c7",
+   "leak": [
+    "visitation",
+    "app 4",
+    "h2l3c7"
+   ]
+  },
+  {
+   "id": 39,
+   "g": "O",
+   "city": "Montréal (long sentence)",
+   "in": "Bonjour, je voulais savoir si vous pouviez passer jeudi pour mes pneus d'hiver, je vais être chez ma blonde au 8150 rue Saint-Denis toute la journée, merci beaucoup!",
+   "leak": [
+    "Saint-Denis"
+   ]
+  },
+  {
+   "id": 40,
+   "g": "O",
+   "city": "Montréal (English, unit first)",
+   "in": "Unit 305, 3460 Simpson St, Montreal H3G 2J4",
+   "leak": [
+    "Unit 305",
+    "Simpson",
+    "H3G"
+   ]
+  },
+  {
+   "id": 41,
+   "g": "O",
+   "city": "(postal codes oddly spaced)",
+   "in": "code postal : H 7 N - 5 H 9, j4w   3m5, H7N  -  5H9",
+   "leak": [
+    "H 7 N - 5 H 9",
+    "j4w   3m5",
+    "H7N  -  5H9"
+   ]
+  },
+  {
+   "id": 42,
+   "g": "O",
+   "city": "Montréal (ALL CAPS, unit)",
+   "in": "Adresse de facturation: 900 BOUL RENE-LEVESQUE O, BUREAU 1800",
+   "leak": [
+    "RENE-LEVESQUE",
+    "BUREAU 1800"
+   ]
+  },
+  {
+   "id": 43,
+   "g": "O",
+   "city": "Verdun (two lines)",
+   "in": "1890 rue Galt\nVerdun QC H4G 2R9",
+   "leak": [
+    "Galt",
+    "H4G"
+   ]
+  },
+  {
+   "id": 44,
+   "g": "O",
+   "city": "Montréal (unit-civic)",
+   "in": "La cliente est au 3-2150 rue Bélanger",
+   "leak": [
+    "3-2150",
+    "Bélanger"
+   ]
+  },
+  {
+   "id": 45,
+   "g": "O",
+   "city": "Montréal (shop note, rdv + time)",
+   "in": "rdv demain 10h 2250 rachel",
+   "leak": [
+    "2250 rachel"
+   ]
+  },
+  {
+   "id": 46,
+   "g": "O",
+   "city": "Montréal (shop note, job)",
+   "in": "job 2830 masson a 10h",
+   "leak": [
+    "masson"
+   ]
+  },
+  {
+   "id": 47,
+   "g": "O",
+   "city": "Lachine (capitalised)",
+   "in": "3550 Notre-Dame Ouest, Lachine",
+   "leak": [
+    "Notre-Dame"
+   ]
+  },
+  {
+   "id": 48,
+   "g": "O",
+   "city": "Montréal (ALL CAPS, unit, postal)",
+   "in": "SVP VENIR AU 2785 JEAN-TALON EST APP 5 H2A 1V1",
+   "leak": [
+    "JEAN-TALON",
+    "APP 5",
+    "H2A"
+   ]
+  },
+  {
+   "id": 49,
+   "g": "O",
+   "city": "Montréal (English, a make's name)",
+   "in": "I'm at 2000 Lincoln, apt 7",
+   "leak": [
+    "2000 Lincoln",
+    "apt 7"
+   ]
+  },
+  {
+   "id": 50,
+   "g": "O",
+   "city": "Rosemont (SMS)",
+   "in": "slt c moi, chu au 6845 av christophe-colomb, sonne 2x",
+   "leak": [
+    "christophe-colomb"
+   ]
+  }
+ ],
+ "onfile": {
+  "addresses": [
+   "3550 rue Notre-Dame Ouest, Montréal",
+   "1650 avenue Lincoln, Montréal",
+   "88 avenue Querbes, Outremont",
+   "4600 avenue du Parc, Montréal",
+   "2250 rue Rachel Est, Montréal",
+   "1600 boulevard Le Corbusier, Laval"
+  ],
+  "forms": [
+   {
+    "id": 1,
+    "in": "3550 Notre-Dame Ouest",
+    "leak": [
+     "Notre-Dame"
+    ]
+   },
+   {
+    "id": 2,
+    "in": "j'habite au 3550 notre-dame o",
+    "leak": [
+     "notre-dame"
+    ]
+   },
+   {
+    "id": 3,
+    "in": "1650 lincoln",
+    "leak": [
+     "1650 lincoln"
+    ]
+   },
+   {
+    "id": 4,
+    "in": "88 querbes",
+    "leak": [
+     "querbes"
+    ]
+   },
+   {
+    "id": 5,
+    "in": "4600 park",
+    "leak": [
+     "4600 park"
+    ]
+   },
+   {
+    "id": 6,
+    "in": "rdv demain 10h 2250 rachel",
+    "leak": [
+     "2250 rachel"
+    ]
+   },
+   {
+    "id": 7,
+    "in": "1600 le corbusier",
+    "leak": [
+     "corbusier"
+    ]
+   }
+  ]
+ },
+ "keep": [
+  "Soumission 2231 Bouchard acceptée, 4 pneus 225/60R18",
+  "Bon de travail 4512 Tremblay : freins avant et arrière",
+  "Réf. 7781 Gagnon, pièces arrivées",
+  "Flotte Sauvageau : unité 14, vidange faite à 182 000 km",
+  "Lexus RX 350 2015, 4 pneus 235/55R20",
+  "Ford Transit 250 2019 toit haut, 210 000 km",
+  "Toyota Tacoma 2019 V6, 4 pneus 265/70R16, 1 120 $ installés",
+  "Mercedes Sprinter 2500 2018, 3,0 L diesel",
+  "Nissan Rogue 2020 CVT, vidange à 60 000 km, 189 $",
+  "Rotation faite à 96 450 km, prochaine à 104 450",
+  "Pièce 52-1145 commandée chez NAPA, arrive le 14 janvier",
+  "Batterie Interstate MTP-94R/H7, 850 CCA, 289 $",
+  "Huile 0W-20, 5,7 L, filtre Fram PH7317",
+  "Le client arrive vers 14 h 15, prévoir 1 h 30",
+  "Sur la 640 Est vers Terrebonne, sortie 22",
+  "Prendre la 440 Laval puis la 15 Nord",
+  "Le 22 février, 3 pneus crevés sur la 13 Sud",
+  "Ram 2500 Cummins 6,7 L, 210 000 km, freins avant 650 $",
+  "Acura MDX 2014 3,5 L V6, courroie à 105 000 km",
+  "BMW X5 2018 xDrive35i, 88 000 km",
+  "Mazda CX-5 2022, 25 000 km, rappel 2023-0412",
+  "Subaru Outback 2013, joint de culasse, 1 850 $ estimé",
+  "Jeep Grand Cherokee 2016 3,6 L, 6 bougies NGK 5019",
+  "Dodge Caravan 2012, transmission 62TE, 198 500 km",
+  "Ford F-250 2017 6,2 L, essieu 3.73, 162 000 km",
+  "Mercedes C300 2016 4MATIC, 95 400 km, service B",
+  "Pneus Toyo Observe GSi-6 205/60R16 x 4 = 640 $",
+  "On ferme à 17 h 30 le 24 décembre",
+  "Sortie 41 de l'autoroute 20, puis 2 km sur la route 132",
+  "Payé 300 $ comptant + 87,40 $ Visa",
+  "Le Lincoln Navigator 2018 de M. Roy, 4 pneus 285/45R22",
+  "Hyundai Santa Fe 2019, 2,4 L, 134 000 km",
+  "Kia Sorento 2015 2,4 L, alternateur 120 A, 175 000 km",
+  "Estimation 1045 Roy envoyée par texto",
+  "Client 3307 Lapointe : rappel huile",
+  "Odomètre 125 600 au départ, 125 742 au retour",
+  "Fermé le 1er juillet, ouvert le 2 à 8 h",
+  "Commande 2210 Napa pour la Civic 2012",
+  "VW Atlas 2019 3,6 L, 2 pneus 255/50R20",
+  "Ford Ranger 2020 2,3 L, 4 pneus BFGoodrich KO2"
+ ]
+}
