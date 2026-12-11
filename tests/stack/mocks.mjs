@@ -141,17 +141,17 @@ const chargeOf = (s) => ({ id: 'ch_' + s.id, object: 'charge', payment_intent: s
 // finish_reason; legacy: finish_reason « function_call »; refusal: delta.refusal instead of words. muse_ms=N: each chunk after
 // N ms (0: at once). Every request is logged { svc: 'meta', at, auth, stream, body, turn, mode, usage } when it ARRIVES (at: its ms); one the
 // caller gave up on (the connection closed before the end: « Arrêter ») gets aborted: true.
-// The pilot's SECOND READ (errata 15, ERRATA 19: its own `prompt_cache_key` « his-muse-check-v2 ») never takes a queued
+// The pilot's SECOND READ (errata 15, ERRATA 19 and 25: its own `prompt_cache_key` « his-muse-check-v3 ») never takes a queued
 // turn: it is answered by GET /control?muse_check=ok|no|garbage|slow|error|burst|burst_once|recorded (default ok, until
 // changed; burst: the burst 429 every time, burst_once: once, then ok): ok
 // `{"ok":true,"reasons":[]}`, no `{"ok":false,"reasons":["un prix qui n'est pas dans la liste"]}`, garbage words that are
 // not the JSON object, slow the ok answer after 17 s (past the pilot's 15 s), error a 500; recorded = what the REAL Muse
-// Spark answered to the same words (tests/fixtures/meta-check-v2.json: the user message's `texto_a_relire` and
-// `dernier_texto_du_client` are the case's; a text it does not hold → a no « pas enregistré »). Logged { svc: 'meta',
-// check: true, case, … }.
+// Spark answered to the same words with rules v3 (tests/fixtures/meta-check-v3.json, 116 cases: the user message's
+// `texto_a_relire` and `dernier_texto_du_client` are the case's; #106 with `prenom_du_client` « Julie » → ok, what the first
+// name is for; a text it does not hold → a no « pas enregistré »). Logged { svc: 'meta', check: true, case, … }.
 const meta = { mode: 'ok', ms: 0, firstMs: 8000, retry: 1, queue: [], check: 'ok' };
-/** the real Muse Spark's second reads (ERRATA 19) */
-const REAL_CHECK = JSON.parse(readFileSync(new URL('../fixtures/meta-check-v2.json', import.meta.url), 'utf8'));
+/** the real Muse Spark's second reads with rules v3 (ERRATA 25: tests/fixtures/meta-check-v3.json, 116 cases) */
+const REAL_CHECK = JSON.parse(readFileSync(new URL('../fixtures/meta-check-v3.json', import.meta.url), 'utf8'));
 const META_FAULTS = {
   key: [401, 'authentication_error', 'invalid_api_key', 'Incorrect API key provided.'],
   billing: [402, 'billing_error', 'billing_not_configured', 'Billing is not configured for this team.'],
@@ -214,7 +214,7 @@ async function metaAnswer(req, res, raw) {
   if (META_FAULTS[meta.mode]) { entry.mode = meta.mode; return fault(meta.mode); }
   const refused = metaRefusal(body);
   if (refused) { entry.status = 400; return send(res, 400, { error: { type: 'invalid_request_error', code: 'invalid_request', message: refused } }); }
-  if (body.prompt_cache_key === 'his-muse-check-v2') {
+  if (body.prompt_cache_key === 'his-muse-check-v3') {
     entry.check = true; entry.mode = meta.check;
     if (meta.check === 'error') return fault('server');
     if (meta.check === 'burst') return fault('burst');
@@ -226,7 +226,9 @@ async function metaAnswer(req, res, raw) {
       try { asked = JSON.parse(body.messages.find((m) => m.role === 'user')?.content ?? 'null'); } catch { /* not the JSON object */ }
       const c = asked && REAL_CHECK.cases.find((x) => x.words === asked.texto_a_relire && x.inbound === asked.dernier_texto_du_client);
       entry.case = c ? c.id : null;
-      words = c ? c.answer.content : JSON.stringify({ ok: false, reasons: ['pas enregistré'] });
+      // #106 « Bonjour Julie … »: the real reader refused « nom » without the first name; with it, what the clause is for
+      const first = c?.fake_with_first_name && asked.prenom_du_client === c.fake_with_first_name.prenom_du_client;
+      words = !c ? JSON.stringify({ ok: false, reasons: ['pas enregistré'] }) : first ? c.fake_with_first_name.content : c.answer.content;
       usage = c ? c.answer.usage : null;
     } else {
       words = meta.check === 'no' ? JSON.stringify({ ok: false, reasons: ["un prix qui n'est pas dans la liste"] })

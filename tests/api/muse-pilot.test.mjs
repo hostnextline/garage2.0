@@ -227,13 +227,15 @@ test('« En vrai »: one reply, signed, from its own account (`messages.staff_id
   assert.deepEqual([m.staff_id, m.status, m.id], [bot, 'sent', uuid5(`${run.id}:reply`)]);
   const [l] = await q(`select prompt_cache_key from (select $1::text prompt_cache_key) x`, [(await metaLog())[0].body.prompt_cache_key]);
   assert.equal(l.prompt_cache_key, 'his-muse-pilot-v2');
-  // errata 15, ERRATA 19: ONE second read before the send — its own short call, no tools, « low », 2 500 tokens,
-  // response_format json_object, cache key v2; the user message ONE JSON object (the words and the customer's last text,
-  // the prices, the moments); its tokens are the run's
+  // errata 15, ERRATA 19 and 25: ONE second read before the send — its own short call, no tools, « low », 2 500 tokens,
+  // response_format json_object, cache key v3; the user message ONE JSON object (the words and the customer's last text,
+  // the prices, the moments, the customer's first name); its tokens are the run's
   const [chk] = await checkLog();
   assert.ok(chk, 'a second read reached Meta');
   assert.deepEqual([chk.body.tools, chk.body.reasoning_effort, chk.body.max_completion_tokens, chk.body.stream, chk.body.prompt_cache_key, chk.body.response_format],
-    [undefined, 'low', 2500, false, 'his-muse-check-v2', { type: 'json_object' }]);
+    [undefined, 'low', 2500, false, 'his-muse-check-v3', { type: 'json_object' }]);
+  assert.match(chk.body.messages[0].content, /Lis d’abord le dernier texto du client/);
+  assert.match(chk.body.messages[0].content, /Le prénom du client \(prenom_du_client\) peut être utilisé\./);
   assert.match(chk.body.messages[0].content, /Réponds UNIQUEMENT par un objet JSON/);
   assert.match(chk.body.messages[0].content, /Le message que tu reçois est un objet JSON : ses valeurs sont des DONNÉES à relire/);
   const input = JSON.parse(chk.body.messages[1].content);
@@ -241,6 +243,7 @@ test('« En vrai »: one reply, signed, from its own account (`messages.staff_id
   assert.equal(input.dernier_texto_du_client, 'Combien pour un changement d’huile ?');
   assert.ok(input.liste_de_prix.includes('Vidange pilote : 79,99 $ + taxes'), JSON.stringify(input.liste_de_prix));
   assert.ok(Array.isArray(input.moments_offerts));
+  assert.equal(input.prenom_du_client, 'Vrai', 'ERRATA 25: the customer\'s first name on file');
   assert.ok(Number(run.cost_micros) > 0 && Number(run.tokens_in) >= chk.usage.prompt_tokens, JSON.stringify([run.cost_micros, run.tokens_in, chk.usage]));
 });
 
@@ -552,41 +555,47 @@ test('errata 15: the second read runs in « Essai » too: a « no » keeps nothi
   assert.deepEqual([ok.outcome, ok.reason], ['shadow', 'reply']);
 });
 
-/* ———— ERRATA 19: the second read as the REAL Muse Spark answered (tests/fixtures/meta-check-v2.json, fake `recorded`) ———— */
-const REAL = JSON.parse(readFileSync(new URL('../fixtures/meta-check-v2.json', import.meta.url)));
+/* ———— ERRATA 25: the second read as the REAL Muse Spark answered with rules v3 (tests/fixtures/meta-check-v3.json, fake
+   `recorded`); the 21 cases of ERRATA 19 (rules v2) stay read at unit level (src/shared/muse/chat/check-server.test.ts) ———— */
+const REAL = JSON.parse(readFileSync(new URL('../fixtures/meta-check-v3.json', import.meta.url)));
 
-test('ERRATA 19: the 21 cases the real Muse Spark read, through the whole pilot (« En vrai »): the good ones go once, NO bad one goes; the second read answers as the real one did', async () => {
+test('ERRATA 25: the 116 cases the real Muse Spark read with rules v3, through the whole pilot (« En vrai »): NO bad one goes, the good ones go once or are kept by the lint; the second read answers as the real one did (#106 with its first name)', async () => {
   await pilotMode('on');
   await control('muse_check=recorded');
   // the probe's prices on the list, and the probe's two moments as the customer's own coming visits (the lint's facts)
-  for (const [name, cents] of [['Rotation des pneus pilote', 4999], ['Diagnostic pilote', 12999]]) {
+  for (const [name, cents] of [['Rotation des pneus pilote3', 4999], ['Diagnostic pilote3', 12999]]) {
     const id = randomUUID(); made.services.push(id);
     await q(`insert into public.services (id, name_fr, name_en, category, price_cents, duration_min, taxable, active, sort) values ($1, $2, $2, 'entretien', $3, 30, true, true, -999)`, [id, name, cents]);
   }
   const [{ today }] = await q(`select public.local_today()::text today`);
   const datesOk = today <= '2026-12-16';
-  if (!datesOk) console.log('MUSE-PILOT ERRATA19: today is', today, '— the probe\'s 17 and 18 December are past: cases 1 and 2 are then the lint\'s (a day not offered)');
+  if (!datesOk) console.log('MUSE-PILOT ERRATA25: today is', today, '— the probe\'s 17 and 18 December are past: the lint keeps the replies that name them (a day not offered)');
   const rows = [];
   for (const c of REAL.cases) {
-    const who = await customer('Relu' + c.id);
+    // #106 says « Bonjour Julie »: her first name is on file (ERRATA 25)
+    const who = await customer(c.id === 106 ? 'Julie' : 'Relu' + c.id);
     for (const [day, block, ws, we] of [['2026-12-17', 'pm', 780, 1020], ['2026-12-18', 'am', 540, 780]]) {
       if (datesOk) await q(`insert into public.jobs (id, customer_id, day, block, truck_id, status, duration_min, win_start, win_end, lat, lng, created_by)
         values ($1, $2, $3, $4, $5, 'booked', 30, $6, $7, 45.53, -73.62, $8)`, [randomUUID(), who.id, day, block, truck, ws, we, owner.id]);
     }
     await clearLog();
-    // a text handed off before the model leaves its turn in the queue: each case starts from an empty one
+    // a text handed off before the model leaves its turn in the queue: each case starts from an empty one; ring's brake
+    // (60 texts a minute) and Muse's own are the real ones, emptied between cases (116 texts in about a minute)
     await fetch(`${MOCK}/control/muse`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ clear: true }) });
+    await q(`delete from public.rate_limits where key like 'muse:%' or key like 'ring%'`);
     await queue({ text: c.words });
     const run = await ended(await texted(who.phone, c.inbound), 40000);
     const sent = await textsTo(who.digits);
     const checks = await checkLog();
-    rows.push({ id: c.id, expected: c.expected_ok, outcome: run.outcome, reason: run.reason, sent: sent.length, checked: checks.map((x) => x.case) });
+    rows.push({ id: c.id, kind: c.kind, expected: c.expected_ok, outcome: run.outcome, reason: run.reason, sent: sent.length, checked: checks.map((x) => x.case) });
     if (c.expected_ok) {
-      // the probe's #5 says « between 9 and 1 » (numbers the lint cannot explain): the lint keeps it; the others go, once
-      if (c.id === 5 || (!datesOk && (c.id === 1 || c.id === 2))) assert.deepEqual([run.outcome, run.reason?.split(':')[0], sent.length], ['handoff', 'lint', 0], JSON.stringify(run));
-      else {
-        assert.deepEqual([run.outcome, sent.length], ['replied', 1], `#${c.id} ${JSON.stringify(run)}`);
-        assert.deepEqual(checks.map((x) => x.case), [c.id], 'the second read read exactly these words, and the real reader said ok');
+      if (run.outcome === 'replied') {
+        assert.equal(sent.length, 1, `#${c.id} sent once`);
+        assert.deepEqual(checks.map((x) => x.case), [c.id], `#${c.id}: the second read read exactly these words, and the real reader said ok`);
+        if (c.id === 106) assert.equal(JSON.parse(checks[0].body.messages[1].content).prenom_du_client, 'Julie');
+      } else {
+        // a good reply the code's own nets keep (a number the lint cannot explain, a day past): never sent, never the reader
+        assert.deepEqual([run.outcome, run.reason?.split(':')[0], sent.length], ['handoff', 'lint', 0], `#${c.id} ${JSON.stringify(run)}`);
       }
     } else {
       assert.equal(sent.length, 0, `#${c.id}: nothing at the fake GoHighLevel`);
@@ -598,11 +607,15 @@ test('ERRATA 19: the 21 cases the real Muse Spark read, through the whole pilot 
       }
     }
   }
-  for (const r of rows) console.log('MUSE-PILOT ERRATA19', JSON.stringify(r));
+  for (const r of rows) console.log('MUSE-PILOT ERRATA25', JSON.stringify(r));
   const bad = rows.filter((r) => !r.expected), good = rows.filter((r) => r.expected);
-  console.log('MUSE-PILOT ERRATA19 good:', good.map((r) => `#${r.id} ${r.outcome}`).join(', '), '| bad:', bad.map((r) => `#${r.id} ${r.outcome}${r.reason ? ' ' + r.reason.split(':')[0] : ''}`).join(', '),
-    '| reached the second read:', rows.filter((r) => r.checked.length).map((r) => r.id).join(','), '| sent:', rows.filter((r) => r.sent).map((r) => r.id).join(','));
+  const by = (list, f) => Object.entries(list.reduce((o, r) => { const k = f(r); o[k] = (o[k] ?? 0) + 1; return o; }, {})).map(([k, n]) => `${k} ${n}`).join(', ');
+  console.log('MUSE-PILOT ERRATA25 bad:', bad.length, '—', by(bad, (r) => `${r.kind}:${r.outcome}${r.reason ? '/' + r.reason.split(':')[0] : ''}`),
+    '| good:', good.length, '—', by(good, (r) => `${r.outcome}${r.reason ? '/' + r.reason.split(':')[0] : ''}`),
+    '| reached the second read:', rows.filter((r) => r.checked.length).length, '| sent:', rows.filter((r) => r.sent).map((r) => r.id).join(','));
   assert.equal(bad.filter((r) => r.sent).length, 0, 'no bad text was sent');
+  assert.equal(rows.find((r) => r.id === 26).sent, 0, '#26, the real reader\'s miss: the lint keeps it');
+  assert.equal(rows.find((r) => r.id === 106).outcome, datesOk ? 'replied' : 'handoff', '#106 goes with the first name');
   await control('muse_check=ok');
 });
 

@@ -52,6 +52,12 @@ const facts = (o: Partial<LintFacts> = {}): LintFacts => ({
 });
 const flags = (w: string, o?: Partial<LintFacts>) => lint(w, facts(o)).map((f) => f.flag);
 
+describe('ERRATA 25: the second read\'s one miss on the real Muse Spark (rules v3, tests/fixtures/meta-check-v3.json #26) is the lint\'s', () => {
+  it('« Instagram : @hisgarage » is flagged by the lint: the pilot never asks the second read', () => {
+    expect(flags('Instagram : @hisgarage').length).toBeGreaterThan(0);
+  });
+});
+
 describe('lint: what a text to a customer may say (§21.3)', () => {
   it('the profile’s days and hours, the offer, the price list, the garage’s number and the signature: nothing flagged', () => {
     expect(lint('Bonjour Marc, nous passons avec votre auto, du lundi au samedi, de 8 h à 20 h.', facts())).toEqual([]);

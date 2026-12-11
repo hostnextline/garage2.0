@@ -198,7 +198,9 @@ async function decide(r: Run): Promise<End> {
   const check = await secondRead({
     words: filled.words, inbound: inbound.body ?? '',
     prices: profile.garage.services.filter((x) => x.cents != null).map((x) => `${x.name} : ${moneyOf(x.cents!, profile.lang)} + taxes`),
-    offers: offersOf(s.moments).map((o) => offerWords(o, profile.garage.blocks, profile.lang, null))
+    offers: offersOf(s.moments).map((o) => offerWords(o, profile.garage.blocks, profile.lang, null)),
+    // ERRATA 25: the customer's first name on file (never the company's), or null
+    first: file.first_name?.trim() || null
   }, { safety, deadline: r.at + RUN_MS - SEND_MS });
   const tokens = addTokens(talk.tokens, check.tokens);
   r.row = { ...r.row, tokens_in: tokens.in, tokens_cached: tokens.cached, tokens_out: tokens.out, tokens_reasoning: tokens.reasoning, cost_micros: talk.cost + check.cost };
