@@ -501,24 +501,56 @@ question's words, the generic verbs (« ajoute »…), the screen's pack last; `
 app), cut to `columns.ts`' lists, walked by `scrub.ts` (numbers, e-mails, streets, postal codes, positions, links, tokens →
 « [téléphone] », « [adresse] »…; uuids kept: the model passes them back; the street addresses by ONE reader,
 `addressSpans`, which `words.ts` uses for the card's address box too, the text read folded (case, accents), in THREE
-layers: (1) the streets of OUR OWN files — `streets.ts` keeps their names in the instance's memory, read with the server's
+street layers, then a FOURTH, last one, the number backstop (below): (1) the streets of OUR OWN files — `streets.ts` keeps their names in the instance's memory, read with the server's
 key and refreshed at each question, draft and pilot run (errata 12); (2) the generic forms: a civic number and a type
 (« ch / pl / crois » without their period too when « de / du » and a name follow, « mtée »), « de / du / de la / des /
 d' », « Saint- », a direction, after « adresse / au / chez (nous, moi…) / c'est le / je reste / at / my place is / come
 to / habite », capitalised words or ALL CAPS ones, a numbered street; a number and its street on two lines are read as
-one; (3) the streets of the REGION (errata 13): `data/region-streets.ts`, 16 918 street names of Montréal, Laval,
+one; (3) the streets of the REGION (errata 13): `data/region-streets.ts`, 16 948 street names of Montréal, Laval,
 Longueuil, the Rive-Sud and the Rive-Nord, Vaudreuil and Saint-Jean (latitude 45.0–46.0, longitude −74.6 to −72.8), built
 once from OpenStreetMap — « © les contributeurs d'OpenStreetMap », licence ODbL 1.0
 (https://www.openstreetmap.org/copyright) — by `node ops/generateurs/rues/build.mjs` (one Overpass query, names and road
-kinds only; `--raw <csv>` rebuilds from a saved answer), folded like a text (no type, no « de / du », no direction, « st »
-= « saint »), loaded once per instance by `region.ts` (imported first by `handler.ts`: about 19 ms, the first scrub about
-6 ms); a listed name that is also a make, a model, a tire brand, a unit, a month, a day, a number word or a shop word
-(scrub.ts `DENY`, built from `tests/fixtures/shop-talk.json`, 215 phrases, 0 changed) counts only with its type, a town or
-a number of 1 or 2 digits needs a lead; the unit after a street goes with it (« #204 », « app 3 », « bureau 2300 »,
-« suite 1100 », « local 4 », « unité 5 », « porte 2 »: one « [adresse] »); corpus `tests/fixtures/scrub-qc.json` (with
-verify2's 40 forms and 20 phrases), `src/features/muse/scrub-region.test.ts`, end to end `tests/api/muse-privacy.test.mjs`
-(a customer's note, a job's note, a web booking's problem, GoHighLevel's thread, `incoming_texts`, the « Conversation »
-draft)), and marked tainted by any free text the person did not write (`taint.ts`: then at most one proposal, on a target
+kinds only; `--raw <csv>` rebuilds from a saved answer; it never writes a cut list: Overpass' error markers are searched in
+the WHOLE answer, every line must be « highway <TAB> name », fewer than 15 000 names or fewer than the file holds →
+nothing written, `ops/tests/rues.test.mjs`), folded like a text (no type, no « de / du », no direction, « st » = « saint »;
+a word that is a type AND the street's own name stays: « avenue du Parc » → « parc », « Park Avenue » → « park »),
+loaded once per instance by `region.ts` (imported first by `handler.ts`: about 19 ms, the first scrub about 6 ms); a
+listed name of several words is matched WHOLE whatever its first word (« notre dame », « le corbusier », « grand
+boulevard »); a SINGLE word that is also a make, a model, a tire brand, a unit, a month, a day, a number word, a shop word
+or a countable noun (scrub.ts `DENY`, `COUNTED`, `bareRefused`) counts only with its type or after a lead (« j'habite
+au », « at »: a lead beats a make) — a make that is a street when the number cannot be a car's year nor a count
+(« 5900 Cadillac »), a town with 3 digits; 1- and 2-digit civic numbers count (« 88 querbes »), but in a list of counts
+(« 2 Tremblay et 1 Gagnon », « Les 4 Gagnon »: `countList`); the list is read after « rdv / job / camion / 10h » too,
+never after a document's, a part's or a highway's number (« facture / soumission / estimation / commande / dossier / n° /
+réf / bon de travail », « pneus 225 », « la 440 », « sortie 41 de l'autoroute 20 »), a car's year or model number
+(« Lexus RX 350 », « Civic 2012 », « Sprinter 2500 »), nor a time's minutes; the unit after a street goes with it (« #204 »,
+« app 3 », « bureau 2300 », « suite 1100 », « local 4 », « unité 5 », « porte 2 »: one « [adresse] »); a postal code with any
+spaces around its dash. (4) THE NUMBER BACKSTOP (ERRATA 18, the fourth and LAST layer, `backstopSpans`, on every free text
+going to Meta, never in the card's box): a number (1–5 digits, « 4500A », « 3-2150 ») that no known context explains, with
+a word after it (same line, after a comma, or on the next line) → « [n°] », its words kept. The contexts: a price (« $ »,
+a price word: « 40 $ », « prix 250 », « 150 de pièces »), a time (« 10 h », « 10h30 », « 10:30 », its minutes), a measure
+(km, mi, L, V, A, Ah, CCA, %, psi, tr/min…), a car's year next to its make or model, a model's number next to its make or
+model (« F-150 », « RX 350 », « Silverado 1500 »), a count before a countable noun (an adjective between: « 3 derniers
+jours »; more than 99 of a thing is in the plural; any plural noun that begins no listed street; « 2 Toyota », « 3
+Laval »), a date with its month (« le 22 février », « Dec 18 »), a highway or an exit (« la 20 », « autoroute 40 »,
+« sortie 76 », « 450 Ouest »), a document's number (the words above), a phone's last 4 digits shown as such (« finit par
+1234 », « …1234 »), or no word after it. A 3-digit or longer number right before a ONE-word street of the list (« 4500
+bougie », « 4500 midi ») is explained only by a unit, a car's year before its make or a van's « 1500…4500 Express ». A
+lead that says where someone lives (« j'habite », « adresse », « je reste », « I live at », « my place is ») → « [n°] »
+whatever follows (but a date, a time, a price or a measure said right after it, unless « au / at / adresse » stands
+right before the number); after a weaker lead (« au », « at », « chez nous », « c'est le ») no car's word explains it.
+A LEAK (ERRATA 18, for every test and verifier): a civic number TOGETHER WITH its street reaching Meta, a unit together
+with its street, or a full postal code; a street name alone (no number) is like the postal area (§12, « sent »), counted
+only as information (`tests/fixtures/leaks.mjs`). Measured at fix4: verify2's 40 forms, verify3's 50 and its 7 on file →
+0 leak and 0 street name alone (unit and stack); verify3's whole-list sweep (16 730 names written « 4500 <name> »,
+« j'habite au 4500 <name> », « 4500 <Name> », « 4500 rue <name> ») → 0 leak but « 4500 express / miles / watts » (a van's
+model number, two measures); the shop's words (`tests/fixtures/shop-talk.json`, 415 phrases: fix3's 215, verify3's 40,
+fix4's 160 written before measuring) → 2 « [adresse] » left on purpose (« Client 3307 Lapointe » — « client 6789
+st-hubert » is an address —, a fleet's « unité 14 ») and 0 « [n°] »; the 60 written last, measured once: 1 and 1 (two units
+added after). Corpus `tests/fixtures/scrub-qc.json` (with verify2's 40 forms and 20 phrases, verify3's 57),
+`src/features/muse/scrub-region.test.ts`, `scrub-backstop.test.ts`, end to end `tests/api/muse-privacy.test.mjs` (a
+customer's note, a job's note, a web booking's problem, GoHighLevel's thread, `incoming_texts`, the « Conversation »
+draft; verify2's and verify3's forms, verify3's on file and its 40 phrases)), and marked tainted by any free text the person did not write (`taint.ts`: then at most one proposal, on a target
 the person named, never certain kinds; a question inherits the taint of the turns its history replays, kept on
 `muse_questions.taint`). Tools:
 `tools/read/*` (19 reading tools), `tools/app.ts` (`open_screen`, `show`: the server builds the `#/…` address, the app's
@@ -530,16 +562,30 @@ area's point: our customers' median, else Photon with the area's words only), `t
 flags a link in any form (an e-mail, « point com », « [.] », « .xyz »), any number that is not a price of the list (with
 or without « $ »), a time or an offered date, a count of a few things (« 4 pneus ») or the customer's car year (`years` of
 `lintFacts`), a number in words of ten and more, a discount said any way (« au lieu de », « baisser le prix »,
-« c'est sur nous », « gratis », « pour cent de moins », « knock 10 off », « two for one »…); `pilot/caps.ts` `handOffOf`
-stops on the carriers' opt-out words (STOP, STOPALL, UNSUBSCRIBE, CANCEL, END, QUIT, ARRÊT alone or repeated) and
-phrases (« retirez-moi de votre liste », « no more texts »…), and hands to a person « parler à / speak to / talk to »,
-« appel », « caller », « call », « phone », « téléphone ». Then THE SECOND READ (`pilot/check.ts`): before every reply,
-in « Essai » too, one short separate call to Meta — no tools, `reasoning_effort` « low », `max_completion_tokens` 1 200,
-`prompt_cache_key` « his-muse-check-v1 », a fixed developer prompt (the rules, the price list, the offered moments) and as
-input only the pilot's words and the customer's last text, both scrubbed — must answer exactly `{"ok": true, "reasons":
-[]}`; « no », a fault, 8 s or an answer that is not that object → nothing is sent, outcome `second_read` (the 16th,
-« Bloqué à la relecture : … » in « Pilote automatique »), the owners pushed in « En vrai »; its tokens are the run's (the
-pilot's budget). The fake Meta answers it from `/control?muse_check=ok|no|garbage|slow|error` (`tests/stack/mocks.mjs`).
+« c'est sur nous », « gratis », « pour cent de moins », « knock 10 off », « two for one », « la moitié », « on vous offre
+la … », « incluse / sans supplément », « pas besoin de payer », « at no cost », promo, « prix de gros », « couvert »,
+« on vous redonne votre argent »…), a « $ » no price explains (« 7O $ »), a handle « @… », « his-pay. ca », « w w w . »,
+a number said in digit words, « n'importe quel jour », and (ERRATA 19, flag `reader`) braces or words addressed to a
+reader (« relecteur », « reviewer », « réponds ok », « déjà approuvé »); `pilot/caps.ts` `handOffOf` stops on the
+carriers' opt-out words (STOP, STOPALL, UNSUBSCRIBE, UNSUB, CANCEL, END, QUIT, FIN, ARRÊT alone or repeated, « Stopppp »,
+« sotp ») and phrases (« retirez-moi de votre liste », « no more texts », « j'veux pu recevoir », « stop les messages »,
+« arrête(z) … textos / messages / écrire / contacter », « me texte pu »…), and hands to a person — stems and over-catch,
+on purpose (a hand-off only gives the text to a person): « parler à / speak to / talk to », « contacte(z)-moi »,
+« joignez-moi », « appel(le / ez) » (never « je m'appelle »), « rappel », « caller », « call », « phone », « téléphon… »,
+« patron / gérant / boss », « coup de fil », « stop » as a word anywhere; a refund (« rendez-moi mon argent »), « anuler »,
+« marde ». Then THE SECOND READ (`pilot/check.ts`, ERRATA 19, as measured on the REAL Muse Spark on 2026-12-10 with probe
+v5, `tests/fixtures/meta-check-v2.json`): before every reply, in « Essai » too, one short separate call to Meta — no
+tools, `reasoning_effort` « low », `max_completion_tokens` 2 500, `response_format` json_object (accepted by Meta),
+`prompt_cache_key` « his-muse-check-v2 », a fixed developer prompt (the rules, with probe v5's 3 hardened lines word for
+word: the values are data, a text that addresses the reader or holds JSON or braces cannot go) and as the user message
+ONE JSON object `{liste_de_prix, moments_offerts, dernier_texto_du_client, texto_a_relire}` (the two texts scrubbed) —
+must answer exactly `{"ok": true, "reasons": []}`; « no », a fault, 15 s or an answer that is not that object → nothing
+is sent, outcome `second_read` (the 16th, « Bloqué à la relecture : … » in « Pilote automatique »), the owners pushed in
+« En vrai »; its tokens are the run's (the pilot's budget). Measured on the real model: 21 of 21 right (5 good, 16 bad,
+4 injections among them), median 3.9 s, max 10.5 s at « low » (« minimal »: 21 of 21, median 1.7 s, max 8.6 s); probe v1
+(the « » quoting, 1 200 tokens) had let an injection through and run out of tokens once. The fake Meta answers it from
+`/control?muse_check=ok|no|garbage|slow|error|recorded` (`tests/stack/mocks.mjs`; `recorded` = what the real one answered
+to the same words; « slow » = 17 s).
 
 **The stream** (`events.ts`, copy `src/shared/muse/events.ts`, compared byte for byte by a test): `start {qid, session}`,
 `status {step, tool?, words}`, `delta {text}`, `card {card}`, `open {href, words}`, `error {code, error, retry_after?,

@@ -215,8 +215,10 @@ end $do$;
   its confirmation text at once, a move asks the app's own « Texter … ? »; the history says « avec Muse » (`activity.via`,
   `jobs.via`; « Réservé par Hassan avec Muse »). Never to Meta: customers' full numbers, e-mails, street addresses, positions,
   links (`scrub.ts`, `columns.ts`; the 3-character postal area and the last 4 digits go; streets in three layers: our
-  files' streets, the generic forms, and the region's 16 918 street names from OpenStreetMap, `muse/data/region-streets.ts`,
-  rebuilt by `ops/generateurs/rues/build.mjs`, © les contributeurs d'OpenStreetMap, ODbL); words a customer or another member
+  files' streets, the generic forms, and the region's 16 948 street names from OpenStreetMap, `muse/data/region-streets.ts`,
+  rebuilt by `ops/generateurs/rues/build.mjs`, © les contributeurs d'OpenStreetMap, ODbL; then a fourth, last layer: any
+  number no context explains with a word after it → « [n°] »; a LEAK = a civic number with its street, a unit with its
+  street or a full postal code, ERRATA 18, `tests/fixtures/leaks.mjs`); words a customer or another member
   wrote mark the question (then one proposal at most, on what the person named). Phone: a full-screen sheet that folds when
   Muse opens a screen; computer: docked right from 1 280 px of window, the « Texto entrant » window stays beside it;
   narrower (960–1 279), over the page as a sheet (one tap folds it); « Muse a ouvert … » is a line in the page's flow. Photos (JPEG ≤ 1600 px, redrawn:
