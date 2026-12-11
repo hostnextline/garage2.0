@@ -1329,7 +1329,8 @@ function nearName(words: readonly string[]): boolean {
 
 /** the words before a street's name that say it is one (ERRATA 31: « sur / on / coin / au coin de / à »; « à » with its
     accent; « on » before a capitalised name or a name that is no word of the scrub's vocabulary: « on Wagner », « on
-    cartier », never the pronoun « on ferme », « on passe » — Rue de la Ferme, Rue Passe) */
+    cartier » (an exact name after a lowercase « on »), never the pronoun « on ferme », « on passe », « on rouvre » — Rue
+    de la Ferme, Rue Passe) */
 const MENTION = set('sur coin');
 /** a direction after a name says it is a street (« Sherbrooke est », « Jean-Talon ouest »; « est » only at the end of a
     clause: « … est loin » is the verb) */
@@ -1345,7 +1346,8 @@ function streetInText(x: Text): string {
     if (f >= 0 && gap(x, f) !== 'join') return `file: ${runText(x, k, f)}`;
     if ((MENTION.has(w) || accentedA(x, k) || (w === 'on' && !!x.T[k + 1] && (x.T[k + 1].up || !VOCABULARY.has(x.T[k + 1].w)))) && gap(x, k) === 'space') {
       const s = streetAt(x, k + 1);
-      if (s && !s.typed) return `${s.near ? 'near' : 'name'}: ${at()}`;
+      // after a lowercase « on », the exact name only (« on rouvre » is no near-match of a street)
+      if (s && !s.typed && !(w === 'on' && s.near && !x.T[k + 1].up)) return `${s.near ? 'near' : 'name'}: ${at()}`;
     }
     const m = matchIn(REGION, x, k);
     if (m >= 0 && gap(x, m) === 'space' && x.T[m + 1]) {

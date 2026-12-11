@@ -499,7 +499,7 @@ describe('ERRATA 31: a street named in the text hides its loose numbers of 1 or 
     }
   });
   it('a word that only looks like a mention is none: « à » without its accent (« il a été »), « à côté », « la rue est bloquée », the pronoun « on » (« on ferme »)', () => {
-    for (const s of ['il a été payé, encore 2', 'garé à côté du parc, le 14', 'la rue est bloquée, le 14', 'On ferme à 17 h 30, le 24']) expect(scrubText(s), s).toBe(s);
+    for (const s of ['il a été payé, encore 2', 'garé à côté du parc, le 14', 'la rue est bloquée, le 14', 'On ferme à 17 h 30, le 24', 'le 2 janv. on rouvre, le 3']) expect(scrubText(s), s).toBe(s);
     // English « on » before a capitalised name, or a name that is no word of the scrub's vocabulary, is one
     expect(scrubText('we are on Wagner, number 12')).toBe(`we are on Wagner, number ${N}`);
     expect(scrubText('I live on cartier, 12')).toBe(`I live on cartier, ${N}`);
