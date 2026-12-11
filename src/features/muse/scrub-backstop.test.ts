@@ -414,6 +414,13 @@ describe('ERRATA 26: the street veto knows every street — the deny list and th
   });
 });
 
+describe('ERRATA 26: a street\'s name glued to the number (a missed space) is the word after it', () => {
+  it('« jsuis au 14papineau », « 14fleury »: hidden (the street\'s exact name, not a near-match); a unit, an ordinal or a code glued stays', () => {
+    for (const [s, out] of [['jsuis au 14papineau', `jsuis au ${N}`], ['14fleury svp', `${N} svp`]] as const) expect(scrubText(s), s).toBe(out);
+    for (const s of ['5km de route', 'à 12h', '2e étage', 'transmission 62TE', 'Mercedes C300 2016 4MATIC', 'GLC 300 4MATIC']) expect(scrubText(s), s).toBe(s);
+  });
+});
+
 describe('ERRATA 27: a number of 1 or 2 digits a word follows; the near-matches, for the number decisions only', () => {
   it('(a) a word follows (on the same line or after line breaks) and nothing explains it → « [n°] » (verify5 #21–24)', () => {
     for (const [s, out] of [['14 bellechase pres du parc', `${N} bellechase pres du parc`], ['9 ste-catrine est, en face du dépanneur', `${N} ste-catrine est, en face du dépanneur`],
@@ -493,8 +500,9 @@ describe('ERRATA 31: a street named in the text hides its loose numbers of 1 or 
   });
   it('a word that only looks like a mention is none: « à » without its accent (« il a été »), « à côté », « la rue est bloquée », the pronoun « on » (« on ferme »)', () => {
     for (const s of ['il a été payé, encore 2', 'garé à côté du parc, le 14', 'la rue est bloquée, le 14', 'On ferme à 17 h 30, le 24']) expect(scrubText(s), s).toBe(s);
-    // English « on » before a name with its capital is one
+    // English « on » before a capitalised name, or a name that is no word of the scrub's vocabulary, is one
     expect(scrubText('we are on Wagner, number 12')).toBe(`we are on Wagner, number ${N}`);
+    expect(scrubText('I live on cartier, 12')).toBe(`I live on cartier, ${N}`);
   });
   it('the number\'s own shape stays in a text that names a street: a decimal, a code glued to letters, a model\'s number of its make\'s list', () => {
     for (const s of ['sur Wagner: essieu 3.73', 'sur Wagner: transmission 62TE', 'sur Wagner: Mercedes C300 2016 4MATIC', 'sur Wagner: ma Mazda 3 2016']) expect(scrubText(s), s).toBe(s);

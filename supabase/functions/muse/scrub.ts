@@ -1305,6 +1305,10 @@ function nearStreet(x: Text, k: number): boolean {
     e = runEnd(x, e + 1);
     words.push(...x.T.slice(k + 1, e + 1).map((t) => t.w));
   }
+  return nearName(words);
+}
+/** the words (squeezed) are one edit from a street of the region or of our files, the longer of the two of 5 letters or more */
+function nearName(words: readonly string[]): boolean {
   const q = squeeze(words);
   if (q.length < 4 || !/^\p{L}+$/u.test(q)) return false;
   if (!regionNear && REGION.size) regionNear = nearIndex(REGION);
@@ -1324,7 +1328,8 @@ function nearStreet(x: Text, k: number): boolean {
 /* ———— (3) « a street is in this text » (ERRATA 31) ———— */
 
 /** the words before a street's name that say it is one (ERRATA 31: « sur / on / coin / au coin de / à »; « à » with its
-    accent; English « on » before a name with its capital: « on Wagner », never the pronoun « on ferme », « on passe ») */
+    accent; « on » before a capitalised name or a name that is no word of the scrub's vocabulary: « on Wagner », « on
+    cartier », never the pronoun « on ferme », « on passe » — Rue de la Ferme, Rue Passe) */
 const MENTION = set('sur coin');
 /** a direction after a name says it is a street (« Sherbrooke est », « Jean-Talon ouest »; « est » only at the end of a
     clause: « … est loin » is the verb) */
@@ -1338,7 +1343,7 @@ function streetInText(x: Text): string {
     if (nameTok(x.T[k]) && gap(x, k) === 'space' && EN_TYPE.has(x.T[k + 1]?.w ?? '') && !EN_LOOSE.has(x.T[k + 1].w) && x.T[k].up && gap(x, k + 1) !== 'join') return `type: ${at()}`;
     const f = KNOWN.size ? matchIn(KNOWN, x, k) : -1;
     if (f >= 0 && gap(x, f) !== 'join') return `file: ${runText(x, k, f)}`;
-    if ((MENTION.has(w) || accentedA(x, k) || (w === 'on' && x.T[k + 1]?.up)) && gap(x, k) === 'space') {
+    if ((MENTION.has(w) || accentedA(x, k) || (w === 'on' && !!x.T[k + 1] && (x.T[k + 1].up || !VOCABULARY.has(x.T[k + 1].w)))) && gap(x, k) === 'space') {
       const s = streetAt(x, k + 1);
       if (s && !s.typed) return `${s.near ? 'near' : 'name'}: ${at()}`;
     }
@@ -1576,9 +1581,13 @@ function spared(x: Text, n: Num, s: Street): boolean {
 }
 /** why the number is hidden (the rules of the layer's head), or '' when it stays: `unit` (ERRATA 30), `lead` (a lead that
     says where someone lives), `street:typed / file / region / deny / near` (ERRATA 26, 27b: the kind of street near it),
+    `street:glued` (a street's name glued to the number: « 14papineau »),
     `deny` (3–5 digits nothing explains: ERRATA 21), `time-street` (a 24-hour time in a text that names a street), `text`
     (1–2 digits in a text that names a street: ERRATA 31), `word` (1–2 digits a word follows: ERRATA 27a) */
 function hidden(x: Text, n: Num, inText: boolean): string {
+  // a number glued to a street's name (« jsuis au 14papineau », a missed space): the letters are the word after it
+  const w = saint(n.tail);
+  if (n.tail.length >= 3 && !VOCABULARY.has(w) && ((KNOWN.get(w) ?? []).some((c) => c.length === 1) || (REGION.get(w) ?? []).some((c) => c.length === 1))) return 'street:glued';
   const near = streetAfter(x, n.last, n.digits);
   const nearWhy = near ? `street:${near.typed ? 'typed' : near.onFile ? 'file' : near.near ? 'near' : near.deny ? 'deny' : 'region'}` : '';
   if (n.digits > 5) return nearWhy;
