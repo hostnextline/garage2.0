@@ -225,6 +225,64 @@ step('5. The owner « montre-moi mardi »: a computer narrower than 1 680 px (he
   x.noErrors(o.page);
 });
 
+/** the visible controls of the whole document whose box meets the element `sel`, its own controls apart (fix4 D: what verify3
+    swept by hand — buttons, links, inputs, selects, summaries, tabs, switches, [tabindex]) */
+const controlsUnder = (page, sel) => page.evaluate((s) => {
+  const el = document.querySelector(s);
+  if (!el) return ['(no ' + s + ')'];
+  const b = el.getBoundingClientRect(), out = [];
+  for (const c of document.querySelectorAll('button, a[href], input, select, textarea, summary, [role=button], [role=tab], [role=switch], [tabindex]:not([tabindex="-1"])')) {
+    if (c.closest(s)) continue;
+    const r = c.getBoundingClientRect(), st = getComputedStyle(c);
+    if (!r.width || !r.height || st.visibility === 'hidden' || st.display === 'none') continue;
+    if (r.right <= b.left || r.left >= b.right || r.bottom <= b.top || r.top >= b.bottom) continue;
+    out.push(`${c.getAttribute('data-testid') || c.tagName} « ${(c.textContent || '').trim().slice(0, 30)} »`);
+  }
+  return out;
+}, sel);
+/** the CSS position of an element and of each of its ancestors (none fixed or sticky: in the page's flow) */
+const positions = (page, sel) => page.evaluate((s) => { const out = []; for (let e = document.querySelector(s); e && e !== document.documentElement; e = e.parentElement) out.push(getComputedStyle(e).position); return out; }, sel);
+const mainBox = (page) => page.evaluate(() => { const r = document.querySelector('#main').getBoundingClientRect(); return { x: Math.round(r.x), w: Math.round(r.width), y: Math.round(r.y + window.scrollY) }; });
+
+step('5b. ERRATA 14 at 1 024 × 768: Muse opens OVER the page as a sheet (a scrim, never docked), the page does not move, one tap folds it; « Muse a ouvert … » is in the page’s flow with no control under it, at 1 024 and at 1 280', async () => {
+  const o = await as('owner', { kind: 'desktop', viewport: { width: 1024, height: 768 } });
+  await o.page.goto(h.APP + `#/book?customer=${C.Marc}`);
+  await o.page.getByTestId('book-screen').waitFor({ timeout: 20000 });
+  const before = await mainBox(o.page), url = o.page.url();
+  await M.openPanel(o.page);
+  const cls = await o.page.evaluate(() => document.documentElement.className);
+  assert.ok(/\bmuse-over\b/.test(cls) && !/\bmuse-docked\b/.test(cls), `over the page, not docked: ${cls}`);
+  await o.page.getByTestId('muse-scrim').waitFor({ timeout: 5000 });
+  const panel = await o.page.getByTestId('muse-panel').boundingBox();
+  assert.ok(panel.x < before.x + before.w, `the panel lies over the page: ${JSON.stringify({ panel, before })}`);
+  assert.deepEqual(await mainBox(o.page), before, 'the page did not move nor narrow under the sheet');
+  await h.shot(o.page, 'muse-5b-1024-over');
+  // one tap on the dimmed page folds it; nothing moved, the address is the same
+  await o.page.getByTestId('muse-scrim').click({ position: { x: 40, y: 300 } });
+  await until(() => o.page.getByTestId('muse-panel').isVisible().catch(() => false), (v) => v === false, 5000);
+  assert.equal(await o.page.getByTestId('muse-panel').isVisible().catch(() => false), false, 'one tap folded it');
+  assert.ok(!/\bmuse-over\b/.test(await o.page.evaluate(() => document.documentElement.className)), 'no sheet left');
+  assert.equal(o.page.url(), url);
+  assert.deepEqual(await mainBox(o.page), before);
+  // « montre-moi mardi » at 1 024: the sheet folds, the line « Muse a ouvert … » is in the page's flow, nothing under it
+  for (const [w, hgt] of [[1024, 768], [1280, 800]]) {
+    await o.page.setViewportSize({ width: w, height: hgt });
+    await M.turns({ tools: [{ name: 'open_screen', arguments: { screen: 'agenda_day', day: TUESDAY } }] }, { text: 'Voilà mardi.' });
+    await M.ask(o.page, 'montre-moi mardi', { wait: false });
+    await o.page.getByTestId('muse-opened').waitFor({ timeout: 20000 });
+    await until(() => o.page.url(), (u) => u.includes(`#/agenda/${TUESDAY}?view=day`), 15000);
+    const pos = await positions(o.page, '[data-testid="muse-opened"]');
+    assert.ok(!pos.some((p) => p === 'fixed' || p === 'sticky'), `in the page's flow at ${w} px: ${pos.join(' < ')}`);
+    assert.deepEqual(await controlsUnder(o.page, '[data-testid="muse-opened"]'), [], `no control under the line at ${w} px`);
+    await h.shot(o.page, `muse-5b-${w}-opened`);
+    // « Revenir à Muse » is reachable and gives the panel back
+    await o.page.getByTestId('muse-reopen').click();
+    await o.page.getByTestId('muse-panel').waitFor();
+    await o.page.getByTestId('muse-send').waitFor({ timeout: 20000 });
+  }
+  x.noErrors(o.page);
+});
+
 step('6. « déplace Jean à demain 15 h »: the card (map, who gets late) → « Confirmer » → the agenda; « Texter … ? »: « Pas maintenant » sends nothing, then « Texter » sends one', async () => {
   const o = await as('owner', COMPUTER);
   await x.clearMock();
