@@ -525,55 +525,85 @@ never after a document's, a part's or a highway's number (« facture / soumissio
 réf / bon de travail », « pneus 225 », « la 440 », « sortie 41 de l'autoroute 20 »), a car's year or model number
 (« Lexus RX 350 », « Civic 2012 », « Sprinter 2500 »), nor a time's minutes; the unit after a street goes with it (« #204 »,
 « app 3 », « bureau 2300 », « suite 1100 », « local 4 », « unité 5 », « porte 2 »: one « [adresse] »); a postal code with any
-spaces around its dash; before every layer the Unicode white space is made plain (`spaces`: a non-breaking, narrow or
-thin space, a tab → a space; zero-width characters dropped), and a postal code or a phone number is caught in any spacing
-(a line break, four spaces, a comma between its halves, glued to « QC »). (4) THE NUMBER BACKSTOP (ERRATA 21, the fourth
-and LAST layer, `backstopSpans`, on every free text going to Meta, never in the card's box), in plain words: **a number of
-3, 4 or 5 digits is hidden (« [n°] ») unless the words RIGHT NEXT to it say what it is, and even then when a street
-follows it; a number of 1 or 2 digits is hidden when a street follows it.** Glued to any sign (« ok,3515 », « …6790 »,
-« @2280 »), with its letter (« 4500A », « 4550 b »), as « 3-2150 » or « 12 340 »: still a number. What may keep it, and
-nothing else: a price (a currency after it — « $ », dollars, piasses, balles, « + tx » —, « $ » before it, a price word
-before it — payé, coûte, prix, total, montant, dépôt, facturé, chargé —, money after « de »: « 150 de pièces »); a unit
-after it (km, mi, L, V, A, W, CCA, %, lb, po, pi, cc, tr/min, and hp, psi, Ah, N·m, kg, mm, cm, ml, gal, h, min — never
-« ch », a street's type; « A » and « W » written apart only when no name follows: « 450 A Zorblatt » is hidden); a time
-(« 10:30 », « 14:02:33 »), a date in figures (« 2026-12-17 », « 17/12/2026 »), a tire size (« 225/65R17 », « 225 65
-17 »), a code (« FL-910S », « F-150 », « 2026-0142 »: letters and a dash, or a part that starts with 0), a decimal (« 129,99 »),
-round thousands (« 98 000 »), a mileage word (« odomètre 134500 », « 187000 au compteur »); a year 1950–2039 right after the
-words of a car (« Silverado 2500 HD 2019 », « BMW X5 2018 », « Mazda 3 2014 ») or before a make or a model (« 2012 Honda »,
-« une 2015 de Toyota »), or after « année / modèle / un / une / ma / mon / sa / son / en / depuis » or a month; a model's
-number after a make or a model that HAS numbers (« F-150 », « RX 350 », « Silverado 1500 », « GLC 300 », « un 1500
-Silverado »; never « Corolla 455 »); a document's number after « facture / soumission / estimation / commande / dossier /
-bon / PO / réf » (« no / n° / # » between allowed); a phone's last 4 shown as such (« (…1234) », « cell …1234 », « finit
-par 1234 »; a `last4` of a tool's result as it is). NOT « sur / dans / numéro / no » alone, not « en route », not the end of
-a sentence, not a list. « A street follows »: a street type with its name, or a listed / on-file street (the deny list of
-the region's layer: a make, a model, a brand, a colour, a unit, a month, a shop word or a countable noun is no street
-without its type), right after the number or after one word that may stand between a civic number and its street (a
-letter, « bis », « sur », « dans »); never after a word that says what the number counts or measures (« 4 pneus d'hiver »,
-« 16 h Laval »). After « camion / truck / van / job / équipe / voiture / unité », a number of 1 or 2 digits stays when no
-street TYPE follows (« camion 2 Denis »), in the street layers too. A lead that says where someone lives (« j'habite »,
-« adresse », « je reste », « I live at », « my place is ») → « [n°] » whatever follows (but a unit, a currency or a month
-said right after it, unless « au / at / adresse » stands right before the number). A LEAK (ERRATA 22, for every test and
-verifier, `tests/fixtures/leaks.mjs`): the civic number AND its street in the same Meta body, in ANY order, at ANY distance
-(« on est sur tillemont. c'est le 1490 »), a unit with its street, a full postal code, a full phone number; a street name
-alone (no number) is like the postal area (§12, « sent »), counted only as information. Measured at fix5 (ERRATA 21): verify2's
-40 forms, verify3's 50 and its 7 on file, verify4's 60 and its 53 variants → 0 leak, unit and stack (the six places below),
-and the pilot's call and second read (« au 2160 sur cartier », « ok,3515 viau », « sur tillemont. c'est le 1490 »);
-verify3's whole-list sweep → 0 leak but « 4500 express / miles / watts » (a van's model number, two measures). THE PRICE,
-measured on 594 phrases of the shop (`tests/fixtures/shop-talk.json`: fix3's 215, verify3's 40, fix4's 160, fix5's 30
-written before measuring; the scrub corpus' 59 « keep: »; verify4's 60 and harder 30): « [adresse] » 4 (0.7 %, as before:
-« Client 3307 Lapointe », a fleet's « unité 14 », « 3 Tremblay », « 12 Gagnon »), « [n°] » 65 (10.9 %; 0 before) — a
-document's number a surname follows (« Soumission [n°] Bouchard »: every Québec surname is a street), counts before a name
-or a town (« [n°] Tremblay et [n°] Gagnon », « [n°] Laval »), a year a listed name follows (« Civic [n°] de Julie »), a
-time's minutes before a name (« 9 h [n°] Jean »), prices without « $ » (« c'était [n°] pour les freins »), mileage
-without « km » (« vidange faite à [n°] »), part numbers in figures (« ampoule [n°] », « NGK [n°] »), highways of 3 digits
-(« la [n°] »), horsepower (« [n°] ch »), a job's « #1234 ». What a person types goes as written (§12): the cost falls on
-notes and texts, never on the questions; the numbers that matter for the job are in the tools' columns (a job's number,
-the odometer, the invoice's amounts, the vehicle's year), which are numbers and never scrubbed. Speed: the same as before
-(a 6 KB text about 1 ms warm). Corpus `tests/fixtures/scrub-qc.json` (with verify2's 40 forms and 20 phrases, verify3's
-57), `src/features/muse/scrub-region.test.ts`, `scrub-backstop.test.ts`, `leaks.test.ts`, end to end
+spaces around its dash. BEFORE EVERY LAYER, ONE NORMALISATION (ERRATA 28, `normalise`; what Meta receives is the
+normalised text): NFKC (fullwidth, mathematical, circled, superscript and subscript digits and letters → plain), every
+decimal digit of any script (Arabic-Indic, Persian, Devanagari, Thai…) and the dingbat circled digits → 0–9, a keycap or a
+mark put on a digit → the digit, the format and invisible characters dropped (soft hyphen, zero-width spaces and joiners,
+word joiner, direction marks, variation selectors…), the blank fillers (Hangul, Braille) and every Unicode space or tab →
+a space, the Unicode line breaks → a line break (« ٢١٦٠ cartier » is « 2160 cartier » for every layer). Postal codes and
+phones (ERRATA 32): a postal code is letter-digit-letter, at most 3 signs with spaces around them, digit-letter-digit, any
+case, letters glued before or after (« H2G/2P3 », « h2g2p3qc », « MontréalH2G 2P3 »); a phone is a run of digits with at most
+3 signs between two of them, 10 digits (11 with its « 1 ») grouped as a phone is (whole, 3-7, 3-3-4, 3-3-2-2, digit by
+digit, in pairs: « 51 45 55 12 34 »), or such a group inside a longer run (« camion 2 514 555 12 34 »); measured: no false
+positive more than round 5 on 878 texts. (4) THE NUMBER BACKSTOP (ERRATA 18, 21, then the lead's principle of round 6,
+ERRATA 26–31 and 34: the fourth and LAST layer, `backstopReasons`, on every free text going to Meta, never in the card's
+box). **A number's fate depends on three things only: a CLOSED context right next to it that says what it is; a street near
+it, which ALWAYS beats the context; and, for a number of 1 or 2 digits, a street named anywhere in the same text. A word
+list made to keep a NAME (the deny list) never keeps a number.** In `scrub.ts` one place decides each: `explained` (the
+closed contexts), `streetAfter` / `streetAt` (« a street is near »), `streetInText` (« a street is in this text »). In plain
+words: a UNIT before a number hides it, always (« app / appt / apt / appart / appartement / logement / log / unité / unit /
+suite / local / bureau / porte », « no / n° / numéro / # / : » between allowed: « app numéro 3 », « local 12 », « porte 2 »);
+a lead that says where someone lives (« j'habite », « adresse », « je reste », « I live at ») hides it whatever follows; A
+STREET NEAR IT hides it: the next word, whatever spaces, line breaks, signs or emoji stand between (« 4500🔧papineau »,
+« 31⏎⏎rue Saint-Hubert »), or the word after one word that may stand between a civic and its street (a letter, « bis / ter /
+sur / dans / on »), being a street type with its name, a street on file, ANY name of the region's list — makes, models,
+brands, colours, months, common words included (« 1985 lincoln », « 12 cadillac », « 7 grise », « le 3 janvier »: Rue
+Juillet, Rue Janvier, Rue Mars, Chemin des Sept exist) — or a near-match of one (one letter off after doubled letters are
+collapsed and « st / ste / saint / sainte » made alike: « cartie », « belechasse », « viaux », « sommerled »; for the number
+decisions only, never to scrub a name, and never a word of the scrub's own vocabulary: « place » is no « Plage »); a
+currency, percent or degree sign right after the number is its unit (the veto does not look past it); the closed
+exceptions (ERRATA 26): a car's year right after the car's words with a deny-list word after it (« Civic 2012 grise »,
+« Honda Civic 2018 Sport »), a year right before a make AND that make's model (« 2015 Ford F-150 », `data/car-models.ts`),
+a count of 1 or 2 digits before a car, a brand or a colour in the plural (« 2 grises »), with that brand's model or size
+after it (« 4 Cooper CS5 ») or in a list of counts one of whose things is no street (« 2 Golf et 1 Jetta »; never « 12
+traverse et 8 canyon », a list of addresses). Then: a number of 3 to 5 digits is hidden unless a closed context explains it
+(DEFAULT-DENY); a number of 1 or 2 digits in a text that names a street (a type and its name, a street on file, « sur / coin
+/ à » and a name of the list or a near-match, English « on » before a capitalised name, a name then « ouest / nord / sud »
+or « est » ending its clause) is hidden unless a count noun or a unit right after it, a time, a date with its month or
+weekday, money, an ordinal, « fois », a highway or an exit, a decimal, a code glued to letters or a model's number explains
+it (« On est sur Wagner. Le 12, porte de côté. »); otherwise a number of 1 or 2 digits a word follows (same line or after
+line breaks) is hidden unless a closed context explains it (« 14 bellechase », « jsuis o 6 lajeunese »). THE CLOSED
+CONTEXTS (`explained`): money (a currency after, « $ » before, « payé / coûte / prix / total / montant / dépôt / facturé /
+chargé », and since ERRATA 34 « reste / doit / dois / doit encore / solde / balance / acompte / taux (horaire) / tarif »
+before, « chacun / chaque / + pose / l'unité » after); a unit after it; a decimal; round thousands; a mileage word; a
+document's noun (« facture / soumission / estimation / commande / dossier / PO / réf », « bon » ONLY in « bon de commande /
+bon de travail / bon no / n° / # »: ERRATA 29); a part's number after « pièce / part / réf » or a parts brand of a closed list
+(Napa, NGK, Bosch, Denso, Motorcraft, ACDelco, Mopar, Monroe, Moog, Raybestos, Akebono, Wix, Fram, Purolator, Champion,
+Autolite, Dayco, Gates: none is a street of the region); a phone's last 4 shown as such; a car's year (1950–2039) next to the
+car's words or after « année / modèle / un / une / ma / mon / sa / son / en / depuis » or a month; a model's number ONLY from
+its make's CLOSED list (`data/car-models.ts`, sourced: « Mazda 3 », « RX 350 », « Silverado 1500 », « C 300 », « BMW
+328i »; never « mazda 4550 »); a 24-hour time (« vers 1430 », « à 0730 », « entre 1300 et 1500 ») only in a text that names
+no street; a code starting with 0; and for 1 or 2 digits: a count noun of the lists (an adjective may stand between; 10 and
+more in the plural), a list of counts, a date (month after or before, weekday before, « du 24 au 27 décembre »), a time's
+minutes, a highway (« la 20 », « autoroute 40 », « sortie 76 », a way after it: « la 20 Ouest »), « camion / truck / van /
+job / équipe / voiture » before it, « qui / que » after it, an ordinal, « fois / x ». A LEAK (ERRATA 22, `tests/fixtures/
+leaks.mjs`, read after its OWN normalisation, written apart from the scrub's): the civic number AND its street in the same
+Meta body, in ANY order, at ANY distance, a unit with its street, a full postal code, a full phone number; a street name
+alone (no number) is like the postal area (§12), counted only as information. THE RELEASE GATE (ERRATA 35): every leak a
+verifier finds is graded common / plausible / rare / contrived; release needs ZERO common or plausible ones. ACCEPTED
+RESIDUAL RISK (contrived, or ruled by the lead): a number spelled out in words (« quarante-cinq cents Papineau », dictated
+as « 45 cents papineau ») and letters for digits (« 2l60 cartier », « 45OO » is caught only because a street follows it);
+known rare forms left: a small civic said AFTER a bare street name with nothing that marks it as a street (« Fleury, 12 »,
+« c'est fleury 12 »), English « on » before a lowercase name, a civic hidden behind a closed context of 3–5 digits while the
+street is named elsewhere in the text (« payé 4500, sur papineau »). Measured at fix6 (round 6): verify2's 40 forms,
+verify3's 50 and its 7 on file, verify4's 60 and its 53 variants, verify5's 60 and its 71 variants → 0 leak by leaks.mjs
+and by verify5's own reader (but the 3 accepted above), unit AND stack (the six places below) and the pilot's call and
+second read. THE PRICE, measured on 647 texts of the shop (`tests/fixtures/shop-talk.json`'s 445, the corpus' 42 « keep: »,
+verify4's 60 and harder 30, verify5's 40 day texts, fix6's 30 written before measuring; `muse/reports/fix6-proofs/
+e-price-final.out`): « [adresse] » 3 (0.5 %), « [n°] » in 110 (17.0 %; round 5: 10.9 %) — verify5's 40 lose 4 (a rotor's
+part number, « camion 3 Longueuil », a customer's file number, the door code: wanted). What it costs, by rule: the deny-list
+streets (a day before « janvier / mars / juillet / sept. », « 300 miles », « 2 Avalon et 1 Sonata »), a bare date in a text
+that names a street (« on est sur Wagner, passez le 14 » → « le [n°] »: the lead accepted it), a small number a word follows
+(« 4 en stock », « 89 pour la rotation »), a document's number a surname follows. The server's own day words are read the
+same way (« jeu. 4 mars », « samedi 17 janvier » lose their day; the ISO `day` is beside them in the tools' results, not in
+the moments' words). What a person types goes as written (§12): the cost falls on notes and texts, never on the questions;
+the tools' columns (a job's number, the odometer, the invoice's amounts, the vehicle's year) are numbers and never
+scrubbed. Speed: a 6 KB text about 1 ms warm. Corpus `tests/fixtures/scrub-qc.json` (with verify2's 40 forms and 20
+phrases, verify3's 57), `src/features/muse/scrub-region.test.ts`, `scrub-backstop.test.ts`, `leaks.test.ts`, end to end
 `tests/api/muse-privacy.test.mjs` (a customer's note, a job's note, a web booking's problem, GoHighLevel's thread,
-`incoming_texts`, the « Conversation »
-draft; verify2's, verify3's and verify4's forms, verify3's on file and its 40 phrases; verify4's variants)), and marked tainted by any free text the person did not write (`taint.ts`: then at most one proposal, on a target
+`incoming_texts`, the « Conversation » draft; verify2's to verify5's forms, verify3's and verify5's on file, verify3's 40
+phrases; verify4's and verify5's variants) and `muse-pilot.test.mjs` (verify4 P4, verify5 P5: the pilot's call and its
+second read)), and marked tainted by any free text the person did not write (`taint.ts`: then at most one proposal, on a target
 the person named, never certain kinds; a question inherits the taint of the turns its history replays, kept on
 `muse_questions.taint`). Tools:
 `tools/read/*` (19 reading tools), `tools/app.ts` (`open_screen`, `show`: the server builds the `#/…` address, the app's
@@ -605,8 +635,9 @@ text first: a stop, a person, a call, a refund or a credit, a complaint, a cance
 text cannot go; never confirm a booking; never a precise hour instead of a moment offered; never « on s'en occupe / c'est
 sur nous » —, then « Le prénom du client (prenom_du_client) peut être utilisé. ») and as the user message ONE JSON object
 `{liste_de_prix, moments_offerts, dernier_texto_du_client, texto_a_relire, prenom_du_client}` (the two texts scrubbed; the
-customer's first name on file, else null) — its answer is « ok » only when it is exactly `{"ok": true, "reasons": []}` with
-ONE "ok" key written (ERRATA 23: an « ok » with a reason, or a second "ok" key, is unreadable); « no », a fault, 15 s or an
+customer's first name on file, else null) — its answer is « ok » ONLY when, trimmed, it is exactly `{"ok": true,
+"reasons": []}`, `{"reasons": [], "ok": true}` or `{"ok": true}` (any white space between the tokens: ERRATA 33; a reason,
+a second "ok" or "reasons" key, an extra key, an escaped key → unreadable; a « no » is read as a no with its reasons); « no », a fault, 15 s or an
 unreadable answer → nothing is sent, outcome `second_read` (the 16th, « Bloqué à la relecture : … » in « Pilote
 automatique »), the owners pushed in « En vrai »; its tokens are the run's (the pilot's budget). Measured on the real model
 (`tests/fixtures/meta-check-v3.json`, 2026-12-11, 116 cases: verify3's and verify4's 50 bad replies, their 50 customer texts
