@@ -44,6 +44,9 @@ describe('the bubbles drawn', () => {
   it('the computer keeps the window beside the panel: conversation.css moves it left of the 420 px panel (errata 5)', () => {
     expect(css).toMatch(/html\.muse-docked \.app-wide \.conv-win\s*\{[^}]*right:\s*444px/);
     expect(css).toMatch(/html\.muse-docked \.app-wide \.conv-heads\s*\{[^}]*right:\s*444px/);
+    // and over the page, under 1 280 px (errata 14)
+    expect(css).toMatch(/html\.muse-over \.app-wide \.conv-win\s*\{[^}]*right:\s*444px/);
+    expect(css).toMatch(/html\.muse-over \.app-wide \.conv-heads\s*\{[^}]*right:\s*444px/);
   });
   it('a peek for a young unread text only', () => {
     const c = head('5145550130');
