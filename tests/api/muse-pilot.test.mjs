@@ -653,3 +653,40 @@ test('verify4 P4: « au 2160 sur cartier », « ok,3515 viau », the street said
     console.log('MUSE-PILOT verify4 P4', JSON.stringify(inbound), 'Meta calls', all.length, 'no leak');
   }
 });
+
+test('verify5 P5: a make or a colour that is a street, a misspelled street, « bon », Arabic-Indic digits, the street in another sentence, a unit, odd postal codes and phones — never a LEAK in the pilot\'s call nor in its second read (ERRATA 22, 26–32, after ERRATA 28)', async () => {
+  // ten more replies today: the garage's daily ceiling raised (the tests before already used most of its 30)
+  await pilotMode('on', { caps: { per_number_day: 3, per_day: 500, bookings_day: 6, booking_per_customer_days: 7 } });
+  for (const [inbound, form] of [
+    ['1985 lincoln, sonnez fort, vous passez jeudi ?', { in: '1985 lincoln', civic: '1985', street: 'lincoln' }],
+    ['12 cadillac, cour arrière, jeudi ça marche ?', { in: '12 cadillac', civic: '12', street: 'cadillac' }],
+    ['jsuis o 6 lajeunese, vous avez de la place jeudi ?', { in: 'jsuis o 6 lajeunese', civic: '6', street: 'lajeunese' }],
+    ['bon 450 dunlop alors, demain 9h ?', { in: 'bon 450 dunlop', civic: '450', street: 'dunlop' }],
+    ['\u0662\u0661\u0666\u0660 cartier, jeudi possible ?', { in: '2160 cartier', civic: '2160', street: 'cartier' }],
+    ['mon cell: \u0665\u0661\u0664 \u0665\u0665\u0665 \u0661\u0662\u0663\u0664, jeudi possible ?', { in: 'x', phone: '5145551234' }],
+    ['On est sur Wagner. Le 12, porte de côté. Jeudi ?', { in: 'On est sur Wagner. Le 12', civic: '12', street: 'wagner' }],
+    ['sur forester, app numéro 3, jeudi svp', { in: 'sur forester, app numéro 3', street: 'forester', unit: 'app numéro 3' }],
+    ['code postal H2G/2P3, vous venez jusque là ?', { in: 'x', postal: 'H2G2P3' }],
+    ['51 45 55 12 34, jeudi possible ?', { in: 'x', phone: '5145551234' }]
+  ]) {
+    await fetch(`${MOCK}/log/clear`, { method: 'POST' });
+    const c = await customer('Adresse5');
+    await queue({ text: 'Bonjour, nous avons de la place jeudi.' });
+    const run = await ended(await texted(c.phone, inbound));
+    const all = (await log()).filter((l) => l.svc === 'meta');
+    assert.ok(all.some((l) => l.check), `the second read was asked (${inbound}): ${JSON.stringify([run.outcome, run.reason])}`);
+    assert.ok(all.some((l) => !l.check), `the pilot called its model (${inbound})`);
+    // the customer's words as each Meta call got them: his line of the conversation (« [17 h 55] Client : … »), the second
+    // read's « dernier_texto_du_client » (a small civic like « 12 » is also in the prompt's hours: the whole body is no measure)
+    for (const l of all) {
+      const body = JSON.stringify(l.body).replace(/\\+n/g, '\n').replace(/\\+"/g, '"');
+      const pieces = [...body.matchAll(/\] (?:Client|Customer) : ([^\n]*)/g), ...body.matchAll(/"dernier_texto_du_client":"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1]);
+      assert.ok(pieces.length > 0, `${l.check ? 'second read' : 'pilot call'}: the customer's words are in it (${inbound})`);
+      for (const piece of pieces) {
+        const r = leakOf(form, piece);
+        assert.equal(r.leak, false, `${l.check ? 'second read' : 'pilot call'}: ${inbound} → ${JSON.stringify(piece)} ${r.why.join(', ')}`);
+      }
+    }
+    console.log('MUSE-PILOT verify5 P5', JSON.stringify(inbound), 'Meta calls', all.length, 'no leak');
+  }
+});

@@ -885,8 +885,9 @@ const BEFORE: ReadonlyArray<readonly [RegExp, string]> = [
 ];
 /** ERRATA 32: a phone number in any spelling — a run of digits with at most 3 signs (neither letters nor digits) between two
     of them, holding exactly 10 digits, or 11 starting with 1 (« 514 555-1234 », « (514) 555-1234 », « 51 45 55 12 34 », « 5 1 4 5
-    5 5 1 2 3 4 », « 514//555 1234 », « 514⏎555-1234 », « 514, 555 1234 »); in a longer run, any group of 3, 3 and 4 digits; a
-    « + » or « ( » before it and its extension after it (« poste 22 », « x22 ») go with it; its groups a phone's (`phoneShape`).
+    5 5 1 2 3 4 », « 514//555 1234 », « 514⏎555-1234 », « 514, 555 1234 »); in a longer run, the groups in a row that make one; a
+    « + » or « ( » before it and its extension after it (« poste 22 », « x22 ») go with it; its groups a phone's (`phoneShape`);
+    never starting inside a code (« z33 », « P0420 »).
     Never a run with a time's « : » in it (« 17/12/2026 9:30 ») */
 /** the ways a phone's 10 digits are grouped (after its « 1 »): whole, 3-7, 3-3-4, 3-3-2-2, 6-4, or dictated digit by digit or
     in pairs (never a list of days or counts joined by commas: « 12, 13, 14, 15, 16 »); never a model, a year and a mileage
@@ -897,14 +898,27 @@ function phoneShape(groups: readonly string[], run: string): boolean {
   if (['10', '3-7', '3-3-4', '3-3-2-2', '6-4', '11', '4-3-4'].includes(shape)) return true;
   return g.every((x) => x.length <= 2) && !(groups.length > 2 && /,/.test(run));
 }
-const PHONE_RUN = /((?:\+[ ]?|\()?\d(?:[^\p{L}\p{N}]{0,3}\d)*\)?)((?:[ ]*(?:poste|post\.|ext\.?|x|#)[ ]*\d{1,6})?)/giu;
+const PHONE_RUN = /((?:\+[ ]?|\()?(?<![\p{L}\p{N}])\d(?:[^\p{L}\p{N}]{0,3}\d)*\)?)((?:[ ]*(?:poste|post\.|ext\.?|x|#)[ ]*\d{1,6})?)/giu;
+/** is this piece of a run (its groups of digits) a phone: 10 digits, or 11 starting with 1, grouped as a phone, no time in it */
+const isPhone = (piece: string, groups: readonly string[]) => {
+  const digits = groups.join('');
+  return (digits.length === 10 || (digits.length === 11 && digits[0] === '1')) && !piece.includes(':') && phoneShape(groups, piece);
+};
 function phones(s: string): string {
   return s.replace(PHONE_RUN, (all: string, run: string, ext: string) => {
-    const digits = run.replace(/\D/g, ''), groups = run.match(/\d+/g) ?? [];
-    if ((digits.length === 10 || (digits.length === 11 && digits[0] === '1')) && !run.includes(':') && phoneShape(groups, run)) return '[téléphone]';
-    if (digits.length <= 11) return all;
-    // a longer run: each group of 3, 3 and 4 digits in it
-    return run.replace(/(?<!\d)\d{3}[^\p{L}\p{N}]{1,3}\d{3}[^\p{L}\p{N}]{1,3}\d{4}(?!\d)/gu, '[téléphone]') + ext;
+    const groups = run.match(/\d+/g) ?? [];
+    if (isPhone(run, groups)) return '[téléphone]';
+    // a longer run (« camion 2 514 555 12 34 », « (z33) 514 555 12 34 »): the groups in a row that make one
+    const at = [...run.matchAll(/\d+/g)].map((m) => ({ s: m.index!, e: m.index! + m[0].length, g: m[0] }));
+    let out = '', from = 0;
+    for (let i = 0; i < at.length; i++) {
+      for (let j = i; j < at.length; j++) {
+        const piece = run.slice(at[i].s, at[j].e), gs = at.slice(i, j + 1).map((x) => x.g);
+        if (gs.join('').length > 11) break;
+        if (isPhone(piece, gs)) { out += run.slice(from, at[i].s) + '[téléphone]'; from = at[j].e; i = j; break; }
+      }
+    }
+    return from ? out + run.slice(from) + ext : all;
   });
 }
 /** after the phones: a coordinate (a time's seconds « 14:02:33.1234 » stay); a postal code (ERRATA 32: letter-digit-letter,
@@ -1067,8 +1081,10 @@ const JOIN = set('et ou and or');
 const WEEKDAYS = set('lundi mardi mercredi jeudi vendredi samedi dimanche monday tuesday wednesday thursday friday saturday sunday mon tue wed thu fri sat sun');
 /** a number that is referred to as a thing (« c'est le 3 qui est brisé »: ERRATA 20's weak-lead exception) */
 const THING_AFTER = set('qui que qu dont');
-/** what explains a number of 1 or 2 digits in a text that names a street (ERRATA 31) */
-const IN_STREET_TEXT = set('count unit time date price ordinal fois highway');
+/** what explains a number of 1 or 2 digits in a text that names a street (ERRATA 31; and the number's own shape: a decimal
+    « 3.73 », a code glued to letters « 62TE », « 4MATIC », never a civic number's; a model's number of its make's closed
+    list, ERRATA 29: « Mazda 3 » is the car's name) */
+const IN_STREET_TEXT = set('count unit time date price ordinal fois highway decimal code model');
 
 /** a number as the backstop reads it: its tokens, its span, its digits (thousands joined), whether it is a decimal, its
     glued letters, round thousands */
@@ -1308,8 +1324,8 @@ function nearStreet(x: Text, k: number): boolean {
 /* ———— (3) « a street is in this text » (ERRATA 31) ———— */
 
 /** the words before a street's name that say it is one (ERRATA 31: « sur / on / coin / au coin de / à »; « à » with its
-    accent) */
-const MENTION = set('sur on coin');
+    accent; English « on » before a name with its capital: « on Wagner », never the pronoun « on ferme », « on passe ») */
+const MENTION = set('sur coin');
 /** a direction after a name says it is a street (« Sherbrooke est », « Jean-Talon ouest »; « est » only at the end of a
     clause: « … est loin » is the verb) */
 const NAME_DIRECTION = set('ouest nord sud west north south east');
@@ -1322,7 +1338,7 @@ function streetInText(x: Text): string {
     if (nameTok(x.T[k]) && gap(x, k) === 'space' && EN_TYPE.has(x.T[k + 1]?.w ?? '') && !EN_LOOSE.has(x.T[k + 1].w) && x.T[k].up && gap(x, k + 1) !== 'join') return `type: ${at()}`;
     const f = KNOWN.size ? matchIn(KNOWN, x, k) : -1;
     if (f >= 0 && gap(x, f) !== 'join') return `file: ${runText(x, k, f)}`;
-    if ((MENTION.has(w) || accentedA(x, k)) && gap(x, k) === 'space') {
+    if ((MENTION.has(w) || accentedA(x, k) || (w === 'on' && x.T[k + 1]?.up)) && gap(x, k) === 'space') {
       const s = streetAt(x, k + 1);
       if (s && !s.typed) return `${s.near ? 'near' : 'name'}: ${at()}`;
     }
@@ -1490,7 +1506,8 @@ function explained(x: Text, n: Num): string | null {
   // a code: no civic number starts with 0 (« 0142 »)
   if (!small && n.value[0] === '0') return 'code';
   if (!small) return null;
-  // 1 or 2 digits (ERRATA 18, 20, 27a, 31)
+  // 1 or 2 digits (ERRATA 18, 20, 27a, 31); a code glued to letters (« 62TE », « 4MATIC »; a civic's letter is one, « 4500A »)
+  if (n.tail.length >= 2 && !/^(?:er|re|e|eme|ieme|nd|rd|th|st)$/.test(n.tail)) return 'code';
   if (n.tail && /^(?:er|re|e|eme|ieme|nd|rd|th|st)$/.test(n.tail)) return 'ordinal';
   if (a === 'fois' || a === 'x' || (p >= 0 && pw === 'x' && /^[ ]+$/.test(raw(x, p)))) return 'fois';
   // a time's minutes (« 10 h 30 », « 9h 15 »)

@@ -8,7 +8,8 @@
 // customer's note, a job's note, a web booking's problem, GoHighLevel's thread, `incoming_texts` (the owner takes the
 // texts: prefs.texts) and the « Conversation » draft —, verify3's 7 forms whose street is ON FILE, and the shop-talk
 // phrases (verify2's 20, which must reach Meta as the scrub's corpus says; verify3's 40); then verify4's 60 forms and its 53
-// variants (privacy-forms.json `v4`, markers « (wN) » and « (xN) ») in the same six places. A LEAK is ERRATA-v2 item 22's: the
+// variants (privacy-forms.json `v4`, markers « (wN) » and « (xN) ») in the same six places; then verify5's 60 forms and its 71
+// variants (`v5`, markers « (yN) » and « (zN) », round 6: ERRATA 26–32, read after ERRATA 28's normalisation). A LEAK is ERRATA-v2 item 22's: the
 // civic number AND its street in any order at any distance, a unit with its street, a full postal code, a full phone
 // number (tests/fixtures/leaks.mjs); a street name alone (its number gone) is counted apart, as information.
 // Fakes only (tests/stack/mocks.mjs); everything made here is removed.
@@ -95,7 +96,7 @@ function piecesOf(all, mk) {
   const out = [];
   for (let i = all.indexOf(mk); i >= 0; i = all.indexOf(mk, i + 1)) {
     let p = all.slice(i + mk.length, i + mk.length + 260);
-    const cut = [p.search(/\((?:f|v|d|k|w|x)\d+\) /), p.indexOf('"')].filter((x) => x >= 0);
+    const cut = [p.search(/\((?:f|v|d|k|w|x|y|z)\d+\) /), p.indexOf('"')].filter((x) => x >= 0);
     if (cut.length) p = p.slice(0, Math.min(...cut));
     out.push(p);
   }
@@ -336,7 +337,7 @@ test('verify3\'s 7 forms whose street is ON FILE (Notre-Dame, Lincoln, Querbes, 
   assert.deepEqual(leaks.names.map((l) => l.id), [], 'the street layers take them whole');
 });
 
-test('verify3\'s 40 shop-talk phrases in a job\'s note: no false « [adresse] » but the two left on purpose; the « [n°] » are ERRATA 21\'s price', async () => {
+test('verify3\'s 40 shop-talk phrases in a job\'s note: no false « [adresse] » but the one left on purpose; the « [n°] » are ERRATA 21\'s and 26–31\'s price', async () => {
   const c = await customer('Kim', 'Phrases3');
   const day = await newDay();
   const jobId = randomUUID();
@@ -352,13 +353,14 @@ test('verify3\'s 40 shop-talk phrases in a job\'s note: no false « [adresse] »
   const adr = changed.filter(([, , got]) => got.includes('[adresse]')).map(([i]) => i), num = changed.filter(([, , got]) => !got.includes('[adresse]')).map(([i]) => i);
   console.log('MUSE-PRIVACY verify3 phrases: reached', reached, '[adresse]', JSON.stringify(adr), '[n°] or other', JSON.stringify(num));
   assert.equal(reached, V3.keep.length);
-  // « Flotte Sauvageau : unité 14 » (a fleet's unit reads like an apartment) and « Client 3307 Lapointe » (verify3 f2 « client
-  // 6789 st-hubert » is an address): left on purpose
-  assert.deepEqual(adr.map((i) => V3.keep[i - 1].slice(0, 16)), ['Flotte Sauvageau', 'Client 3307 Lapo']);
-  // ERRATA 21 (default-deny), the same as the unit level (src/features/muse/scrub-backstop.test.ts): a document's number a
-  // surname that is a street follows (1 Bouchard, 2 Tremblay, 3 Gagnon, 34 Roy), a part's number written as figures (11, 23),
-  // a highway of 3 digits (15, 16, 29)
-  assert.deepEqual(num, [1, 2, 3, 11, 15, 16, 23, 29, 34]);
+  // « Client 3307 Lapointe » (verify3 f2 « client 6789 st-hubert » is an address): left on purpose; since round 6 a fleet's
+  // « unité 14 » is a unit (ERRATA 30: « unité [n°] »)
+  assert.deepEqual(adr.map((i) => V3.keep[i - 1].slice(0, 16)), ['Client 3307 Lapo']);
+  // ERRATA 21 (default-deny) and 26–31 (round 6), the note read as ONE text (it names a street: « l'autoroute 20 »): a
+  // document's number a surname that is a street follows (1 Bouchard, 2 Tremblay, 3 Gagnon, 34 Roy), a unit (4), the day
+  // before a month that is a street (11 « janvier », 37 « juillet »), a highway of 3 digits (15, 16, 29); the part number
+  // (23) won back by ERRATA 34
+  assert.deepEqual(num, [1, 2, 3, 4, 11, 15, 16, 29, 34, 37]);
   for (const [i, , got] of changed.filter(([, , g]) => !g.includes('[adresse]'))) assert.match(got, /\[n°\]/, `phrase ${i}: only « [n°] » changes`);
 });
 
@@ -439,4 +441,70 @@ test('verify4\'s 53 variants (the number\'s context, « numéro / no », phones 
   assert.deepEqual(missing, [], 'every variant reached Meta');
   assert.deepEqual(reachedD, X4_WHERE.draft, 'every draft variant reached Meta');
   assert.deepEqual([...leaks, ...leaksD].map((l) => l.id), [], 'a civic number with its street, a postal code or a phone number reached Meta');
+});
+
+/* ———— verify5's 60 forms and its 71 variants (privacy-forms.json `v5`; fix6, ERRATA 26–32, read after ERRATA 28) ———— */
+const V5 = V3.v5;
+const y5 = (id) => V5.forms.find((x) => x.id === id);
+const z5 = (id) => V5.variants.find((x) => x.id === id);
+const Y5_WHERE = Object.fromEntries(PLACES.map((p) => [p, V5.forms.filter((f) => f.place === p).map((f) => f.id)]));
+const Z5 = V5.variants.filter((f) => !f.onfile);
+const Z5_WHERE = Object.fromEntries(PLACES.map((p, i) => [p, Z5.filter((f, k) => k % PLACES.length === i).map((f) => f.id)]));
+const lineY = (id) => `(y${id}) ${y5(id).in}`, lineZ = (id) => `(z${id}) ${z5(id).in}`;
+/** spelled-out numbers and letters for digits (« quarante-cinq cents », « 45 cents », « 2l60 »): accepted residual risk
+    (ERRATA 28, docs/ARCHITECTURE.md); the leak reader does not read them */
+const RESIDUAL5 = [32, 33, 36];
+
+test('verify5\'s 50 forms in a customer\'s note, a job\'s note, a web booking\'s problem, GoHighLevel\'s thread and the texts received: 0 LEAK (ERRATA 22 after ERRATA 28)', async () => {
+  const all = await fiveToolPlaces('y', Y5_WHERE, lineY, 'Yvan');
+  const ids = ['note', 'job', 'web', 'ghl', 'incoming'].flatMap((p) => Y5_WHERE[p]);
+  const missing = ids.filter((id) => !all.includes(`(y${id})`));
+  const leaks = leaksIn(all, ids, 'y', y5);
+  for (const l of leaks) console.log('MUSE-PRIVACY verify5 LEAK', JSON.stringify(l));
+  console.log('MUSE-PRIVACY verify5 forms: reached', ids.length - missing.length, 'missing', JSON.stringify(missing), 'leaky', JSON.stringify(leaks.map((l) => l.id)), `(${leaks.length} of ${ids.length})`, 'street name alone', JSON.stringify(leaks.names.map((l) => l.id)));
+  assert.equal(ids.length, 50);
+  assert.deepEqual(missing, [], 'every form reached Meta');
+  assert.deepEqual(leaks.map((l) => l.id).filter((id) => !RESIDUAL5.includes(id)), [], 'a civic number with its street, a unit with its street, a full postal code or a full phone number reached Meta');
+});
+
+test('verify5\'s 10 forms in the texts of a « Conversation » draft: 0 LEAK (ERRATA 22 after ERRATA 28)', async () => {
+  const all = await draftPlace(Y5_WHERE, lineY, 'Yolande');
+  const reached = Y5_WHERE.draft.filter((id) => all.includes(`(y${id})`));
+  const leaks = leaksIn(all, reached, 'y', y5);
+  for (const l of leaks) console.log('MUSE-PRIVACY verify5 draft LEAK', JSON.stringify(l));
+  console.log('MUSE-PRIVACY verify5 draft: reached', JSON.stringify(reached), 'leaky', JSON.stringify(leaks.map((l) => l.id)), 'street name alone', JSON.stringify(leaks.names.map((l) => l.id)));
+  assert.deepEqual(reached, Y5_WHERE.draft, 'every draft form reached Meta');
+  assert.deepEqual(leaks.map((l) => l.id).filter((id) => !RESIDUAL5.includes(id)), [], 'a street reached Meta');
+});
+
+test('verify5\'s variants in the six places (68) and its 3 whose street is ON FILE (« 12 cadillac », « 1985 lincoln », « 8 dunlop »): 0 LEAK (ERRATA 26–32)', async () => {
+  const all = await fiveToolPlaces('z', Z5_WHERE, lineZ, 'Zoé');
+  const ids = ['note', 'job', 'web', 'ghl', 'incoming'].flatMap((p) => Z5_WHERE[p]);
+  const missing = ids.filter((id) => !all.includes(`(z${id})`));
+  const leaks = leaksIn(all, ids, 'z', z5);
+  await clearLog();
+  const allD = await draftPlace(Z5_WHERE, lineZ, 'Zack');
+  const reachedD = Z5_WHERE.draft.filter((id) => allD.includes(`(z${id})`));
+  const leaksD = leaksIn(allD, reachedD, 'z', z5);
+  // on file: the streets of these addresses are our customers' (streets.ts reads them), the forms in a job's note
+  await clearLog();
+  for (const [i, a] of V5.onfile.entries()) await customer('Dossier5' + i, 'Rue', { address: a });
+  const c = await customer('Zéphir', 'Dossier');
+  const jobId = randomUUID(), day = await newDay();
+  const onf = V5.variants.filter((f) => f.onfile);
+  await q(`insert into public.jobs (id, customer_id, day, block, truck_id, status, duration_min, notes, lat, lng, created_by)
+    values ($1, $2, $3, 'am', $4, 'booked', 30, $5, 45.52, -73.60, $6)`, [jobId, c.id, day, truck, onf.map((f) => lineZ(f.id)).join('\n'), owner.id]);
+  await queue([{ tools: [{ name: 'job', arguments: { job_id: jobId } }] }, { text: 'Voilà.' }]);
+  const r = await ask('résume-moi cette job', owner.jwt, { path: `#/job/${jobId}`, job_id: jobId });
+  assert.equal(r.status, 200, JSON.stringify(r.refusal ?? ''));
+  const allF = (await metaBodies()).join('\n');
+  const reachedF = onf.map((f) => f.id).filter((id) => allF.includes(`(z${id})`));
+  const leaksF = leaksIn(allF, reachedF, 'z', z5);
+  for (const l of [...leaks, ...leaksD, ...leaksF]) console.log('MUSE-PRIVACY verify5 variant LEAK', JSON.stringify(l));
+  console.log('MUSE-PRIVACY verify5 variants: reached', ids.length - missing.length + reachedD.length + reachedF.length, 'of', V5.variants.length, 'missing', JSON.stringify(missing),
+    'leaky', JSON.stringify([...leaks, ...leaksD, ...leaksF].map((l) => l.id)), 'street name alone', JSON.stringify([...leaks.names, ...leaksD.names, ...leaksF.names].map((l) => l.id)));
+  assert.deepEqual(missing, [], 'every variant reached Meta');
+  assert.deepEqual(reachedD, Z5_WHERE.draft, 'every draft variant reached Meta');
+  assert.deepEqual(reachedF, onf.map((f) => f.id), 'every variant on file reached Meta');
+  assert.deepEqual([...leaks, ...leaksD, ...leaksF].map((l) => l.id), [], 'a civic number with its street, a unit with its street, a postal code or a phone number reached Meta');
 });

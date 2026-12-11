@@ -491,8 +491,13 @@ describe('ERRATA 31: a street named in the text hides its loose numbers of 1 or 
       expect(scrubText(s), s).toBe(s);
     }
   });
-  it('a word that only looks like a mention is none: « à » without its accent (« il a été »), « à côté », « la rue est bloquée »', () => {
-    for (const s of ['il a été payé, reste 2', 'garé à côté du parc, le 14', 'la rue est bloquée, le 14']) expect(scrubText(s), s).toBe(s);
+  it('a word that only looks like a mention is none: « à » without its accent (« il a été »), « à côté », « la rue est bloquée », the pronoun « on » (« on ferme »)', () => {
+    for (const s of ['il a été payé, encore 2', 'garé à côté du parc, le 14', 'la rue est bloquée, le 14', 'On ferme à 17 h 30, le 24']) expect(scrubText(s), s).toBe(s);
+    // English « on » before a name with its capital is one
+    expect(scrubText('we are on Wagner, number 12')).toBe(`we are on Wagner, number ${N}`);
+  });
+  it('the number\'s own shape stays in a text that names a street: a decimal, a code glued to letters, a model\'s number of its make\'s list', () => {
+    for (const s of ['sur Wagner: essieu 3.73', 'sur Wagner: transmission 62TE', 'sur Wagner: Mercedes C300 2016 4MATIC', 'sur Wagner: ma Mazda 3 2016']) expect(scrubText(s), s).toBe(s);
   });
 });
 
@@ -513,6 +518,10 @@ describe('ERRATA 32: postal codes and phones, after ERRATA 28\'s normalisation',
     for (const [s, out] of [['appelez au 51 45 55 12 34', 'appelez au [téléphone]'], ['5 1 4 5 5 5 1 2 3 4', '[téléphone]'], ['51-45-55-12-34', '[téléphone]'],
       ['514//555 1234', '[téléphone]'], ['514 . 555 . 1234', '[téléphone]'], ['1 514 555 1234', '[téléphone]'], ['+1 (514) 555-1234 poste 22', '[téléphone]'],
       ['514/555-1234', '[téléphone]'], ['cell: 514 555 1234, merci', 'cell: [téléphone], merci']] as const) {
+      expect(scrubText(s), s).toBe(out);
+    }
+    // after another number or a code, the groups in a row that make a phone (fix6, found on the stack: a marker « (z33) »)
+    for (const [s, out] of [['camion 2 514 555 12 34', 'camion 2 [téléphone]'], ['(z33) 514 555 12 34', '(z33) [téléphone]'], ['(z70) 51 45 55 12 34', '(z70) [téléphone]']] as const) {
       expect(scrubText(s), s).toBe(out);
     }
     // a longer run: its 3-3-4 group (the small numbers before it then meet ERRATA 27a: a word follows them)
