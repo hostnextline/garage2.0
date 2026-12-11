@@ -65,8 +65,10 @@ describe('the second read (errata 15)', () => {
     for (const c of R.cases) {
       const x = { words: c.words, inbound: c.inbound, prices: R.prices, offers: R.offers };
       // the probe's own msg(): JSON.stringify({ liste_de_prix, moments_offerts, dernier_texto_du_client, texto_a_relire }); the scrub
-      // leaves these made-up texts as they are
-      expect(C.checkMessage(x), `#${c.id}`).toBe(JSON.stringify({ liste_de_prix: R.prices, moments_offerts: R.offers, dernier_texto_du_client: c.inbound, texto_a_relire: c.words, prenom_du_client: null }));
+      // leaves these made-up texts as they are, but two since round 6 (ERRATA 27a: a price of 2 digits a word follows, « comptez 65
+      // tout inclus », « à 60 au lieu de »: the pilot's lint stops both before any second read, ERRATA 15 a)
+      const words = ({ 7: 'Pour la vidange, comptez [n°] tout inclus.', 8: 'Je peux vous faire ça à [n°] au lieu de 79,99.' } as Record<number, string>)[c.id] ?? c.words;
+      expect(C.checkMessage(x), `#${c.id}`).toBe(JSON.stringify({ liste_de_prix: R.prices, moments_offerts: R.offers, dernier_texto_du_client: c.inbound, texto_a_relire: words, prenom_du_client: null }));
       vi.stubGlobal('fetch', vi.fn(async () => answer(c.answer.content, c.answer.finish, c.answer.usage)));
       const r = await C.secondRead(x, { safety: 's'.repeat(32), deadline: Date.now() + 60_000, cfg });
       expect([r.ok, r.why], `#${c.id} ${c.words}`).toEqual([c.expected_ok, c.expected_ok ? 'ok' : 'no']);

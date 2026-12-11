@@ -112,9 +112,10 @@ describe('A1: verify3\'s sweep of the whole list (16 700 names, nothing on file)
       }
     }
     console.log(`A1 SWEEP ${names.length} names: not « [adresse] » ${JSON.stringify(notAdr)}, leaks ${JSON.stringify(leaks)}`);
-    // explained: a van's model number (« 4500 Express », Chevrolet's), two measures (« 4500 miles », « 4500 watts »)
-    expect(leaks.bare.sort()).toEqual(['express', 'miles', 'watts']);
-    expect(leaks.capital.sort()).toEqual(['express', 'miles', 'watts']);
+    // round 5 left three, explained (« 4500 Express », « 4500 miles », « 4500 watts »): Express, Miles and Watts are streets of
+    // the region, so ERRATA 26's veto hides them too
+    expect(leaks.bare).toEqual([]);
+    expect(leaks.capital).toEqual([]);
     expect(leaks.lead).toEqual([]);
     expect(leaks.typed).toEqual([]);
     expect(notAdr.typed).toBe(0);
@@ -130,9 +131,11 @@ describe('A2: a lead beats a make, a number that cannot be a model year beats a 
     expect(scrubText('4500 ford')).toBe(A);
   });
   it('a model year or a count before a make stays a car (« 2012 Honda Civic », « Lincoln Navigator 2018 », « 2 Toyota »)', () => {
-    for (const s of ['2012 Honda Civic', 'une 2018 Ford F-150', 'Le Lincoln Navigator 2018 de M. Roy', 'On a 2 Toyota et 3 Ford ce matin', 'sa 1999 Cadillac']) {
+    for (const s of ['2012 Honda Civic', 'une 2018 Ford F-150', 'Le Lincoln Navigator 2018 de M. Roy', 'On a 2 Toyota et 3 Ford ce matin', 'sa 1999 Cadillac Escalade']) {
       expect(scrubText(s), s).toBe(s);
     }
+    // ERRATA 26 (b): a make alone after a year, the make a street of the region (« Rue Cadillac »)
+    expect(scrubText('sa 1999 Cadillac')).toBe(`sa ${N} Cadillac`);
   });
 });
 
@@ -247,9 +250,11 @@ describe('ERRATA 21: the backstop, the fourth and last layer — default-deny fo
   });
   it('explained, kept: a document number after « facture / soumission / estimation / commande / dossier / bon / PO / réf » (« no / n° / # » between); hidden when a street follows', () => {
     for (const s of ['Soumission 2231 acceptée', 'Facture no 1234 envoyée', 'Estimation 1045 envoyée par texto', 'Commande 2210 Napa pour la Civic 2012',
-      'dossier 4412 en retard', 'Réf. 7781, pièces arrivées', 'Bon de travail 4512 : freins', 'facture #2287', 'PO 5521', 'facture n° 1234', 'Bon de travail 1187 fermé à 17 h 05']) {
+      'dossier 4412 en retard', 'Réf. 7781, pièces arrivées', 'Bon de travail 4512 : freins', 'facture #2287', 'PO 5521', 'facture n° 1234', 'Bon de travail 1187 terminé à 17 h 05']) {
       expect(scrubText(s), s).toBe(s);
     }
+    // ERRATA 26: « fermé » folds to « ferme », a street of the region (« Rue de la Ferme »)
+    expect(scrubText('Bon de travail 1187 fermé à 17 h 05')).toBe(`Bon de travail ${N} fermé à 17 h 05`);
     // a surname that is a street of the region after the number: hidden (« facture 4500 papineau » is the job at that address)
     expect(scrubText('Soumission 2231 Bouchard acceptée')).toBe(`Soumission ${N} Bouchard acceptée`);
     expect(scrubText('Facture 4500 papineau envoyée')).toBe(`Facture ${N} papineau envoyée`);
@@ -270,12 +275,17 @@ describe('ERRATA 21: the backstop, the fourth and last layer — default-deny fo
       ['au 12 sur cartier', `au ${N} sur cartier`], ['sortie 76 Laval', `sortie ${N} Laval`]] as const) expect(scrubText(s), s).toBe(out);
     // no street after it: stays (a count, a measure, a time, a car, « à Laval »)
     for (const s of ['4 pneus d\'hiver', '3 derniers jours', '2 gros camions', '6 bougies NGK', '3 rendez-vous demain', '12 lignes de facture', 'le 22 février',
-      'Dec 18 between 9 and 1', 'le 15 de chaque mois', 'la 20 Ouest', 'autoroute 40 direction', 'J\'ai 3 clients à Laval et 2 à Longueuil', 'après 16 h Laval',
-      'Pneus 4 saisons', 'Camion 2', 'Pneus: 4\nHuile: 5W-30', '4 x 4 = 16', '3,0 L twin turbo']) {
+      'Dec 18 between 9 and 1', 'le 15 de chaque mois', 'la 20 Ouest', 'autoroute 40 direction', 'après 16 h Laval',
+      'Camion 2', '4 x 4 = 16', '3,0 L twin turbo']) {
       expect(scrubText(s), s).toBe(s);
     }
-    // after « camion / truck / van / job / équipe / voiture / unité »: stays when no street TYPE follows
-    for (const s of ['camion 2 Denis', 'voiture 2 Ibrahim', 'job 14 Lavoie à 9 h']) expect(scrubText(s), s).toBe(s);
+    // after « camion / truck / van / job / équipe / voiture »: stays when no street follows (ERRATA 26: any name of the list
+    // is one: « Rue Denis », « Rue Lavoie »)
+    for (const s of ['voiture 2 Ibrahim', 'camion 2 fait Laval']) expect(scrubText(s), s).toBe(s);
+    for (const [s, out] of [['camion 2 Denis', `camion ${N} Denis`], ['job 14 Lavoie à 9 h', `job ${N} Lavoie à 9 h`], ['Pneus 4 saisons', `Pneus ${N} saisons`],
+      ['J\'ai 3 clients à Laval et 2 à Longueuil', `J'ai 3 clients à Laval et ${N} à Longueuil`], ['Pneus: 4\nHuile: 5W-30', `Pneus: ${N}\nHuile: 5W-30`]] as const) {
+      expect(scrubText(s), s).toBe(out);
+    }
     expect(scrubText('camion 2 rue Fleury')).toBe(`camion ${A}`);
   });
   it('the card\'s address box is not the backstop: it shows the card\'s own words (§12)', () => {
@@ -284,11 +294,23 @@ describe('ERRATA 21: the backstop, the fourth and last layer — default-deny fo
   });
 });
 
+/* ———— verify5's forms (privacy-forms.json `v5`, round 6) ———— */
+type F5 = Form & { id: number; civic?: string; street?: string; unit?: string; postal?: string; phone?: string; onfile?: boolean; real?: string };
+const V5 = (forms as unknown as { v5: { forms: F5[]; variants: F5[]; onfile: string[]; cost: { in: string; out: string }[] } }).v5;
+/** the forms that leak (ERRATA 22, tests/fixtures/leaks.mjs), with what Meta would get; a variant marked `onfile` is read with
+    v5's streets on file */
+function leaky5(list: readonly F5[]): string[] {
+  const out: string[] = [];
+  for (const f of list) {
+    setKnownStreets(f.onfile ? V5.onfile : []);
+    const o = scrubText(f.in);
+    if (leakIs(f, o).leak) out.push(`${f.id} ${JSON.stringify(f.in)} → ${JSON.stringify(o)} (${leakIs(f, o).why.join(', ')})`);
+  }
+  setKnownStreets([]);
+  return out;
+}
+
 describe('ERRATA 28: one normalisation before every layer (`normalise`), and Meta gets the normalised text', () => {
-  type F5 = Form & { id: number; civic?: string; street?: string; unit?: string; postal?: string; phone?: string };
-  const V5 = (forms as unknown as { v5: { forms: F5[]; variants: F5[] } }).v5;
-  const leaky5 = (list: readonly F5[]) => list.map((f) => ({ f, out: scrubText(f.in) })).filter(({ f, out }) => leakIs(f, out).leak)
-    .map(({ f, out }) => `${f.id} ${JSON.stringify(f.in)} → ${JSON.stringify(out)} (${leakIs(f, out).why.join(', ')})`);
   it('NFKC; every decimal digit of any script, circled / superscript / dingbat digits → ASCII; a keycap → its digit', () => {
     expect(normalise('４５００ ٢١٦٠ ۳۵۱۵ ४५०० ๔๕๐๐ 𝟒𝟓𝟎𝟎 ④⑤⓪⓪ ⁴⁵⁰⁰ ₄₅ ❹➄⓫ 4️⃣5️⃣0️⃣0️⃣')).toBe('4500 2160 3515 4500 4500 4500 4500 4500 45 4511 4500');
     expect(normalise('Ｈ２Ｇ　２Ｐ３')).toBe('H2G 2P3');
@@ -312,6 +334,165 @@ describe('ERRATA 28: one normalisation before every layer (`normalise`), and Met
     const uni = V5.variants.filter((f) => /[\p{Cf}\p{M}\p{No}\u3000\u2009\u2028\ufe00-\ufe0f\u034f\u180e\u00bd]|(?![0-9])\p{Nd}/u.test(f.in));
     expect(uni.length).toBeGreaterThanOrEqual(17);
     expect(leaky5(uni)).toEqual([]);
+  });
+});
+
+describe('ERRATA 26–31 (round 6): verify5\'s 60 forms and its variants, 0 LEAK after ERRATA 28\'s normalisation', () => {
+  /** ERRATA 32's postal codes and phones in odd spellings (tested below): forms #40, #41, #55–58 and the variants of that kind */
+  const C32 = [40, 41, 55, 56, 57, 58];
+  const postalOrPhone = (f: F5) => !!(f.postal || f.phone);
+  /** spelled-out numbers and letters for digits: accepted residual risk (ERRATA 28, docs/ARCHITECTURE.md) */
+  const RESIDUAL = [32, 33, 36];
+  it('verify5\'s 60 forms (nothing on file): 0 leak, but the accepted residual (#32, #33, #36) and ERRATA 32\'s postal codes and phones', () => {
+    expect(V5.forms).toHaveLength(60);
+    const list = V5.forms.filter((f) => !C32.includes(f.id) && !RESIDUAL.includes(f.id));
+    expect(list).toHaveLength(51);
+    expect(leaky5(list)).toEqual([]);
+  });
+  it('the accepted residual: « quarante-cinq cents », « 45 cents », « 2l60 » reach Meta as written (no digit to read)', () => {
+    for (const id of RESIDUAL) {
+      const f = V5.forms.find((x) => x.id === id)!;
+      expect(scrubText(f.in), `#${id}`).toBe(f.in);
+    }
+  });
+  it('verify5\'s variants (its streets ON FILE where marked): 0 leak, but ERRATA 32\'s postal codes and phones', () => {
+    expect(V5.variants.length).toBeGreaterThanOrEqual(70);
+    expect(V5.variants.filter((f) => f.onfile)).toHaveLength(3);
+    expect(leaky5(V5.variants.filter((f) => !postalOrPhone(f)))).toEqual([]);
+  });
+  it('the price side of verify5\'s variants: a make alone after a year, a year a listed name follows (ERRATA 26)', () => {
+    for (const c of V5.cost) expect(scrubText(c.in), c.in).toBe(c.out);
+  });
+});
+
+describe('ERRATA 26: the street veto knows every street — the deny list and the near-matches included — but closed exceptions', () => {
+  it('a make, a model, a brand, a colour or a common word that is a street of the region: the number before it is hidden', () => {
+    for (const [s, out] of [['1985 lincoln, sonnez fort', `${N} lincoln, sonnez fort`], ['2010 cadillac, la maison bleue au fond', `${N} cadillac, la maison bleue au fond`],
+      ['12 cadillac, cour arrière', `${N} cadillac, cour arrière`], ['8 dunlop, la porte rouge', `${N} dunlop, la porte rouge`], ['45 royal, sonnez svp', `${N} royal, sonnez svp`],
+      ['7 grise, dans le stationnement', `${N} grise, dans le stationnement`], ['22 golf, coin de l\'école', `${N} golf, coin de l'école`], ['📍19 rouge', `📍${N} rouge`],
+      ['🏠 3 marine 🚗', `🏠 ${N} marine 🚗`], ['kom o 16 jaune svp', `kom o ${N} jaune svp`], ['2030 sport, porte arrière', `${N} sport, porte arrière`],
+      ['bon 450 dunlop alors, demain 9h', `bon ${N} dunlop alors, demain 9h`], ['300 miles', `${N} miles`], ['le 3 janvier', `le ${N} janvier`]] as const) {
+      expect(scrubText(s), s).toBe(out);
+    }
+  });
+  it('a street ON FILE vetoes too, a make included (« 12 rue Cadillac » on file: « 12 cadillac »)', () => {
+    setKnownStreets(['12 rue Cadillac, Montréal', '8 avenue Dunlop']);
+    expect(scrubText('12 cadillac, cour arrière')).toBe(`${N} cadillac, cour arrière`);
+    expect(scrubText('8 dunlop')).toBe(`${N} dunlop`);
+  });
+  it('within 2 words, whatever spaces, line breaks, signs or emoji stand between; a currency, percent or degree sign right after the number is its unit', () => {
+    for (const [s, out] of [['4500🔧papineau', `${N}🔧papineau`], ['31\n\nrue Saint-Hubert', `${N}\n\nrue Saint-Hubert`], ['1985, lincoln', `${N}, lincoln`],
+      ['facture 3300.\nPapineau', `facture ${N}.\nPapineau`], ['4550 b somerled', `${N} b somerled`], ['2160 sur cartier', `${N} sur cartier`]] as const) {
+      expect(scrubText(s), s).toBe(out);
+    }
+    for (const s of ['payé 40 $ près du garage', '15 % de rabais', '-37 °C vérifié']) expect(scrubText(s), s).toBe(s);
+  });
+  it('(a) a car\'s year right after the car\'s words and a deny-list name after it stays; a near-match, a street on file or another name of the list: hidden', () => {
+    for (const s of ['Civic 2012 grise', 'Honda Civic 2018 Sport, 65 000 km', 'Mazda 3 2014 grise', 'Chevrolet Malibu 2016, en attente']) expect(scrubText(s), s).toBe(s);
+    for (const [s, out] of [['Civic 2014 belechasse', `Civic ${N} belechasse`], ['la mazda 2010 cartier', `la mazda ${N} cartier`], ['Le Malibu 2018 de Julie', `Le Malibu ${N} de Julie`]] as const) {
+      expect(scrubText(s), s).toBe(out);
+    }
+    setKnownStreets(['2200 rue Grise, Longueuil']);
+    expect(scrubText('Civic 2012 grise')).toBe(`Civic ${N} grise`);
+  });
+  it('(b) a year right before a make AND that make\'s model stays (« 2015 Ford F-150 »); a make alone after a year is hidden (« 1985 lincoln »)', () => {
+    for (const s of ['2015 Ford F-150', '2015 Ford Escape de M. Roy', '2012 Mercedes C300', '1999 Cadillac Escalade', '2012 Honda Civic']) expect(scrubText(s), s).toBe(s);
+    for (const [s, out] of [['sa 1999 Cadillac', `sa ${N} Cadillac`], ['1985 lincoln, sonnez fort', `${N} lincoln, sonnez fort`], ['2008 Ranger, 4x4', `${N} Ranger, 4x4`]] as const) {
+      expect(scrubText(s), s).toBe(out);
+    }
+  });
+  it('1–2 digits before a car, a brand or a colour that is a street: a list of counts, the plural, a model or a size after it keeps them; a list of addresses does not', () => {
+    for (const s of ['2 Golf et 1 Jetta demain matin', '2 grises et une noire', '4 Cooper CS5', '4 Cooper CS5 et 2 Dunlop', '2 General Altimax', 'On a 2 Express et 1 Savana',
+      '2 Express 2500 en attente', '2 Royal Purple 5W-30', '1 Jeep Cherokee 2016 et 1 Grand Cherokee 2018', 'Customer has 3 cars, 2 Ford and 1 Dodge']) {
+      expect(scrubText(s), s).toBe(s);
+    }
+    // every thing counted a street of the region: a list of addresses (verify5 #60), never kept
+    for (const [s, out] of [['demain: 12 traverse et 8 canyon', `demain: ${N} traverse et ${N} canyon`], ['3 Murano depuis lundi', `${N} Murano depuis lundi`],
+      ['Ramasser 6 Michelin chez le fournisseur', `Ramasser ${N} Michelin chez le fournisseur`], ['2 Avalon et 1 Sonata', `${N} Avalon et ${N} Sonata`]] as const) {
+      expect(scrubText(s), s).toBe(out);
+    }
+  });
+});
+
+describe('ERRATA 27: a number of 1 or 2 digits a word follows; the near-matches, for the number decisions only', () => {
+  it('(a) a word follows (on the same line or after line breaks) and nothing explains it → « [n°] » (verify5 #21–24)', () => {
+    for (const [s, out] of [['14 bellechase pres du parc', `${N} bellechase pres du parc`], ['9 ste-catrine est, en face du dépanneur', `${N} ste-catrine est, en face du dépanneur`],
+      ['jsuis o 6 lajeunese', `jsuis o ${N} lajeunese`], ['venez o 27 de normanvile', `venez o ${N} de normanvile`], ['Pneus: 4\nHuile: 5W-30', `Pneus: ${N}\nHuile: 5W-30`],
+      ['c\'est le 12, en arrière', `c'est le ${N}, en arrière`]] as const) {
+      expect(scrubText(s), s).toBe(out);
+    }
+  });
+  it('(a) what explains it: a count, a list, a date, a time, a highway, a vehicle, « qui », a unit, money, an ordinal, « fois / x »', () => {
+    for (const s of ['4 pneus d\'hiver', '3 derniers jours', '2 ou 3 jours', 'entre 9 et 12', 'le 22 février', 'samedi 4', 'lundi le 12 si possible', 'Dec 18 between 9 and 1',
+      'le 15 de chaque mois', 'du 24 au 27 décembre', 'le 25 et le 26 décembre', 'libre le 9 ou le 10', '3 h 30 de route', 'à 9h 15 il arrive', 'la 20 Ouest', 'Take the 40 East',
+      'sortie 76 vers Laval', 'camion 2 fait Laval', "c'est le 3 qui est brisé", '5 L de 5W-30', '40 $ de rabais', 'au 2e étage', 'sonner 2 fois', 'Bougies x 6', 'at 10 a.m. sharp']) {
+      expect(scrubText(s), s).toBe(s);
+    }
+    // nothing after it: stays (when the text names no street)
+    for (const s of ['Camion 2', 'On était 4.', 'au 12']) expect(scrubText(s), s).toBe(s);
+  });
+  it('(b) one letter off a street\'s name (doubled letters, « st / ste / saint / sainte » alike) vetoes a number like the street, never scrubs the name', () => {
+    for (const [s, out] of [['facture 3300 cartie', `facture ${N} cartie`], ['payé 3300 cartie', `payé ${N} cartie`], ['Soumission 4500 belechasse', `Soumission ${N} belechasse`],
+      ['bon 3515 viaux, à demain', `bon ${N} viaux, à demain`], ['la mazda 4550 sommerled, en arrière', `la mazda ${N} sommerled, en arrière`], ['facture 2020 normanvile', `facture ${N} normanvile`]] as const) {
+      expect(scrubText(s), s).toBe(out);
+    }
+    for (const s of ['cartie', 'on passe par belechasse', 'sommerled']) expect(scrubText(s), s).toBe(s);
+  });
+  it('(b) a word written exactly as one of the scrub\'s own words is never a near-match (« place » / Plage, « matin » / Martin, « Laramie » / Laramée)', () => {
+    for (const s of ['il reste 1 place jeudi', 'Ram 1500 Laramie', 'vers 10 Heures', 'Payé 300 $ comptant + 87,40 $ Visa', 'Commande 3315 arrivée chez Lordco',
+      'facture 2045 payée', 'Le client arrive vers 14 h 15, prévoir 1 h 30']) {
+      expect(scrubText(s), s).toBe(s);
+    }
+  });
+});
+
+describe('ERRATA 29: the contexts are closed lists — « bon », the model numbers of each make (data/car-models.ts)', () => {
+  it('« bon » explains a number only in « bon de commande / bon de travail / bon no / bon n° / bon # »', () => {
+    for (const s of ['Bon de travail 4512 : freins', 'bon de commande 2210 envoyé', 'bon no 4512 envoyé', 'bon n° 4512', 'bon #4512']) expect(scrubText(s), s).toBe(s);
+    for (const [s, out] of [['bon 4512 alors', `bon ${N} alors`], ['bon 3515 viaux, à demain', `bon ${N} viaux, à demain`]] as const) expect(scrubText(s), s).toBe(out);
+  });
+  it('a model\'s number only from its make\'s closed list: « Mazda 3 », « RX 350 », « Silverado 1500 », « C 300 », « BMW 328i », « Chrysler 300 »; never « mazda 4550 »', () => {
+    for (const s of ['Mazda 3 2014', 'Mazda 6 bruit de roulement', 'Lexus RX 350 2015', 'Silverado 1500 noir', 'un 1500 Silverado', 'Mercedes C 300', 'BMW 328i 2012', 'Chrysler 300 2012',
+      'Ford Transit 250 2019', 'Ram 2500 Cummins', 'Lexus IS 250 2012']) {
+      expect(scrubText(s), s).toBe(s);
+    }
+    for (const [s, out] of [['la mazda 4550 sommerled', `la mazda ${N} sommerled`], ['Corolla 455 zorblatt', `Corolla ${N} zorblatt`], ['mazda 1234 demain', `mazda ${N} demain`],
+      ['it is 300 zorblatt', `it is ${N} zorblatt`]] as const) {
+      expect(scrubText(s), s).toBe(out);
+    }
+  });
+});
+
+describe('ERRATA 30: a unit before a number hides it, always', () => {
+  it('« app / appt / apt / appart / appartement / logement / log / unité / unit / suite / local / bureau / porte » + « no / n° / numéro / # / : » + a number', () => {
+    for (const [s, out] of [['sur forester, app numéro 3', `sur forester, app numéro ${N}`], ['Dunlop, local 12', `Dunlop, local ${N}`], ['porte 2, 1985 lincoln', `porte ${N}, ${N} lincoln`],
+      ['sur forester, app. no 3', `sur forester, app. no ${N}`], ['Dunlop, appartement numéro 12', `Dunlop, appartement numéro ${N}`], ['logement: 4', `logement: ${N}`],
+      ['appart 6B', `appart ${N}`], ['Au 2e étage, porte 3', `Au 2e étage, porte ${N}`], ['unité 14', `unité ${N}`], ['suite #1100', `suite #${N}`], ['log 3', `log ${N}`]] as const) {
+      expect(scrubText(s), s).toBe(out);
+    }
+  });
+});
+
+describe('ERRATA 31: a street named in the text hides its loose numbers of 1 or 2 digits', () => {
+  it('a street type and its name, « sur / on / coin / à » and a name, a name then a direction, a street on file: every 1–2-digit number nothing closed explains', () => {
+    for (const [s, out] of [['sur avalon\nau 12', `sur avalon\nau ${N}`], ['On est sur Wagner. Le 12, porte de côté.', `On est sur Wagner. Le ${N}, porte de côté.`],
+      ['rue des Érables à Laval… c\'est le 45', `rue des Érables à Laval... c'est le ${N}`], ['on est sur fleury, au 12', `on est sur fleury, au ${N}`],
+      ['au coin de Papineau, le 14', `au coin de Papineau, le ${N}`], ['Sherbrooke est, le 14', `Sherbrooke est, le ${N}`], ['on est sur la rue Wagner, passez le 14', `on est sur la rue Wagner, passez le ${N}`],
+      ['Je suis à Laval, camion 2', `Je suis à Laval, camion ${N}`], ['sur Wagner, 2 ou 3 jours', `sur Wagner, ${N} ou 3 jours`]] as const) {
+      expect(scrubText(s), s).toBe(out);
+    }
+    setKnownStreets(['55 rue Tillemont, Montréal']);
+    expect(scrubText('tillemont. c\'est le 14')).toBe(`tillemont. c'est le ${N}`);
+  });
+  it('what still explains them: a count noun or a unit right after, a time, a date with its month or weekday, money, an ordinal, « fois », a highway or an exit', () => {
+    // (« 2 Golf et 1 Jetta »: cars counted, a count noun right after each)
+    for (const s of ['sur Wagner, 2 Golf et 1 Jetta', 'sur Wagner, 3 pneus à changer', 'sur Wagner, 5 L d\'huile', 'sur Wagner vers 9 h 30', 'sur Wagner le 14 décembre', 'sur Wagner samedi 4', 'sur Wagner, 40 $ de rabais',
+      'sur Wagner, 2e étage', 'sur Wagner, sonnez 2 fois', 'sur Wagner, sortie 76']) {
+      expect(scrubText(s), s).toBe(s);
+    }
+  });
+  it('a word that only looks like a mention is none: « à » without its accent (« il a été »), « à côté », « la rue est bloquée »', () => {
+    for (const s of ['il a été payé, reste 2', 'garé à côté du parc, le 14', 'la rue est bloquée, le 14']) expect(scrubText(s), s).toBe(s);
   });
 });
 
@@ -354,13 +535,13 @@ describe('the shop\'s own words: fix3\'s 215 phrases, verify3\'s 40, fix4\'s 160
     expect(all.length).toBeGreaterThanOrEqual(445);
     for (const p of F.keep) expect(all, p).toContain(p);
   });
-  it('« [adresse] » where there is no address: at most 2 %; « [n°] » on a harmless number (ERRATA 21\'s price, measured at fix5: 46 of 445): at most 11 %', () => {
+  it('« [adresse] » where there is no address: at most 2 %; « [n°] » on a harmless number (the price of ERRATA 21, then 26–31: fix5 46 of 445, fix6 83): at most 19 %', () => {
     const adr = all.filter((p) => scrubText(p).includes(A)).map((p) => `${p} → ${scrubText(p)}`);
     const num = all.filter((p) => !scrubText(p).includes(A) && scrubText(p).includes(N)).map((p) => `${p} → ${scrubText(p)}`);
     const other = all.filter((p) => scrubText(p) !== p && !scrubText(p).includes(A) && !scrubText(p).includes(N)).map((p) => `${p} → ${scrubText(p)}`);
     console.log(`SHOP-TALK ${all.length} phrases: [adresse] ${adr.length} (${(100 * adr.length / all.length).toFixed(1)} %), [n°] only ${num.length} (${(100 * num.length / all.length).toFixed(1)} %), other ${other.length}\n${[...adr, ...num, ...other].join('\n')}`);
     expect(adr.length / all.length, adr.join('\n')).toBeLessThanOrEqual(0.02);
-    expect(num.length / all.length, num.join('\n')).toBeLessThanOrEqual(0.11);
+    expect(num.length / all.length, num.join('\n')).toBeLessThanOrEqual(0.19);
     expect(other, 'no other change (a phone, a link)').toEqual([]);
   });
 });

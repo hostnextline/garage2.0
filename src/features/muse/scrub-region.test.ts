@@ -58,9 +58,11 @@ describe('with the region\'s list (as on the server)', () => {
   });
   it('the deny list: a make, a model, a brand, a unit, a shop word or a town counted is no street without its type', () => {
     for (const s of ['Il conduit un 1500 Silverado 2017', 'On a fait 12 Civic et 14 Corolla', '2 Ranger et 1 Explorer', 'jantes 18 Pirelli Scorpion',
-      '2 Golf et 1 Jetta', '4 Cooper CS5', '120 de main d’oeuvre', 'connecteur 4 pins', 'Déjà venu chez nous : 1 visite']) {
+      '2 Golf et 1 Jetta', '4 Cooper CS5', '120 de main-d’oeuvre', 'Déjà venu chez nous : 1 visite']) {
       expect(scrubText(s), s).toBe(s);
     }
+    // ERRATA 26: a deny-list word that is a street of the region vetoes the number before it (« Rue Main », « avenue des Pins »)
+    for (const [s, out] of [['120 de main d’oeuvre', '[n°] de main d’oeuvre'], ['connecteur 4 pins', 'connecteur [n°] pins']] as const) expect(scrubText(s), s).toBe(out);
     // a count before a listed street or town is no « [adresse] » (the street layers' count list), but ERRATA 21 hides its
     // number: « countList yields to a street »; a year a listed street follows (« de Julie ») is hidden the same way
     for (const [s, out] of [['3 Laval et 2 Longueuil', '[n°] Laval et [n°] Longueuil'], ['2 Tremblay et 1 Gagnon', '[n°] Tremblay et [n°] Gagnon'],
@@ -78,12 +80,10 @@ describe('with the region\'s list (as on the server)', () => {
     const phrases = (shopTalk as { phrases: string[] }).phrases;
     expect(phrases.length).toBeGreaterThanOrEqual(150);
     const changed = phrases.filter((p) => scrubText(p).includes(A)).map((p) => `${p} → ${scrubText(p)}`);
-    // measured at fix3: 0 of 215; fix4 (255 with verify3's 40): the two left on purpose — « client 6789 st-hubert » is an
-    // address (verify3 f2), so « Client 3307 Lapointe » goes too; a fleet's « unité 14 » reads like an apartment's
-    expect(changed).toEqual([
-      'Flotte Sauvageau : unité 14, vidange faite à 182 000 km → Flotte Sauvageau : [adresse], vidange faite à 182 000 km',
-      'Client 3307 Lapointe : rappel huile → Client [adresse] : rappel huile'
-    ]);
+    // measured at fix3: 0 of 215; fix4 (255 with verify3's 40): the one left on purpose — « client 6789 st-hubert » is an
+    // address (verify3 f2), so « Client 3307 Lapointe » goes too; since round 6 a fleet's « unité 14 » is a unit: « unité [n°] »
+    // (ERRATA 30), no « [adresse] »
+    expect(changed).toEqual(['Client 3307 Lapointe : rappel huile → Client [adresse] : rappel huile']);
   });
   it('the card\'s address box reads the same streets (words.ts → addressSpans)', () => {
     expect(addressWords(["prendre l'auto 2875 beaubien puis revenir"])).toBe('2875 beaubien');
@@ -106,7 +106,8 @@ describe('the generic layers alone (no list): what verify2 found', () => {
     for (const s of ['il reste 2 pl de libre', 'un moteur de 400 ch de puissance', 'moteur de 300 ch, 2 turbos', '5W-30, P0420, 4,4 L, 650 CCA, 400 ch']) {
       expect(scrubText(s), s).not.toContain(A);
     }
-    expect(scrubText('il reste 2 pl de libre')).toBe('il reste 2 pl de libre');
+    // ERRATA 27a: « pl » is no count noun of the lists, a word follows the number
+    expect(scrubText('il reste 2 pl de libre')).toBe('il reste [n°] pl de libre');
     expect(scrubText('un moteur de 400 ch de puissance')).toBe('un moteur de [n°] ch de puissance');
     // on file, « ch » without its period is a type too (the street on file is the proof)
     setKnownStreets(['3400 chemin du Coteau-Rouge, Longueuil']);
@@ -118,7 +119,9 @@ describe('the generic layers alone (no list): what verify2 found', () => {
     expect(scrubText('1600 boul.\nSaint-Martin Ouest')).toBe(A);
     expect(scrubText('4500\nde lorimier')).toBe(A);
     // two line breaks, or a list, stay apart (no « [adresse] »); ERRATA 21: a number of 3 to 5 digits nothing explains is hidden
-    for (const s of ['Pneus: 4\nHuile: 5W-30', 'Total 125\nTaxes incluses']) expect(scrubText(s), s).toBe(s);
+    for (const s of ['Total 125\nTaxes incluses']) expect(scrubText(s), s).toBe(s);
+    // ERRATA 27a: a word after the number on the next line hides a number of 1 or 2 digits
+    expect(scrubText('Pneus: 4\nHuile: 5W-30')).toBe('Pneus: [n°]\nHuile: 5W-30');
     expect(scrubText('3200\n\nrue Hochelaga est fermée')).toBe('[n°]\n\nrue Hochelaga est fermée');
   });
   it('the words before the number that say an address follows (A3)', () => {
@@ -146,8 +149,9 @@ describe('the generic layers alone (no list): what verify2 found', () => {
       ['1000 rue De La Gauchetière Ouest bureau 2300, venir', `${A}, venir`], ['1200 McGill College Ave., Suite 1100', A], ['55 rue Elm local 4', A],
       ['55 rue Elm unité 5', A], ['55 rue Elm, porte 2', A], ['55 rue Elm apt 12B', A]
     ] as const) expect(scrubText(s), s).toBe(out);
-    // a unit alone still goes (« app 3 », « #3-1401 »), a door with no street stays
-    expect(scrubText('sonner app 3')).toBe(`sonner ${A}`);
-    expect(scrubText('Au 2e étage, porte 3')).toBe('Au 2e étage, porte 3');
+    // a unit alone: its number hidden, always (ERRATA 30: « app [n°] », « porte [n°] »); a unit-civic alone goes whole (« #3-1401 »)
+    expect(scrubText('sonner app 3')).toBe('sonner app [n°]');
+    expect(scrubText('Au 2e étage, porte 3')).toBe('Au 2e étage, porte [n°]');
+    expect(scrubText('sonner au #3-1401')).toBe(`sonner au ${A}`);
   });
 });

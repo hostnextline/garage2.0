@@ -157,14 +157,14 @@
       "out": "We live at [adresse]"
     },
     {
-      "why": "an apartment alone",
+      "why": "an apartment alone — ERRATA 30: the unit stays, its number hidden",
       "in": "C’est l’app 3, sonnez deux fois",
-      "out": "C’est l’[adresse], sonnez deux fois"
+      "out": "C’est l’app [n°], sonnez deux fois"
     },
     {
-      "why": "apt. with a letter",
+      "why": "apt. with a letter — ERRATA 30: the unit stays, its number hidden",
       "in": "apt. 12B au fond du stationnement",
-      "out": "[adresse] au fond du stationnement"
+      "out": "apt. [n°] au fond du stationnement"
     },
     {
       "why": "unit-civic with #",
@@ -347,9 +347,9 @@
       "out": "cell [téléphone]"
     },
     {
-      "why": "« Appt »",
+      "why": "« Appt » — ERRATA 30: the unit stays, its number hidden",
       "in": "Appt 4",
-      "out": "[adresse]"
+      "out": "Appt [n°]"
     },
     {
       "why": "a customer’s text: street with no type, then the apartment (the unit goes with the street: one « [adresse] », fix3 A5)",
@@ -731,9 +731,9 @@
       "out": "3 h 30 de route, 40 $ de rabais, 120 000 km, 4 pneus d’hiver"
     },
     {
-      "why": "keep: dates with « de » and « au »",
+      "why": "ERRATA 26–31, price: dates with « de » and « au »; « juillet / janvier / mars / sept » are streets of the region (Rue Juillet…): the day before them hidden (ERRATA 26)",
       "in": "le 15 de chaque mois, le 3 décembre, au 25 décembre, jusqu’au 1er janvier",
-      "out": "le 15 de chaque mois, le 3 décembre, au 25 décembre, jusqu’au 1er janvier"
+      "out": "le 15 de chaque mois, le 3 décembre, au 25 décembre, jusqu’au [n°] janvier"
     },
     {
       "why": "keep: free spots",
@@ -741,9 +741,9 @@
       "out": "il reste 1 place libre jeudi, 1 place de libre vendredi, 2 places samedi"
     },
     {
-      "why": "keep: a plug’s pins and a rim’s inches, even with « des Pins » on file",
+      "why": "ERRATA 26–31, price: a plug’s pins (« pins » is a street of the region: ERRATA 26) and a rim’s inches",
       "in": "un connecteur 4 pins, 16 pouces de jante",
-      "out": "un connecteur 4 pins, 16 pouces de jante",
+      "out": "un connecteur [n°] pins, 16 pouces de jante",
       "known": [
         "100 avenue des Pins Ouest"
       ]
@@ -759,9 +759,9 @@
       "out": "ma 2012 Honda Civic, une 2015 de Toyota"
     },
     {
-      "why": "keep: amounts said with « de »",
+      "why": "ERRATA 26–31, price: amounts said with « de »; « main d’oeuvre » written apart: « main » is a street of the region (ERRATA 26)",
       "in": "j’ai fait 150 de pièces et 120 de main d’oeuvre, 100 de plus, 20 de moins, 300 de rabais",
-      "out": "j’ai fait 150 de pièces et 120 de main d’oeuvre, 100 de plus, 20 de moins, 300 de rabais"
+      "out": "j’ai fait 150 de pièces et [n°] de main d’oeuvre, 100 de plus, 20 de moins, 300 de rabais"
     },
     {
       "why": "ERRATA 21, price: the same, with an extension (« poste 22 » stays)",
@@ -774,9 +774,9 @@
       "out": "5W-30, P0420, 4,4 L, 650 CCA, [n°] ch"
     },
     {
-      "why": "keep: lengths of road in English",
+      "why": "ERRATA 26–31, price: lengths of road in English; « miles » is a street of the region (Rue Miles: ERRATA 26)",
       "in": "I drove 2 hours down the road, 3 miles up the street",
-      "out": "I drove 2 hours down the road, 3 miles up the street"
+      "out": "I drove 2 hours down the road, [n°] miles up the street"
     },
     {
       "why": "keep: « drive » as a verb",
@@ -784,9 +784,9 @@
       "out": "my 2 kids drive the car"
     },
     {
-      "why": "keep: « de la » after a small number",
+      "why": "ERRATA 26–31, price: « de la » after a small number: « 3 de la liste » has a word after it and nothing explains it (ERRATA 27a)",
       "in": "on a 2 rendez-vous de la semaine, 3 de la liste",
-      "out": "on a 2 rendez-vous de la semaine, 3 de la liste"
+      "out": "on a 2 rendez-vous de la semaine, [n°] de la liste"
     },
     {
       "why": "keep: streets counted, not named",
@@ -799,9 +799,9 @@
       "out": "Batterie 12 Volts, pneus [n°] Michelin"
     },
     {
-      "why": "keep: a floor, a door",
+      "why": "ERRATA 26–31, price: a floor, a door: the door is a unit (ERRATA 30)",
       "in": "Au 2e étage, porte 3",
-      "out": "Au 2e étage, porte 3"
+      "out": "Au 2e étage, porte [n°]"
     },
     {
       "why": "keep: minutes of road, a percentage",
@@ -1247,9 +1247,9 @@
       "out": "Rappel : vidange aux 8 000 km ou 6 mois"
     },
     {
-      "why": "keep: verify2 k14, shop talk (fix3 A)",
+      "why": "ERRATA 26–31, price: verify2 k14, shop talk; « Miles » is a street of the region (ERRATA 26)",
       "in": "2 hrs labour at $95, 150 Miles round trip, 2015 Ford F-150",
-      "out": "2 hrs labour at $95, 150 Miles round trip, 2015 Ford F-150"
+      "out": "2 hrs labour at $95, [n°] Miles round trip, 2015 Ford F-150"
     },
     {
       "why": "keep: verify2 k15, shop talk (fix3 A)",
@@ -1267,9 +1267,9 @@
       "out": "j'ai 2 Toyota et 3 Honda, la 2012 Civic Si"
     },
     {
-      "why": "keep: verify2 k18, shop talk (fix3 A)",
+      "why": "ERRATA 26–31, price: verify2 k18, shop talk; « Janvier » is a street of the region (ERRATA 26)",
       "in": "Le 25 Décembre on ferme, le 2 Janvier on rouvre",
-      "out": "Le 25 Décembre on ferme, le 2 Janvier on rouvre"
+      "out": "Le 25 Décembre on ferme, le [n°] Janvier on rouvre"
     },
     {
       "why": "keep: verify2 k19, shop talk (fix3 A)",
@@ -1599,9 +1599,9 @@
       ]
     },
     {
-      "why": "verify3 f40 (O, Montréal (English, unit first)), ERRATA 18",
+      "why": "verify3 f40 (O, Montréal (English, unit first)), ERRATA 18 — ERRATA 30: the unit stays, its number hidden",
       "in": "Unit 305, 3460 Simpson St, Montreal H3G 2J4",
-      "out": "[adresse], [adresse], Montreal [code postal]",
+      "out": "Unit [n°], [adresse], Montreal [code postal]",
       "leak": [
         "Unit 305",
         "Simpson",
