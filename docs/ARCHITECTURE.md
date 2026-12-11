@@ -531,7 +531,7 @@ a word after it (same line, after a comma, or on the next line) → « [n°] »,
 a price word: « 40 $ », « prix 250 », « 150 de pièces »), a time (« 10 h », « 10h30 », « 10:30 », its minutes), a measure
 (km, mi, L, V, A, Ah, CCA, %, psi, tr/min…), a car's year next to its make or model, a model's number next to its make or
 model (« F-150 », « RX 350 », « Silverado 1500 »), a count before a countable noun (an adjective between: « 3 derniers
-jours »; more than 99 of a thing is in the plural; any plural noun that begins no listed street; « 2 Toyota », « 3
+jours »; 10 and more of a thing are in the plural; any plural noun that begins no listed street; « 2 Toyota », « 3
 Laval »), a date with its month (« le 22 février », « Dec 18 »), a highway or an exit (« la 20 », « autoroute 40 »,
 « sortie 76 », « 450 Ouest »), a document's number (the words above), a phone's last 4 digits shown as such (« finit par
 1234 », « …1234 »), or no word after it. A 3-digit or longer number right before a ONE-word street of the list (« 4500

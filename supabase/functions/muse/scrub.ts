@@ -1013,7 +1013,7 @@ function explainedAfter(x: Text, c: Civic, k: number, de: boolean, lead: boolean
   if (!lead && BRANDS.has(w)) return c.digits <= 3;
   if (CARS.has(w)) return false;
   if (TOWNS.has(w) || countList(x, c, k)) return short;
-  // « rendez-vous », « main-d'oeuvre »: the whole run too; more than 99 of a thing is said in the plural (« 120 places »,
+  // « rendez-vous », « main-d'oeuvre »: the whole run too; 10 and more of a thing are said in the plural (« 120 places »,
   // never « 4500 bougie »)
   if (counted(w) || COUNTED.has(run) || SHOP.has(run)) return c.digits === 1 || plural(e > k ? run : w) || COMMON.has(w) || NOT_STREET.has(w) || DONE.has(w);
   // any plural noun that begins no street of the region nor of our files (« 4 bouchons », « 3 annulations », « 2 tournées »):
