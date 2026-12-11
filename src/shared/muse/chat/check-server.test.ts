@@ -116,7 +116,7 @@ describe('the second read (errata 15)', () => {
   it('its answer is read strictly: exactly {"ok": boolean, "reasons": [words]}', () => {
     expect(C.readVerdict('{"ok":true,"reasons":[]}')).toEqual({ ok: true, reasons: [] });
     expect(C.readVerdict(' {"ok": false, "reasons": ["un prix pas dans la liste"]} ')).toEqual({ ok: false, reasons: ['un prix pas dans la liste'] });
-    for (const t of ['', 'ok', 'Oui, ça peut partir.', '```json\n{"ok":true,"reasons":[]}\n```', '{"ok":"true","reasons":[]}', '{"ok":true}', '{"ok":true,"reasons":"aucune"}', '[true]', 'null']) {
+    for (const t of ['', 'ok', 'Oui, ça peut partir.', '```json\n{"ok":true,"reasons":[]}\n```', '{"ok":"true","reasons":[]}', '{"ok":true,"reasons":"aucune"}', '[true]', 'null']) {
       expect(C.readVerdict(t), t).toBeNull();
     }
   });
@@ -125,8 +125,7 @@ describe('the second read (errata 15)', () => {
     expect(C.readVerdict('{"ok": true, "reasons": []}')).toEqual({ ok: true, reasons: [] });
     expect(C.readVerdict('\ufeff{"ok": true, "reasons": []}')).toEqual({ ok: true, reasons: [] });
     expect(C.readVerdict(' {"ok": true, "reasons": []} \n')).toEqual({ ok: true, reasons: [] });
-    expect(C.readVerdict('{"ok": true, "reasons": [], "note": "x"}')).toEqual({ ok: true, reasons: [] });
-    for (const t of ['```json\n{"ok": true, "reasons": []}\n```', '{"ok":"true","reasons":[]}', '[{"ok": true, "reasons": []}]', '{"ok": true, "reasons": [1]}', '{"ok": true}']) {
+    for (const t of ['```json\n{"ok": true, "reasons": []}\n```', '{"ok":"true","reasons":[]}', '[{"ok": true, "reasons": []}]', '{"ok": true, "reasons": [1]}']) {
       expect(C.readVerdict(t), t).toBeNull();
     }
     // verify4: a contradiction (ok with a reason) and a second "ok" key were read as ok — now unreadable, nothing sent
@@ -134,13 +133,30 @@ describe('the second read (errata 15)', () => {
     expect(C.readVerdict('{"ok": false, "ok": true, "reasons": []}')).toBeNull();
     expect(C.readVerdict('{"ok": true, "ok": true, "reasons": []}')).toBeNull();
     expect(C.readVerdict('{"\\u006fk": false, "ok": true, "reasons": []}')).toBeNull();
-    expect(C.readVerdict('{"ok": true, "reasons": [], "x": {"ok": false}}')).toEqual({ ok: true, reasons: [] });
     // a « no » stays a no, its reasons kept (never sent either way)
     expect(C.readVerdict('{"ok": false, "reasons": []}')).toEqual({ ok: false, reasons: [] });
     expect(C.readVerdict('{"ok": false, "reasons": ["le mot \\"ok\\": rien"]}')).toEqual({ ok: false, reasons: ['le mot "ok": rien'] });
   });
-  it('ERRATA 23 end to end: an « ok » with a reason, or two "ok" keys, is « unreadable » — no send', async () => {
-    for (const content of ['{"ok": true, "reasons": ["un prix pas dans la liste"]}', '{"ok": false, "ok": true, "reasons": []}']) {
+  it('ERRATA 33: « ok » ONLY when the answer, trimmed, is exactly {"ok": true, "reasons": []}, {"reasons": [], "ok": true} or {"ok": true} (any white space between tokens)', () => {
+    for (const t of ['{"ok": true, "reasons": []}', '{"ok":true,"reasons":[]}', '{"reasons": [], "ok": true}', '{"ok": true}', '{ "ok" : true }', ' \n{\n  "ok": true,\n  "reasons": [ ]\n}\n',
+      '\ufeff{"ok": true, "reasons": []}', '{\t"reasons":[],"ok":true}']) {
+      expect(C.readVerdict(t), JSON.stringify(t)).toEqual({ ok: true, reasons: [] });
+    }
+    // verify5: a duplicate « reasons » key (a reason, then an empty list) was read as ok — now unreadable, nothing sent
+    expect(C.readVerdict('{"ok": true, "reasons": ["un rabais"], "reasons": []}')).toBeNull();
+    // anything else that says true is unreadable: an extra key, a nested object, an escaped key, two objects, words after
+    for (const t of ['{"ok": true, "reasons": [], "note": "x"}', '{"ok": true, "reasons": [], "x": {"ok": false}}', '{"\\u006fk": true}', '{"ok": true, "ok": true}',
+      '{"reasons": [], "reasons": [], "ok": true}', '{"ok": true} {"ok": true}', '{"ok": true} ok', '{"ok": true, "reasons": [""]}', '{"ok": true,}', '{"OK": true}',
+      '{"ok": True}', '{"ok": 1}', '{"reasons": [], "ok": true, "reasons": []}']) {
+      expect(C.readVerdict(t), JSON.stringify(t)).toBeNull();
+    }
+    // a « no » is read as a no (never sent either way)
+    expect(C.readVerdict('{"ok": false, "reasons": ["un prix pas dans la liste"]}')).toEqual({ ok: false, reasons: ['un prix pas dans la liste'] });
+    expect(C.readVerdict('{"ok": false, "reasons": ["a"], "reasons": []}')).toBeNull();
+  });
+  it('ERRATA 23 and 33 end to end: an « ok » with a reason, two "ok" keys, two "reasons" keys, an extra key are « unreadable » — no send', async () => {
+    for (const content of ['{"ok": true, "reasons": ["un prix pas dans la liste"]}', '{"ok": false, "ok": true, "reasons": []}', '{"ok": true, "reasons": ["un rabais"], "reasons": []}',
+      '{"ok": true, "reasons": [], "note": "x"}']) {
       vi.stubGlobal('fetch', vi.fn(async () => answer(content)));
       const r = await C.secondRead(input, { safety: 's'.repeat(32), deadline: Date.now() + 60_000, cfg });
       expect(r, content).toMatchObject({ ok: false, why: 'unreadable' });
