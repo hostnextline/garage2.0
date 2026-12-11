@@ -258,8 +258,10 @@ describe('ERRATA 21: the backstop, the fourth and last layer — default-deny fo
   });
   it('explained, kept: a phone\'s last 4 digits shown as such, the end of a number said as such', () => {
     for (const s of ['son numéro finit par 1234', 'cell …1234', 'Julie (…1234)', 'se terminant par 5678 aussi', 'VIN finit par 48213']) expect(scrubText(s), s).toBe(s);
-    // « … » alone is no phone's end (verify4: « ok demain…6790 lacordaire »)
+    // « … » alone is no phone's end (verify4: « ok demain…6790 lacordaire »); nor a word that only ends like one
     expect(scrubText('ok demain…6790 zorblatt')).toBe(`ok demain…${N} zorblatt`);
+    expect(scrubText('see you this weekend in 4500 zorblatt')).toBe(`see you this weekend in ${N} zorblatt`);
+    expect(scrubText('le trajet se définit par 4500 zorblatt')).toBe(`le trajet se définit par ${N} zorblatt`);
   });
   it('1–2 digits: « [n°] » when a street follows (a type, a listed street; after one letter or « sur / dans »), even after a time or in a list of counts', () => {
     for (const [s, out] of [['rdv 10h 45 bellechasse', `rdv 10h ${N} bellechasse`], ['demain 2 jobs: 12 greene et 45 victoria', `demain 2 jobs: ${N} greene et ${N} victoria`],

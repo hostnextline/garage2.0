@@ -1196,7 +1196,7 @@ function explained(x: Text, n: Num): string | null {
     const b = x.f.slice(Math.max(0, n.start - 24), n.start);
     if (n.digits === 4 && /\(\s*(?:…|\.\.\.)$/.test(b) && x.f[n.end] === ')') return 'phone';
     if (n.digits === 4 && /(?:^|[^\p{L}])(?:cell|cellulaire|tel|telephone|phone|mobile|numero)[ :]*(?:…|\.\.\.)$/u.test(b)) return 'phone';
-    if (/(?:finit|finissant|termine|terminant|ending|ends|end)[ ]+(?:par|in|with|en)[ ]+$/.test(b)) return 'phone';
+    if (/(?:^|[^\p{L}])(?:finit|finissant|termine|terminant|ending|ends|end)[ ]+(?:par|in|with|en)[ ]+$/u.test(b)) return 'phone';
   }
   // a year: after the words of a car (« Silverado 2500 HD 2019 »), before a make or a model (« 2012 Honda », « une 2015 de
   // Toyota »), after « une / ma / modèle / en / depuis » or a month (« décembre 2026 »)
