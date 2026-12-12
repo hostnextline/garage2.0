@@ -490,7 +490,7 @@ without a tap: a change is a card, « Confirmer » runs it.
 |---|---|---|
 | `ask` (SSE), `stop` | `loop.ts` | the checks in order (who, Muse on and the role, the question ≤ 4000, ≤ 3 JPEG photos, brakes, the month's budget, one question at a time: lease `q:<staff>`), then ≤ 8 rounds with Meta (Chat Completions, `MUSE_BASE`, `MUSE_KEY`), tools 4 at a time, the limits (24 calls, 120 000 characters, 5 proposals, 0.50 $ US, 140 s → `cut`), « Arrêter » = `stop_at` read every 2 s |
 | `thread`, `log`, `actions`, `usage` | `history.ts` | the person's own conversation (last 20, cards drawn again); the owner's « Questions de l'équipe » (100 a page, the admin's `private` rows to him only); the month's spend |
-| `confirm`, `pick`, `revise`, `cancel`, `undo`, `proposal`, `card` | `actions.ts` | the cards' buttons: claim once (`muse_claim`), re-check the switches and the gates, the basis, then each step with its own op `opOf(proposal, step)` (UUID v5, `ops.ts`), as the person with the audit headers (`db.ts`: `x-his-via: muse`, `x-his-muse-action`); `card` (ERRATA 72 d) reads a proposal's card as it is now, nothing written |
+| `confirm`, `pick`, `revise`, `cancel`, `undo`, `proposal`, `card` | `actions.ts` | the cards' buttons: claim once (`muse_claim`: a booking card also against the real appointments, ERRATA 78), re-check the switches and the gates, the basis, then each step with its own op `opOf(proposal, step)` (UUID v5, `ops.ts`), as the person with the audit headers (`db.ts`: `x-his-via: muse`, `x-his-muse-action`); `card` (ERRATA 72 d, 78 b) reads a proposal's card as it is now — a booking card read against the jobs (`withJobs`: a job of the customer made after it ends it `booked`, written once; a coming one is said) |
 | `chat_draft` (+ `hold`), `chat_sent`, `chat_ignore`, `pilot_pause` | `chat/draft.ts` | a reply drafted when a person OPENS a customer's conversation (`chat/profile.ts`: the least-privilege profile; `chat/lint.ts`; `chat/who.ts`: « C'est qui ? ») |
 | `auto`, `pilot` | `pilot/run.ts` | the autopilot (built, OFF): woken by `ring` with the text's id and an HMAC (`MUSE_AUTO_SECRET`), signs in as « Muse (auto) » (`pilot/bot.ts`: a kept token that no longer works — the account made again — is dropped and the pilot signs in again in the same run, errata 17), « Essai » first; `pilot/caps.ts` (hand-off words, hours, caps, time), `pilot/check.ts` (the second read), `pilot/push.ts` |
 | `requests`, `request_note` | `tools/admin/requests.ts` | « Demandes de changement » (the admin only) |
@@ -983,6 +983,61 @@ changes); verify11's W6 reader is the e2e step 16 of `muse.test.cjs` (20 Muse sc
 `src/shared/muse/round12-words.test.ts` (every dictionary string). (77) a phone under 360 px: the top bar's title in a few
 words (`shortName`: « H.I.S »), smaller tab labels and « + » so every label stays inside its tab, the red count on ✨ inside
 the screen (e2e step 17 of `muse.test.cjs` measures the three at 320 × 568).
+
+Round 13 (ERRATA 78–83, after verify12 and the fourth shoot `muse/pictures/final4/`; before / after pictures
+`muse/reports/fix13-proofs/compare.html`). (78) a booking card checks the REAL appointments, not only other cards
+(verify12: Nadia booked Marc in the app while Muse's card waited; « Merci » brought the card back live → two jobs). The
+rule is ONE SQL function, `muse_book_seen(id)` (the Part 31 migration): the customer's appointment that counts for a
+booking card (`booking`, `chat_booking`, `auto_booking`), read from `jobs` whatever made it (the booking screen, the
+agenda, a phone call, another card, the pilot): a job of that customer — a number with no file: of the files with that
+number; a question's « Nouveau client »: of his number —, not cancelled, not the card's own job: made AFTER the card with
+the same car or none named (either side) → `after` + `blocks`; a coming one (booked / on the way / on site, today or
+later), the same car or none → `blocks`; another named car → said (`car`), not blocking; with its day and hours (`from`,
+`to`: the window, else the block's). `muse_book_check(id, by?)` ends a live card (`draft` / `proposed`) once a job came
+after it — `cancelled` with `error = 'booked'` (`'sibling'` when the card that booked is of the same answer), the
+appointment kept in `result.appointment` (written once). (a) `muse_claim`, inside its per-customer lock: round 12's card
+rule (a booking card of that customer confirmed after this one), then the jobs rule — a job after the card → `cancelled` /
+`booked`; a coming one made before it → `refused` / `has_job`; the confirm answers 409 with the words « Ce client a déjà été
+réservé (jeu. 17 déc., 8 h – 12 h) après cette carte. » / « Marc a déjà un rendez-vous jeu. 17 déc., 8 h – 12 h. »
+(`appointmentWords`, actions.ts). The LAST instant: the jobs insert trigger Part 31 already has (`jobs_via`) calls
+`muse_book_guard(customer, via_ref)` — a Muse booking's own `book_job` re-checks `muse_book_seen` under the same lock right
+before its job is written (refused `booked`: nothing made); every job of a customer written by a person takes that lock
+(his file's and his number's: the app is never refused, only one at a time with a Muse booking of that customer); the
+server's own writes (a restore) take none. (b) `withJobs(p)` (actions.ts) before every booking card the server draws: the
+card's own read (`{action:'card'}`), `lastMoments` (a card ended this way never comes back: the « Merci » draft carries no
+card), a reopened draft, the draft's answer, the panel's new card, `pick`, `revise`, the thread (not the owner's log); a
+booking done (`bookedNow`) reads every other live booking card of that customer against the jobs (`muse_book_check(id,
+by)`). (c) the booking card carries `appointment` {day, from, to, car, after, blocks} (both copies of cards.ts): the app
+says « Marc a déjà un rendez-vous jeu. 17 déc., 8 h – 12 h. » above the buttons (`muse-booking-appt`), with NO « Réserver »
+(nor « Réserver quand même ») and « Pour un deuxième rendez-vous de la même voiture, touche « Modifier ». » when it blocks;
+another named car: « … (2012 Ford Focus). » and « Réserver » stays; a car picked on the card (`revise {vehicle_id}`) is read
+again; an ended card's state line: « Ce client a déjà été réservé (…) après cette carte. »; the model reads the same as a
+warning of the tool's answer. A waiting card re-reads also when its appointment changed (`useCard`). The same class
+elsewhere (the hunt): « Remettre comme avant » of a cancel (`cancel` + `reopen`) never brings a job back when the customer
+was booked again (red on the card, the step refuses `has_job`); a walk-in never makes a second job of the customer today
+(two cards of one answer, an appointment today: refused `has_job`, re-checked by `muse_book_guard` at the last instant); a
+job put in another customer's name (`job_change` + `customer_id`) when he already has a coming appointment of that car (or
+none) is red and refused — `muse_coming_job(customer, car, except, today)`. The pilot's moments end `booked` the same way.
+(79) two booking cards of ONE answer for one customer with the same car or none named are alternatives (« jeudi ou
+vendredi »): both wait; once one books the other ends `cancelled` / `sibling` (« Ce client vient d’être réservé par l’autre
+carte »); only two DIFFERENT named cars both book (round 12's « same answer » exemption is gone from `muse_claim` and
+`bookedNow`). Tests: API `muse-cards` (verify12's V12-7b, V12-14, V12-10b copied as written plus their asserted outcome; the
+hunt), `muse-pilot` « ERRATA 78 », DB `muse` (the jobs rule; the last instant with two real connections), unit
+`cards-round13.test.tsx`, e2e step 18 of `muse.test.cjs` (verify12's W12b). (80) the maps: the map's controls (+ / −, the
+credit) are no-go boxes for the labels (`placeLabel(…, { noGo })`); NOT fixed: the hair across the phone's « Sur la
+carte » (a full row where NOTHING is drawn — not the tiles nor the map's own background: a seam of the layer the map sits
+in, at ×3; moving the tiles' pane to whole pixels, tiles one pixel larger and additive tiles were each measured and none
+kept, fix13.md); on a small map (not
+`full`) a stop's name never lies on a route line (`strict`: not shown, the strip under the map names it); two stops never
+touch — their rings (spread shadows, the marker's scale counted: `drawnBox(b, shadow, scale, rings)`) stay ≥ 4 px apart
+(`spreadStops`: half each, inside the map); a marker moved off its true place by more than 6 px (the start's badge, a stop)
+gets a tether back to it in the route's colour (`.mv-tether`), so the route visibly starts at the drawn badge. (81) a
+booking card promises the confirmation text only while it can book; « Rendez-vous réservé » after « Réserver »; « avec le
+camion » / « avec la voiture » never break inside. (82) Réglages → Muse (`settings.muse` and its row) has its no-break
+spaces; e2e step 16 reads the whole page. (83) an icon button's hover look only where there is a real hover (`@media
+(hover: hover)`: a phone kept it after a tap) and none on a menu's button just closed (`quiet`, `data-quiet`); focus
+rings stay the keyboard's (`:focus-visible`), a text field keeps its focus style; the page title's « ? » is glued to its
+last word (`.page-help`), the title a size smaller under 360 px (e2e step 17).
 
 ## Server reference (read the migrations for the exact rules)
 
