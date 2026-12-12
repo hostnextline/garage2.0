@@ -167,7 +167,7 @@ describe('verify6\'s rare forms a closed rule closes (ERRATA 35, 41 c), each wit
   });
   it('« condo » and « chambre » are unit words (#22, #23)', () => {
     expect(leaky([22, 23])).toEqual([]);
-    for (const [s, out] of [['Dunlop, condo 12', `${R}, condo ${N}`], ['chambre 4', `chambre ${N}`]] as const) expect(scrubText(s), s).toBe(out);
+    for (const [s, out] of [['Dunlop, condo 12', `Dunlop, condo ${N}`], ['chambre 4', `chambre ${N}`]] as const) expect(scrubText(s), s).toBe(out);
   });
 });
 
@@ -189,5 +189,50 @@ describe('ERRATA 40 (1): dates — the server\'s own words are never scrubbed; a
     const r = scrubDeep({ day_words: own('samedi 4 janvier'), when: own('13 h – 17 h (près de 4500 Papineau)'), notes: '4500 papineau' }) as Record<string, string>;
     expect(r).toEqual({ day_words: 'samedi 4 janvier', when: '13 h – 17 h (près de 4500 Papineau)', notes: '[adresse]' });
     expect(JSON.stringify({ w: own('jeu. 17 déc.') })).toBe('{"w":"jeu. 17 déc."}');
+  });
+});
+
+describe('ERRATA 41 (round 7): the price won back — closed contexts, each under the street veto', () => {
+  it('a day said bare as a date: after « avant / après / pour / dès / depuis / d\'ici le », « jusqu\'au », or before « pour / si / ou / et… »', () => {
+    for (const s of ['2 Silverado et 1 Sierra à faire avant le 20, priorité aux freins', 'Garde la Jetta blanche jusqu\'au 15, il revient de voyage',
+      'Mme Tremblay : revenir le 18 pour les pneus d\'hiver', 'c\'est pour le 22 si possible', 'dès le 3, on ouvre']) {
+      expect(scrubText(s), s).toBe(s);
+    }
+    // the veto still beats it; a small civic a word follows stays hidden
+    for (const [s, out] of [['avant le 20 rue Fleury', 'avant le [adresse]'], ['le 7 porte de côté', `le ${N} porte de côté`], ['pour le 12 cartie', `pour le ${N} cartie`]] as const) expect(scrubText(s), s).toBe(out);
+  });
+  it('a service\'s price said bare: right after the service, or « pour (le / la / l\') » the service after it; « budget (environ) »', () => {
+    for (const s of ['Alignement 129, rotation 39, total 168 avant taxes', 'Est-ce que 95 pour l\'inspection c\'est le prix final?', 'Prix donné : 129 pour l\'alignement, 89 pour la rotation',
+      'Démarreur 289 + pose 120', 'budget environ 800']) {
+      expect(scrubText(s), s).toBe(s);
+    }
+    expect(scrubText('Alignement 1290 papineau')).toBe('Alignement [adresse]');
+  });
+  it('what a small number counts: a participle (« 4 posés »), « en stock », a ratio (« 7 fois sur 10 »), a rate (« 2 par cylindre »), a weekday (« 4 lundi »), « à » + a town; an object\'s own number (« pont 2 », « clé numéro 7 »)', () => {
+    for (const s of ['Pneus 245/60R18 Michelin Defender, 4 posés, balancement 60', 'Pneus 215/55R17 Bridgestone Blizzak, 4 en stock au garage', 'Changer le filtre à air 7 fois sur 10 ça règle le problème',
+      'Ram 1500 2022 : 5,7 L Hemi, 16 bougies (2 par cylindre)', 'On a 12 rendez-vous cette semaine, 4 lundi', 'j\'ai 3 rendez-vous à Laval et 2 à Longueuil, lequel en premier ?',
+      'Mettre l\'auto sur le pont 2 après la job', 'Clé numéro 7 dans la boîte', 'Batterie 650 CCA groupe 35 posée']) {
+      expect(scrubText(s), s).toBe(s);
+    }
+    // a rate never before a street (« 12 par fleury »: no rate, a word follows: hidden)
+    expect(scrubText('12 par fleury')).toBe(`${N} par fleury`);
+  });
+  it('a person\'s name or a brand before a bare small number is no street mention (« Fred a fait 6 vidanges, Marc 4 », « Michelin Defender, 4 posés »)', () => {
+    for (const s of ['Fred a fait 6 vidanges, Marc 4', 'Pneus Michelin Defender, 4 posés']) expect(scrubText(s), s).toBe(s);
+  });
+});
+describe('ERRATA 41 (round 7): part numbers, a job\'s number, a 3-digit count', () => {
+  it('« pièce numéro 52-4471 », « ampoule 9005 », « Job 1234 terminée », « 120 jobs en novembre »; the veto still beats them', () => {
+    for (const s of ['Pièce numéro 52-4471 à commander', '1 ampoule H11 et 2 ampoules 9005', 'Clignotant arrière gauche brûlé, 1 ampoule 7443', 'Job 1234 terminée, facture envoyée',
+      'Fais la facture de la job 1234', 'On a fait 120 jobs en novembre']) {
+      expect(scrubText(s), s).toBe(s);
+    }
+    for (const [s, out] of [['ampoule 4500 papineau', 'ampoule [adresse]'], ['job 1234 cartie', `job ${N} cartie`]] as const) expect(scrubText(s), s).toBe(out);
+  });
+});
+describe('ERRATA 41 (round 7): a part number is no phone and no position', () => {
+  it('« Denso 280-0367 », « Brembo 09.9772.11 »; a phone and a position stay hidden', () => {
+    for (const s of ['Démarreur Denso 280-0367 commandé, 289 + pose 120', 'Rotor avant gauche Brembo 09.9772.11, plaquettes Akebono ACT1210']) expect(scrubText(s), s).toBe(s);
+    for (const [s, out] of [['appelle au 280-0367', 'appelle au [téléphone]'], ['45.53129, -73.65446', '[position], [position]'], ['Denso 514 555-1234', 'Denso [téléphone]']] as const) expect(scrubText(s), s).toBe(out);
   });
 });

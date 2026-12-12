@@ -935,7 +935,8 @@ function phones(s: string): string {
     « H2X 1Y4 », « h2x1y4 », « H7N  -  5H9 », « H2G/2P3 », « H2G_2P3 », « h2g2p3qc », « MontréalH2G 2P3 », « QCH3N1T5 »; its first
     half spaced (« H 2 G ») only when no letter is glued before it: « app 4 h2l3c7 » is « app 4 » then the code) */
 const BEFORE_AFTER_PHONES: ReadonlyArray<readonly [RegExp, string]> = [
-  [/(?<![\d:])-?\d{2,3}\.\d{4,}/g, '[position]'],
+  // (40 to 180 in absolute value, as `looksLikePosition`: « Brembo 09.9772.11 » is a part number, round 7)
+  [/(?<![\d:.])-?(?:[4-9]\d|1[0-7]\d|180)\.\d{4,}/g, '[position]'],
   [/(?:(?<![\p{L}\p{N}])[ABCEGHJ-NPRSTVXY] ?\d ?[ABCEGHJ-NPRSTV-Z]|(?<!\p{N})[ABCEGHJ-NPRSTVXY]\d[ABCEGHJ-NPRSTV-Z])(?:\s*[^\p{L}\p{N}\s]){0,3}\s*\d ?[ABCEGHJ-NPRSTV-Z] ?\d(?!\p{N})/giu, '[code postal]'],
   // ERRATA 37: a lone local half (digit-letter-digit, « 2P3 »): never « 4x4 », « 2x4 »
   [/(?<![\p{L}\p{N}])\d[ABCEGHJ-NPRSTVWYZ]\d(?![\p{L}\p{N}])/giu, '[code]']
@@ -945,11 +946,13 @@ const BEFORE_AFTER_PHONES: ReadonlyArray<readonly [RegExp, string]> = [
 const LOCAL = /(?<![\w.,])\d{3}[ \t.\-–—‒]\d{4}(?!\w)/g;
 function localPhone(s: string): string {
   return s.replace(LOCAL, (m: string, at: number) => {
-    if (!yearLike(m.slice(-4)) || !/^\d{3} \d{4}$/.test(m)) return '[téléphone]';
     const before = s.slice(Math.max(0, at - 40), at);
-    if (/(?:^|[^\p{L}])[A-Za-z]{1,3}-$/u.test(before)) return m;
-    const word = /(?:^|[^\p{L}\p{N}])([\p{L}][\p{L}\p{N}]*) $/u.exec(before)?.[1] ?? '';
+    const word = /(?:^|[^\p{L}\p{N}])([\p{L}][\p{L}\p{N}]*)[ #:]+$/u.exec(before)?.[1] ?? '';
     const f = fold(word);
+    // a part's number after a parts brand or a part word (« Denso 280-0367 », « pièce # 280-0367 »: round 7)
+    if (PART_BRANDS.has(f) || PART_WORDS.has(f)) return m;
+    if (!yearLike(m.slice(-4)) || !/^\d{3} \d{4}$/.test(m)) return '[téléphone]';
+    if (/(?:^|[^\p{L}])[A-Za-z]{1,3}-$/u.test(before)) return m;
     return /^[A-Z]{1,3}\d?$/.test(word) || MAKES.has(f) || MODELS.has(f) || MORE_MODELS.has(f) ? m : '[téléphone]';
   });
 }
@@ -1037,7 +1040,7 @@ const GLUED_UNIT = set('v l w h k');
 /** said right before a price (ERRATA 21: payé, coûte, prix, total, montant, dépôt, facturé, chargé; ERRATA 34: what is owed,
     a balance, a deposit, a rate: reste, doit, dois, solde, balance, acompte, taux, tarif; and in English) */
 const PRICE_WORDS = set(
-  'paye payee payes payees payer coute coutent coutera couterait cout prix total montant depot facture facturee factures chargé charge chargee ' +
+  'paye payee payes payees payer coute coutent coutera couterait cout prix total montant depot facture facturee factures chargé charge chargee budget ' +
   'doit dois solde balance acompte taux tarif price cost costs paid deposit fee charged');
 /** two words right before a price (ERRATA 34: « doit encore 240 », « taux horaire 125 ») */
 const PRICE_PAIRS = set('doit:encore dois:encore taux:horaire');
@@ -1046,6 +1049,10 @@ const PRICE_PAIRS = set('doit:encore dois:encore taux:horaire');
 const PRICE_AFTER = set('chacun chacune chaque each pose l-unite');
 /** a part's number follows these (ERRATA 34: « pièce / part / réf », « # » between allowed) */
 const PART_WORDS = set('piece pieces part parts ref');
+/** parts the shop names by their own number (round 7: « ampoule 9005 », « filtre 3614 », « bougie 3951 ») */
+const PART_NOUNS = set('ampoule ampoules bulb bulbs filtre filtres filter filters bougie bougies plug plugs');
+/** plurals of the shop's countable nouns that a 3-digit count may come before (« 120 jobs », « 300 clients ») */
+const COUNTED_PLURAL = set('jobs clients clientes rendez-vous rdv factures soumissions estimations pneus vidanges inspections appels textos visites autos voitures camions');
 /** the parts brands of ERRATA 34 (none is a street of the region: checked in scrub-backstop.test.ts) */
 const PART_BRANDS = set('napa ngk bosch denso motorcraft acdelco mopar monroe moog raybestos akebono wix fram purolator champion autolite dayco gates');
 /** a 24-hour time (« 1430 ») follows these (ERRATA 34: « vers / à / avant / après / entre / dès »; « à » with its accent) */
@@ -1471,12 +1478,12 @@ function looseSmall(x: Text, j: number, marked: boolean): boolean {
 }
 /** (f): after the name ending at token e, within 3 words, « # / no / n° / numéro / le / au » and a small number, or a small
     number nothing explains */
-function numberAfterName(x: Text, e: number): boolean {
+function numberAfterName(x: Text, e: number, markedOnly = false): boolean {
   for (let j = e + 1, w = 0; j < x.T.length && w <= 3; j++, w++) {
     const t = x.T[j];
     if (/^\d/.test(t.w)) {
       const marked = (j > e + 1 && F_MARK.has(x.T[j - 1].w)) || /#[ \t]*$/.test(x.f.slice(x.T[j - 1].e, t.s));
-      return looseSmall(x, j, marked);
+      return (marked || !markedOnly) && looseSmall(x, j, marked);
     }
     if (inMask(x, j)) return false;
   }
@@ -1555,7 +1562,10 @@ function mentionsIn(x: Text, as: ScrubAs = {}, hiddenCivics: readonly Street[] =
     const one = s.end === s.k ? x.T[k].w : '';
     if ((!x.T[k].up && one && FRENCH.has(one)) || NUMBER_NOUNS.has(one)) continue;
     // (f) a name then a small number nothing explains
-    if (numberAfterName(x, e)) { add(k, e, 'number'); k = e; continue; }
+    // (a deny-list name — « Wagner, le 12 :) », « Wagner #12 » — only with « # / no / n° / numéro / le / au » before the number:
+    // « Michelin Defender, 4 posés » is a brand)
+    // (and a French word — a first name, « Marc 4 » — only with them too)
+    if (numberAfterName(x, e, !!s.deny || (!!one && FRENCH.has(one)))) { add(k, e, 'number'); k = e; continue; }
     // (g) a text that is only a name
     if (!s.deny && onlyName(x, s, e)) { add(k, e, 'alone'); k = e; continue; }
   }
@@ -1692,6 +1702,11 @@ function explained(x: Text, n: Num): string | null {
   if (/\$[ ]?$/.test(x.f.slice(Math.max(0, n.start - 2), n.start))) return 'price';
   const p = before(x, n), pw = p >= 0 ? x.T[p].w : '';
   if (p >= 0 && PRICE_WORDS.has(pw)) return 'price';
+  // round 7 (ERRATA 41's price, each under the veto): a service's price said bare — the service right before (« Alignement 129,
+  // rotation 39 », « pose 120 ») or « pour le / la / l' » and the service right after (« 95 pour l'inspection »); « budget
+  // (environ) 800 »
+  if (p >= 0 && (SERVICE_WORDS.has(pw) || (pw === 'environ' && p > 0 && PRICE_WORDS.has(x.T[p - 1].w)))) return 'price';
+  if (servicePriceAfter(x, n)) return 'price';
   // ERRATA 38: « il reste 40 », « il me reste 120 », « reste 40 à payer » (« reste » alone is « lives »: a lead)
   if (p >= 0 && RESTE.has(pw) && (x.T[p - 1]?.w === 'il' || (IL_PRON.has(x.T[p - 1]?.w ?? '') && x.T[p - 2]?.w === 'il') || payAfter(x, n))) return 'price';
   if (p >= 1 && /^[ ]+$/.test(raw(x, p - 1)) && PRICE_PAIRS.has(`${x.T[p - 1].w}:${pw}`)) return 'price';
@@ -1711,6 +1726,14 @@ function explained(x: Text, n: Num): string | null {
   }
   // a part's number: « pièce 52-1145 », « Napa #4502 », « NGK 6619 » (ERRATA 34)
   if (p >= 0 && (PART_WORDS.has(pw) || PART_BRANDS.has(pw))) return 'part';
+  // round 7: « pièce numéro 52-4471 », and the parts named by their own number (« ampoule 9005 », « 2 ampoules 7443 »,
+  // « filtre 3614 », « bougie 3951 »)
+  if (p > 0 && UNIT_NO.has(pw) && PART_WORDS.has(x.T[p - 1].w)) return 'part';
+  if (p >= 0 && PART_NOUNS.has(pw) && !n.tail && n.digits >= 3) return 'part';
+  // a job's number (« Job 1234 terminée », « la facture de la job 1234 »)
+  if (p >= 0 && (pw === 'job' || pw === 'jobs') && n.digits >= 3 && /^[ #:]+$/.test(x.f.slice(x.T[p].e, n.start))) return 'document';
+  // 3 digits and a plural of the shop's countable nouns (« 120 jobs en novembre », « 300 clients »): a count
+  if (n.digits === 3 && !n.tail && gap(x, n.last) === 'space' && /[sx]$/.test(x.T[n.last + 1]?.w ?? '') && COUNTED_PLURAL.has(x.T[n.last + 1].w)) return 'count';
   // a phone's last 4: « (…1234) », « cell …1234 »; the end of a number said as such: « finit par 1234 », « le VIN se
   // termine par 48213 », « ending in 1234 »
   if (n.last === n.i) {
@@ -1744,8 +1767,10 @@ function explained(x: Text, n: Num): string | null {
   if (a === 'fois' || a === 'x' || (p >= 0 && pw === 'x' && /^[ ]+$/.test(raw(x, p)))) return 'fois';
   // a time's minutes (« 10 h 30 », « 9h 15 »)
   if (p >= 0 && /^[ ]+$/.test(raw(x, p)) && (pw === 'h' || /^\d{1,2}h$/.test(pw)) && Number(n.value) <= 59) return 'time';
-  if (dateAround(x, n)) return 'date';
-  if (countAfter(x, n)) return 'count';
+  if (dateAround(x, n) || bareDate(x, n)) return 'date';
+  if (countAfter(x, n) || countMore(x, n)) return 'count';
+  // an object's own number (« pont 2 », « clé numéro 7 », « bobine 2 », « casier 4 »: round 7)
+  if (p >= 0 && (THING_NUMBERED.has(pw) || (UNIT_NO.has(pw) && p > 0 && THING_NUMBERED.has(x.T[p - 1].w)))) return 'thing';
   // « la 20 », « autoroute 40 », « sortie 76 », a way after it (« Take the 40 East », « 30 Nord »; « est » is the verb too)
   if ((p >= 0 && (HIGHWAY_LEADS.has(pw) || pw === 'la')) || (DIRECTION.has(a) && a !== 'est' && a !== 'e' && a !== 's' && a !== 'n' && a !== 'o' && a !== 'w')) return 'highway';
   if (listPartner(x, n) >= 0 || (p >= 0 && /^[ ]+$/.test(raw(x, p)) && PLURAL_DET.has(pw))) return 'list';
@@ -1753,6 +1778,49 @@ function explained(x: Text, n: Num): string | null {
   if (gap(x, n.last) === 'space' && THING_AFTER.has(x.T[n.last + 1]?.w ?? '')) return 'thing';
   return null;
 }
+/** the shop's services: a price said right after one (« Alignement 129 », « pose 120 ») or « pour » one after it (round 7) */
+const SERVICE_WORDS = set('alignement rotation inspection vidange diagnostic diag pose balancement installation montage changement remplacement main-d-oeuvre mo');
+/** « 95 pour l'inspection », « 129 pour l'alignement », « 2 pour 24 $ » is the money's: a service (or a sign of money) after « pour (le / la / l') » */
+function servicePriceAfter(x: Text, n: Num): boolean {
+  if (gap(x, n.last) !== 'space' || x.T[n.last + 1]?.w !== 'pour') return false;
+  let k = n.last + 2;
+  if (/^(?:le|la|les|l|un|une)$/.test(x.T[k]?.w ?? '')) k++;
+  return SERVICE_WORDS.has(x.T[k]?.w ?? '') || SERVICE_WORDS.has(runText(x, k, runEnd(x, k)));
+}
+/** before « le » + a day: a time's prepositions (« avant le 20 », « pour le 22 », « dès le 3 »); « jusqu'au 15 » */
+const DATE_PREP = set('avant apres pour des depuis partir dici ici');
+/** what follows a bare day said as a date (« revenir le 18 pour les pneus », « le 22 si possible », « le 9 ou le 10 ») */
+const AFTER_DATE = set('pour si ou et avec sans entre vers apres avant prochain matin soir midi am pm car parce sinon');
+/** a day 1–31 said bare as a date (round 7, ERRATA 41's price; ERRATA 31 withdrawn): « avant le 20, priorité », « jusqu'au 15,
+    il revient », « revenir le 18 pour les pneus », « pour le 22 si possible » */
+function bareDate(x: Text, n: Num): boolean {
+  const v = Number(n.value);
+  if (n.digits > 2 || n.tail || v < 1 || v > 31) return false;
+  const p = before(x, n, /^[ ]+$/);
+  if (p < 0) return false;
+  const pw = x.T[p].w;
+  if (pw === 'au' && x.T[p - 1]?.w === 'jusqu') return true;
+  if (pw !== 'le') return false;
+  if (p > 0 && /^[ ']+$/.test(raw(x, p - 1)) && DATE_PREP.has(x.T[p - 1].w)) return true;
+  return gap(x, n.last) === 'space' && AFTER_DATE.has(x.T[n.last + 1]?.w ?? '');
+}
+/** a past participle of the shop after a count (« 4 posés », « 2 changés »), « en stock », a ratio (« 7 fois sur 10 », « 4 sur
+    5 »: both numbers), a rate (« 2 par cylindre »), a weekday (« 4 lundi »), « à » and a town (« 2 à Longueuil »): what they count (round 7) */
+const DONE_PLURAL = set('poses posees installes installees changes changees montes montees balances faits faites commandes commandees vendus vendues livres livrees repares reparees remplaces remplacees');
+function countMore(x: Text, n: Num): boolean {
+  if (n.digits > 2 || n.last !== n.i) return false;
+  const p0 = n.i - 1;
+  if (p0 > 0 && x.T[p0].w === 'sur' && /^[ ]+$/.test(raw(x, p0)) && /^[ ]+$/.test(raw(x, p0 - 1)) && (/^\d{1,3}$/.test(x.T[p0 - 1].w) || x.T[p0 - 1].w === 'fois')) return true;
+  if (gap(x, n.last) !== 'space') return false;
+  const a = x.T[n.last + 1]?.w ?? '', b = x.T[n.last + 2]?.w ?? '';
+  if (DONE_PLURAL.has(a) || (DONE.has(a) && Number(n.value) <= 1) || WEEKDAYS.has(a)) return true;
+  if (a === 'en' && (b === 'stock' || b === 'inventaire')) return true;
+  if (a === 'sur' && /^\d{1,3}$/.test(b)) return true;
+  if (a === 'par' && /^\p{L}/u.test(b) && !streetAt(x, n.last + 2)) return true;
+  return accentedA(x, n.last + 1) && TOWNS.has(b);
+}
+/** things that carry a number of their own in a shop (« pont 2 », « clé numéro 7 », « bobine 2 ») */
+const THING_NUMBERED = set('pont cle cles bobine bobines cylindre cylindres injecteur injecteurs baie casier tiroir etagere tablette bac groupe');
 /** « à payer » right after the number (« reste 40 à payer ») */
 const payAfter = (x: Text, n: Num) => gap(x, n.last) === 'space' && x.T[n.last + 1]?.w === 'a' && x.T[n.last + 2]?.w === 'payer';
 /** a name follows the letter written apart after the number (« 450 A Zorblatt »): a word that is no small word, measure,

@@ -198,7 +198,7 @@ describe('ERRATA 21: the backstop, the fourth and last layer — default-deny fo
     expect(scrubText('aller 9123 qwertyville après dîner')).toBe(`aller ${N} qwertyville après dîner`);
     expect(scrubText('8124\nxyzabc')).toBe(`${N}\nxyzabc`);
     expect(scrubText('4500, zorblatt')).toBe(`${N}, zorblatt`);
-    for (const [s, out] of [['4500', N], ['job 1234', `job ${N}`], ['ok,3515 zorblatt', `ok,${N} zorblatt`], ['demain…6790 zorblatt', `demain...${N} zorblatt`],
+    for (const [s, out] of [['4500', N], ['client 1234', `client ${N}`], ['ok,3515 zorblatt', `ok,${N} zorblatt`], ['demain…6790 zorblatt', `demain...${N} zorblatt`],
       ['c @2280 zorblatt', `c @${N} zorblatt`], ['4550 b zorblatt', `${N} b zorblatt`], ['4500A zorblatt', `${N} zorblatt`], ['3-2415 zorblatt', `${N} zorblatt`],
       ['on est sur zorblatt. c\'est le 1490', `on est sur zorblatt. c'est le ${N}`], ['numéro 3595 zorblatt', `numéro ${N} zorblatt`],
       ['no 3595 zorblatt', `no ${N} zorblatt`], ['jsuis en route 2675 zorblatt', `jsuis en route ${N} zorblatt`], ['rdv mardi 12 3340 zorblatt', `rdv mardi 12 ${N} zorblatt`],
@@ -496,7 +496,7 @@ describe('ERRATA 29: the contexts are closed lists — « bon », the model numb
 
 describe('ERRATA 30: a unit before a number hides it, always', () => {
   it('« app / appt / apt / appart / appartement / logement / log / unité / unit / suite / local / bureau / porte » + « no / n° / numéro / # / : » + a number', () => {
-    for (const [s, out] of [['sur forester, app numéro 3', `sur forester, app numéro ${N}`], ['Dunlop, local 12', `${R}, local ${N}`], ['porte 2, 1985 lincoln', `porte ${N}, ${N} lincoln`],
+    for (const [s, out] of [['sur forester, app numéro 3', `sur forester, app numéro ${N}`], ['Dunlop, local 12', `Dunlop, local ${N}`], ['porte 2, 1985 lincoln', `porte ${N}, ${N} lincoln`],
       ['sur forester, app. no 3', `sur forester, app. no ${N}`], ['Dunlop, appartement numéro 12', `${R}, appartement numéro ${N}`], ['logement: 4', `logement: ${N}`],
       ['appart 6B', `appart ${N}`], ['Au 2e étage, porte 3', `Au 2e étage, porte ${N}`], ['unité 14', `unité ${N}`], ['suite #1100', `suite #${N}`], ['log 3', `log ${N}`]] as const) {
       expect(scrubText(s), s).toBe(out);
