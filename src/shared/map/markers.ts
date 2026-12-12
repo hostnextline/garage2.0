@@ -24,15 +24,20 @@ const inkOf = (c: string) => (c === 'var(--new-stop)' ? ';--ci:var(--new-stop-in
 
 /* ———— where a marker's words go (ERRATA 60): never past the map's edge, never over another marker ———— */
 export interface Box { left: number; top: number; right: number; bottom: number }
-export type LabelSide = 'right' | 'left' | 'below' | 'above';
-const GAP = 6, EDGE = 2;
+export type LabelSide = 'right' | 'left' | 'below' | 'above' | 'right-up' | 'right-down' | 'left-up' | 'left-down';
+const GAP = 6, EDGE = 2, CORNER = 3;
 /** the box the label would take on that side of the marker's own box */
 export function labelBox(at: Box, size: { w: number; h: number }, side: LabelSide): Box {
   const cx = (at.left + at.right) / 2, cy = (at.top + at.bottom) / 2;
   if (side === 'right') return { left: at.right + GAP, right: at.right + GAP + size.w, top: cy - size.h / 2, bottom: cy + size.h / 2 };
   if (side === 'left') return { left: at.left - GAP - size.w, right: at.left - GAP, top: cy - size.h / 2, bottom: cy + size.h / 2 };
   if (side === 'below') return { left: cx - size.w / 2, right: cx + size.w / 2, top: at.bottom + GAP, bottom: at.bottom + GAP + size.h };
-  return { left: cx - size.w / 2, right: cx + size.w / 2, top: at.top - GAP - size.h, bottom: at.top - GAP };
+  if (side === 'above') return { left: cx - size.w / 2, right: cx + size.w / 2, top: at.top - GAP - size.h, bottom: at.top - GAP };
+  // the four corners (ERRATA 74): beside the marker, the label's bottom (up) or top (down) just off the marker's middle
+  const right = side.startsWith('right');
+  const x0 = right ? at.right + GAP : at.left - GAP - size.w;
+  const y0 = side.endsWith('up') ? cy - CORNER - size.h : cy + CORNER;
+  return { left: x0, right: x0 + size.w, top: y0, bottom: y0 + size.h };
 }
 const inside = (b: Box, map: Box) => b.left >= map.left + EDGE && b.right <= map.right - EDGE && b.top >= map.top + EDGE && b.bottom <= map.bottom - EDGE;
 const hits = (a: Box, b: Box) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
@@ -57,18 +62,50 @@ export function crossesSeg(b: Box, [x1, y1, x2, y2]: Seg): boolean {
 export function placeLabel(at: Box, size: { w: number; h: number }, map: Box, others: readonly Box[], kind: 'home' | 'stop' = 'stop', lines: readonly Seg[] = []): LabelSide | null {
   const order: LabelSide[] = kind === 'home' ? ['below', 'above', 'right', 'left'] : ['right', 'left', 'below', 'above'];
   if (map.right - map.left <= 0 || map.bottom - map.top <= 0) return order[0];
+  // ERRATA 74: the four corners too, after the four sides, when the sides all meet a line
+  const corners: LabelSide[] = ['right-down', 'right-up', 'left-down', 'left-up'];
   let fits: LabelSide | null = null;
-  for (const side of order) {
+  for (const side of [...order, ...corners]) {
     const b = labelBox(at, size, side);
     if (!inside(b, map) || others.some((o) => hits(b, o))) continue;
     if (!lines.some((l) => crossesSeg(b, l))) return side;
-    fits ??= side;
+    if (!corners.includes(side)) fits ??= side;
   }
-  return fits;
+  // the start's name never lies on a route line (ERRATA 74: « Centrale » covered the line on the phone's move card): no
+  // free place → not shown (its badge, the H.I.S logo, says it); a stop's name on a line beats no name (ERRATA 69)
+  return kind === 'home' ? null : fits;
+}
+/** the box a marker's icon really DRAWS (ERRATA 74): its own box grown by each outer `box-shadow` of its computed style
+    (the rings `0 0 0 3px`, the soft shadow below it: offset, spread and the whole blur radius); an inset shadow draws
+    inside. `shadow` = getComputedStyle(icon).boxShadow ('none' or the list the browser gives) */
+export function drawnBox(b: Box, shadow: string | null | undefined): Box {
+  const out = { ...b };
+  if (!shadow || shadow === 'none') return out;
+  // split the list at the commas outside a colour's parentheses
+  const parts: string[] = [];
+  let depth = 0, cur = '';
+  for (const ch of shadow) {
+    if (ch === '(') depth++;
+    if (ch === ')') depth--;
+    if (ch === ',' && depth === 0) { parts.push(cur); cur = ''; } else cur += ch;
+  }
+  parts.push(cur);
+  for (const part of parts) {
+    if (/\binset\b/.test(part)) continue;
+    const n = part.replace(/[a-z-]+\([^)]*\)/gi, ' ').split(/\s+/).filter((w) => /^-?[\d.]+(px)?$/.test(w)).map((w) => parseFloat(w));
+    if (n.length < 2) continue;
+    const [x, y, blur = 0, spread = 0] = n;
+    out.left = Math.min(out.left, b.left + x - spread - blur);
+    out.right = Math.max(out.right, b.right + x + spread + blur);
+    out.top = Math.min(out.top, b.top + y - spread - blur);
+    out.bottom = Math.max(out.bottom, b.bottom + y + spread + blur);
+  }
+  return out;
 }
 /** how far to move a start's badge so it covers none of these markers (ERRATA 69: the moved stop « 3 » sat on « Centrale »):
-    away from the centre of the one it covers most, the least it must (+ 4 px), [0, 0] when it covers none */
-export function nudgeOff(home: Box, stops: readonly Box[]): [number, number] {
+    away from the centre of the one it covers most, the least it must (+ 4 px), [0, 0] when it covers none. Give it the
+    DRAWN boxes (`drawnBox`: rings and shadow, ERRATA 74), so what the eye sees is clear by 4 px */
+export function nudgeOff(home: Box, stops: readonly Box[], o: { map?: Box; core?: Box } = {}): [number, number] {
   let dx = 0, dy = 0;
   for (let round = 0; round < 3; round++) {
     const b: Box = { left: home.left + dx, right: home.right + dx, top: home.top + dy, bottom: home.bottom + dy };
@@ -83,7 +120,25 @@ export function nudgeOff(home: Box, stops: readonly Box[]): [number, number] {
     const step = need - (len < 0.5 ? 0 : len) + 4;
     dx += vx * step; dy += vy * step;
   }
-  return [Math.round(dx), Math.round(dy)];
+  const away: [number, number] = [Math.round(dx), Math.round(dy)];
+  // ERRATA 74: the badge stays inside the map (pushed straight away from the stop it went out at the bottom, half hidden):
+  // the shortest push, in any of 16 directions, that leaves what both draw clear by 4 px with the badge inside the map
+  const map = o.map, core = o.core ?? home;
+  if (!map || (!away[0] && !away[1]) || map.right - map.left <= 0) return away;
+  const at = (b: Box, x: number, y: number): Box => ({ left: b.left + x, right: b.right + x, top: b.top + y, bottom: b.bottom + y });
+  const clear = (x: number, y: number) => { const b = at(home, x, y); return !stops.some((s) => b.left < s.right + 4 && s.left < b.right + 4 && b.top < s.bottom + 4 && s.top < b.bottom + 4); };
+  if (inside(at(core, ...away), map) && clear(...away)) return away;
+  let best: [number, number] | null = null, far = Infinity;
+  for (let k = 0; k < 16; k++) {
+    const ux = Math.cos((k * Math.PI) / 8), uy = Math.sin((k * Math.PI) / 8);
+    for (let d = 2; d <= 240 && d < far; d += 2) {
+      const x = Math.round(ux * d), y = Math.round(uy * d);
+      if (!clear(x, y)) continue;
+      if (inside(at(core, x, y), map)) { best = [x, y]; far = d; }
+      break;
+    }
+  }
+  return best ?? away;
 }
 const CHECK = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 

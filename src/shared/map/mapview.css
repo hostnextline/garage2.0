@@ -63,6 +63,11 @@
 .mv-label[data-side='left'] { left: auto; right: calc(100% + 6px); top: 50%; bottom: auto; transform: translateY(-50%); }
 .mv-label[data-side='below'] { left: 50%; right: auto; top: calc(100% + 6px); bottom: auto; transform: translateX(-50%); }
 .mv-label[data-side='above'] { left: 50%; right: auto; top: auto; bottom: calc(100% + 6px); transform: translateX(-50%); }
+/* the four corners (ERRATA 74), when the four sides all meet a route line */
+.mv-label[data-side='right-up'] { left: calc(100% + 6px); right: auto; top: auto; bottom: calc(50% + 3px); transform: none; }
+.mv-label[data-side='right-down'] { left: calc(100% + 6px); right: auto; top: calc(50% + 3px); bottom: auto; transform: none; }
+.mv-label[data-side='left-up'] { left: auto; right: calc(100% + 6px); top: auto; bottom: calc(50% + 3px); transform: none; }
+.mv-label[data-side='left-down'] { left: auto; right: calc(100% + 6px); top: calc(50% + 3px); bottom: auto; transform: none; }
 .mv-label[data-side='none'] { visibility: hidden; }
 .mv-mk.is-dim .mv-label { display: none; }
 

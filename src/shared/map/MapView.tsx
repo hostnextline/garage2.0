@@ -17,7 +17,7 @@
    fitPadding, controls (zoom buttons), label (for screen readers), onBackgroundClick, refit. */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type * as Leaflet from 'leaflet';
-import { iconSpec, zIndexOf, drawable, markerSig, markerChange, sameLine, samePoints, safeColor, shouldFit, placeLabel, labelBox, nudgeOff, type Box, type Seg, type MapMarker, type MapLine, type MarkerSig } from './markers';
+import { iconSpec, zIndexOf, drawable, markerSig, markerChange, sameLine, samePoints, safeColor, shouldFit, placeLabel, labelBox, nudgeOff, drawnBox, type Box, type Seg, type MapMarker, type MapLine, type MarkerSig } from './markers';
 import { TOMTOM_KEY } from '../../lib/config';
 import { tomtomTiles, tileWatch, checkTile, OSM_ATTRIBUTION } from '../../lib/tomtom';
 import './mapview.css';
@@ -125,22 +125,48 @@ const strokeStyle = (l: MapLine): Leaflet.PolylineOptions => ({ color: safeColor
     sat on « Centrale »). Measured on the screen after every drawing, zoom, move and resize, and once more when the map has
     settled; a map not laid out yet keeps the usual sides */
 const plain = (r: DOMRect | Box): Box => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+/** a map caught mid-animation (a zoom: the markers hidden, nothing measurable) is arranged again a moment later, a few
+    times at most (ERRATA 74: one run in such a moment left the start's badge back under the moved stop) */
+const again = new WeakMap<HTMLElement, number>();
 function arrangeLabels(box: HTMLElement | null, s?: State | null) {
   if (!box) return;
   const map = box.getBoundingClientRect();
   const mks = [...box.querySelectorAll<HTMLElement>('.mv-mk')];
-  for (const mk of mks) if (mk.classList.contains('mv-home')) mk.style.transform = '';
-  const iconOf = (mk: HTMLElement) => (mk.querySelector('.mv-num, .mv-badge, .mv-pin, .mv-dot') as HTMLElement | null)?.getBoundingClientRect() ?? null;
-  const icons: (Box | null)[] = mks.map((mk) => { const r = iconOf(mk); return r && r.width > 0 ? plain(r) : null; });
-  // a start never sits on a stop: its badge moves off the stops it covers (the stop keeps its true place on its route)
+  const iconEl = (mk: HTMLElement) => mk.querySelector('.mv-num, .mv-badge, .mv-pin, .mv-dot') as HTMLElement | null;
+  const rects = mks.map((mk) => iconEl(mk)?.getBoundingClientRect() ?? null);
+  if (map.width <= 0 || box.querySelector('.leaflet-zoom-anim') || rects.some((r) => !r || r.width <= 0)) {
+    const n = again.get(box) ?? 0;
+    if (n < 8) { again.set(box, n + 1); setTimeout(() => arrangeLabels(box, s), 200); }
+    return;
+  }
+  again.delete(box);
+  // where each icon really is, the start's push of the last run taken off (never reset first: a run that stops half way
+  // left the badge back on the stop)
+  const pushOf = (mk: HTMLElement): [number, number] => [Number(mk.dataset.nx || 0), Number(mk.dataset.ny || 0)];
+  const icons: (Box | null)[] = mks.map((mk, i) => {
+    const r = rects[i]!;
+    const [nx, ny] = mk.classList.contains('mv-home') ? pushOf(mk) : [0, 0];
+    return { left: r.left - nx, top: r.top - ny, right: r.right - nx, bottom: r.bottom - ny };
+  });
+  // what each icon really draws: its rings and its shadow (ERRATA 74: the moved stop's rings lay over the start's badge)
+  const drawn: (Box | null)[] = mks.map((mk, i) => {
+    const el = iconEl(mk), own = icons[i];
+    if (!el || !own) return null;
+    try { return drawnBox(own, getComputedStyle(el).boxShadow); } catch { return own; }
+  });
+  // a start never sits on a stop: its badge moves off the stops it covers until what both DRAW is clear by 4 px (the stop
+  // keeps its true place on its route)
   mks.forEach((mk, i) => {
-    const own = icons[i];
+    const own = drawn[i];
     if (!own || !mk.classList.contains('mv-home')) return;
-    const stops = icons.filter((b, k) => k !== i && !!b && !mks[k].classList.contains('mv-home')) as Box[];
-    const [dx, dy] = nudgeOff(own, stops);
+    const stops = drawn.filter((b, k) => k !== i && !!b && !mks[k].classList.contains('mv-home')) as Box[];
+    // and its own badge stays inside the map
+    const [dx, dy] = nudgeOff(own, stops, { map: plain(map), core: icons[i] ?? own });
+    mk.dataset.nx = String(dx); mk.dataset.ny = String(dy);
+    mk.style.transform = dx || dy ? `translate(${dx}px, ${dy}px)` : '';
     if (!dx && !dy) return;
-    mk.style.transform = `translate(${dx}px, ${dy}px)`;
-    icons[i] = { left: own.left + dx, right: own.right + dx, top: own.top + dy, bottom: own.bottom + dy };
+    const b = icons[i]!;
+    icons[i] = { left: b.left + dx, right: b.right + dx, top: b.top + dy, bottom: b.bottom + dy };
   });
   // the route lines on the screen (a label on a line hides the road)
   const segs: Seg[] = [];
@@ -186,7 +212,9 @@ export function MapView(p: MapViewProps) {
       const full = !!latest.current.full;
       const map = L.map(el, {
         zoomControl: false, attributionControl: false, scrollWheelZoom: full, dragging: full || !L.Browser.mobile,
-        touchZoom: true, doubleClickZoom: true, boxZoom: false, keyboard: true, zoomSnap: 0.5, minZoom: 3, maxZoom: 19
+        // a small map takes whole zoom levels (ERRATA 74: at a half level the tiles are scaled and a hair shows between two of
+        // them, « Sur la carte » on the computer); the big map keeps half levels for a closer fit
+        touchZoom: true, doubleClickZoom: true, boxZoom: false, keyboard: true, zoomSnap: full ? 0.5 : 1, minZoom: 3, maxZoom: 19
       });
       L.control.attribution({ prefix: false, position: 'bottomright' }).addTo(map);
       // asked with CORS (the tile servers answer « * »): a real answer the « tuiles » cache keeps, so a map already seen

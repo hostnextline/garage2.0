@@ -25,9 +25,12 @@ describe('ERRATA 69: labels never over each other, off the route when they can, 
     const home = at(200, 120, 23);
     const route: Seg = [200, 120, 200, 230];   // the line goes straight down from the start
     expect(placeLabel(home, { w: 90, h: 26 }, MAP, [], 'home', [route])).toBe('above');
-    // every side crossed: the usual one still (a word on a line beats no word)
+    // every side crossed: since round 12 (ERRATA 74) a free corner is tried before a side on a line, for a stop and the
+    // start; when every place meets a line a stop's name takes its usual side still (a word on a line beats no word), the
+    // START's name is not shown (« Centrale » covered the line): labels-round12.test.ts
     const all: Seg[] = [[0, 120, 400, 120], [200, 0, 200, 240]];
-    expect(placeLabel(home, { w: 90, h: 26 }, MAP, [], 'home', all)).toBe('below');
+    expect(placeLabel(at(200, 120), { w: 90, h: 26 }, MAP, [], 'stop', all)).toMatch(/-(up|down)$/);
+    expect(placeLabel(home, { w: 90, h: 26 }, MAP, [], 'home', all)).toMatch(/-(up|down)$/);
   });
   it('a segment meets a box when it passes through it, not when it passes beside it', () => {
     const b: Box = { left: 10, top: 10, right: 50, bottom: 30 };
