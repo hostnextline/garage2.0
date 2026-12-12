@@ -244,9 +244,14 @@ function steps(p: Proposal<BookingArgs, BookingPreview>, x: Parameters<KindDef['
   } });
   // the booking confirmation AT ONCE (§8.5): its answer is the card's text line; a text that cannot go never makes the
   // booking « Refusé » (the job is booked): its answer says why, as the app's own outcome sheets do
+  // The job is read again after it (ERRATA 64): `notify` wrote what the customer was told (jobs.told_*, Part 28), and the
+  // phone's copy must hold it as the booking screen's own refetch does — else the home screen says « 1 client n'a pas sa
+  // nouvelle heure » beside the card's « Texto de confirmation envoyé ✓ »
   out.push({ name: 'text', run: async (op) => {
-    const ans = await callFn(x.me.jwt, 'notify', { kind: 'booking', job_id: await opOf(p.id, 'job'), op, ...(x.base ? { base: x.base } : {}) });
-    return { ok: true, text: refusedBy(ans) ? { ...ans, status: 'refused' } : ans };
+    const jobId = await opOf(p.id, 'job');
+    const ans = await callFn(x.me.jwt, 'notify', { kind: 'booking', job_id: jobId, op, ...(x.base ? { base: x.base } : {}) });
+    const { data: now } = await x.db.from('jobs').select('*').eq('id', jobId).maybeSingle();
+    return { ok: true, text: refusedBy(ans) ? { ...ans, status: 'refused' } : ans, ...(now ? { rows: { jobs: [now as Row] } } : {}) };
   } });
   return out;
 }

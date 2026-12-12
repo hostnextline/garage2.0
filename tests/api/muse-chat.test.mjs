@@ -326,6 +326,29 @@ test('ERRATA 63: while the booking card waits, the next draft (the customer’s 
   assert.equal((await q(`select count(*)::int n from public.jobs where customer_id = $1 and deleted_at is null`, [c.id]))[0].n, 1);
 });
 
+test('ERRATA 64: a booking made through Muse marks its customer told exactly as the booking screen does — the server writes told_* with the confirmation text AND the answer’s rows carry it, so the home screen never says « 1 client n’a pas sa nouvelle heure » beside « Texto de confirmation envoyé ✓ »', async () => {
+  const thu = await nextDow(4);
+  const c = await customer('Tania', 'Avertie');
+  await q(`insert into public.vehicles (customer_id, year, make, model) values ($1, 2013, 'Ford', 'Fiesta')`, [c.id]);
+  await reply(c.phone, 'Bonjour, une vidange jeudi svp');
+  await queue({ tools: [{ name: 'moments', arguments: { services: ['s1'], day: thu } }] }, { tools: [{ name: 'propose_booking', arguments: { offer: 1 } }] },
+    { text: 'Bonjour Tania, jeudi ça vous va ?' });
+  const d = await draft(owner.jwt, { customer_id: c.id });
+  assert.equal(d.card?.type, 'booking', JSON.stringify(d));
+  const r = await muse({ action: 'confirm', id: d.card.id, base: BASE }, owner.jwt);
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.equal(r.text?.status, 'sent', JSON.stringify(r.text));
+  const [j] = await q(`select id, day::text, told_day::text, told_at, told_how from public.jobs where customer_id = $1 and deleted_at is null`, [c.id]);
+  assert.ok(j.told_at, `the server marked him told: ${JSON.stringify(j)}`);
+  assert.equal(j.told_day, thu);
+  // the phone's copy: the answer's rows end with the job as it is after the text (the store keeps the newest)
+  const rows = (r.rows?.jobs ?? []).filter((x) => x.id === j.id);
+  assert.ok(rows.length >= 1, JSON.stringify(r.rows));
+  const last = rows[rows.length - 1];
+  assert.ok(last.told_at, `the rows the phone applies say he was told: ${JSON.stringify(last)}`);
+  assert.equal(last.told_day, thu);
+});
+
 test('a chat booking never offers « Réserver quand même » (§21.2, review-server F7): its moment gone → « changed » with no `force`, a `force` sent anyway is refused, nothing booked; the person’s own card offers it', async () => {
   const thu = await nextDow(4);
   const c = await customer('Fanny', 'Forcée');
