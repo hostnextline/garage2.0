@@ -6,6 +6,7 @@
    own screen, filled (§8.4). Nothing is sent offline: a network failure leaves the buttons as they were (every step is
    idempotent on the server, §8.2). */
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { signal } from '@preact/signals';
 import { isNetworkError, errorMessage } from '../../../lib/errors';
 import { navigate } from '../../../platform/router';
 import { wide, dockRoom } from '../../../platform/media';
@@ -21,9 +22,22 @@ import { openDayOrder } from '../../jobs/DayOrderHost';
 import { hostMounted } from '../../jobs/hosts';
 import { toast } from '../../../ui';
 import { t } from '../../../lib/i18n';
-import { confirmCard, cancelCard, undoCard, pickMoment, reviseCard, isRefusal, type RevisePatch } from '../api';
+import { confirmCard, cancelCard, undoCard, pickMoment, reviseCard, readCard, isRefusal, type RevisePatch } from '../api';
 import type { Card, CardAnswer, CardFields, CardPlace, CardRefusal, Choice, ConfirmDone, OrderCard } from '../cardTypes';
-import { phaseOf, modifyWay, type Local, type Phase } from './state';
+import { phaseOf, modifyWay, actionable, type Local, type Phase } from './state';
+
+/* ERRATA 72 (d): a card that no longer waits is never shown with a live « Réserver ». The server ends a card when a newer
+   one of the same thing is made (`replaced`) or the customer is booked by another card (`booked`); a card still waiting
+   on this phone reads its state again (`readCard`) when another card arrives on this phone, when the app comes back on
+   screen, and every minute while it is on screen — then it is drawn greyed with why. */
+/** bumped by every card that arrives on this phone (a draft's, a question's, a follow-up) */
+const arrived = signal(0);
+/** how often a waiting card on screen reads its state again */
+export const RECHECK_MS = 60_000;
+/** never twice within this (a thread read back draws many cards at once) */
+const QUIET_MS = 3_000;
+/** the card ids with a server state to read (the cards made by the server's proposals; not a job, customer or invoice) */
+const readable = (c: Card): boolean => 'kind' in c || c.type === 'moments';
 
 export interface CardHooks {
   /** a card that goes below this one: a follow-up (« Envoyer les heures aux clients de ce jour »), an undo's new proposal */
@@ -65,6 +79,35 @@ export function useCard(initial: Card, hooks: CardHooks) {
   // « Expirée » comes by itself
   useEffect(() => { const tm = setInterval(() => setNow(Date.now()), 15000); return () => clearInterval(tm); }, []);
   const phase: Phase = 'status' in card ? phaseOf(card as never, now, local) : 'waiting';
+  const live = useRef({ phase, local });
+  live.current = { phase, local };
+
+  /** the server's state of a card still waiting (ERRATA 72 d): ended meanwhile → drawn as it is now; quiet on a failure */
+  const lastRead = useRef(0);
+  const recheck = async () => {
+    const c = held.current;
+    const cid = idOf(c);
+    const { phase: ph, local: lo } = live.current;
+    if (!cid || !readable(c) || !(actionable(ph) || ph === 'draft') || lo.busy || lo.pending) return;
+    if (Date.now() - lastRead.current < QUIET_MS) return;
+    lastRead.current = Date.now();
+    try {
+      const a = await readCard(cid);
+      if (isRefusal(a) || !a?.card || held.current !== c || live.current.local.busy) return;
+      const was = c as { status?: string; ended?: unknown; changed?: unknown };
+      const now2 = a.card as { status?: string; ended?: unknown; changed?: unknown };
+      if (now2.status !== was.status || (now2.ended ?? null) !== (was.ended ?? null)) show(a.card);
+    } catch { /* no signal: read again later */ }
+  };
+  useEffect(() => {
+    // another card arrived on this phone: the ones still waiting read their state (this one announces itself)
+    const mine = ++arrived.value;
+    const off = arrived.subscribe((v) => { if (v !== mine) void recheck(); });
+    const seen = () => { if (document.visibilityState === 'visible') void recheck(); };
+    document.addEventListener('visibilitychange', seen);
+    const tm = setInterval(seen, RECHECK_MS);
+    return () => { off(); document.removeEventListener('visibilitychange', seen); clearInterval(tm); };
+  }, []);
 
   const show = (c: Card) => { setCard(c); hooks.onCard?.(c); };
   /** one button's request: the card waits, then shows the answer; a network failure changes nothing */

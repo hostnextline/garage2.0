@@ -26,6 +26,8 @@ export const museCards = {
     changed: 'Ça a changé depuis : {what}',
     pending: 'Déjà en cours sur ton autre appareil',
     cancelled: 'Annulé',
+    replaced: 'Remplacée par une carte plus récente',
+    booked: 'Ce client vient d’être réservé par une autre carte',
     expired: 'Expirée : redemande à Muse',
     continued: 'Continué dans l’app',
     shadow: 'Essai : rien n’a été fait',

@@ -13,7 +13,7 @@ import { dayAnswer, newWinOf, type DayAnswer, type DayStop } from '../../../data
 import { Button } from '../../../ui';
 import { RouteListsInline } from '../../moment/RouteListsInline';
 import type { OrderCard as OrderCardT } from '../cardTypes';
-import { actionable, choiceKey } from './state';
+import { actionable, choiceKey, isEnded } from './state';
 import { CardShell, StateLine, TaintLine, Actions } from './parts';
 import { mapAccess } from './CardMap';
 import type { CardFlow } from './useCard';
@@ -49,7 +49,7 @@ export function OrderCardView(p: { flow: CardFlow }) {
   const anyway = c.choices.find((x) => x.choice === 'late_ok') ?? null;
   const nameOf = (id: string) => { const j = jobRow(id); return j ? customerName(customerRow(j.customer_id)) || `#${j.number}` : ''; };
   return (
-    <CardShell type="order" id={c.id} title={t('museCards.order.title')}>
+    <CardShell type="order" id={c.id} ended={isEnded(f.phase)} title={t('museCards.order.title')}>
       {maps === 'none' ? <p class="small muted" style={{ margin: 0 }} data-testid="muse-map-none">{t('museCards.map.noAccess')}</p> : (
         <div class="muse-order-maps" data-testid="muse-order-maps">
           <figure class="muse-order-map" data-testid="muse-order-before">

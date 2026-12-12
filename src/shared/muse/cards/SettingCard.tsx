@@ -6,7 +6,7 @@ import { useState } from 'preact/hooks';
 import { t } from '../../../lib/i18n';
 import { Button } from '../../../ui';
 import type { SettingCard as SettingCardT } from '../cardTypes';
-import { actionable } from './state';
+import { actionable, isEnded } from './state';
 import { CardShell, StateLine, TaintLine, LineList, Actions } from './parts';
 import type { CardFlow } from './useCard';
 
@@ -16,7 +16,7 @@ export function SettingCardView(p: { flow: CardFlow }) {
   const [tell, setTell] = useState(false);
   const live = actionable(f.phase);
   return (
-    <CardShell type="setting" id={c.id} title={c.title}>
+    <CardShell type="setting" id={c.id} ended={isEnded(f.phase)} title={c.title}>
       <LineList lines={c.lines} />
       {(c.follows.length > 0 || c.jobs.length > 0) && (
         <div class="stack" data-testid="muse-setting-follows">

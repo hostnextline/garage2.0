@@ -46,6 +46,9 @@ export function phaseOf(c: Pick<ProposalBase, 'status' | 'expires_at' | 'changed
 
 /** the card waits for the person: « Confirmer », « Modifier », « Annuler » and the choices are offered */
 export const actionable = (p: Phase): boolean => p === 'waiting' || p === 'changed';
+/** the card no longer waits and never will (cancelled — by the person or by a newer card —, expired, refused): it is
+    drawn greyed, its state line says why (ERRATA 72 d) */
+export const isEnded = (p: Phase): boolean => p === 'cancelled' || p === 'expired' || p === 'refused';
 
 /** the dictionary key of an extra button the preview offered (§3.4): `late_ok` is « Déplacer quand même » for a move,
     « Enregistrer quand même » for a whole day */

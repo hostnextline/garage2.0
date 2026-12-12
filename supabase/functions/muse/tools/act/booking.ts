@@ -167,7 +167,7 @@ const isMoments = (v: unknown): v is MomentsPreview => !!v && typeof v === 'obje
 function momentsCard(p: Proposal<BookingArgs, MomentsPreview>): MomentsCard {
   const b = baseOf(p);
   return { type: 'moments', id: p.id, status: b.status, expires_at: p.expires_at, offers: p.preview?.offers ?? [], area: p.args.area ?? null,
-    taken: !!p.preview?.taken, tainted: p.tainted };
+    taken: !!p.preview?.taken, tainted: p.tainted, ended: b.ended ?? null };
 }
 /** the booking card (§3.4 `booking`) */
 function bookingCard(p: Proposal<BookingArgs, BookingPreview>): BookingCard {

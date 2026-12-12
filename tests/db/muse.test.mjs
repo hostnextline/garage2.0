@@ -220,6 +220,74 @@ test('muse_claim: only that person\'s proposal, proposed and not expired; a clai
   assert.equal(await claim(uuid(), owner), null, 'no such proposal');
 }));
 
+test('ERRATA 72 (c): two booking cards of one conversation claimed at the same instant (two real connections) → one taken, the other `refused` (`superseded`); a card made after a booking, another named car, the same answer\'s card and another customer are taken', async () => {
+  const staff = uuid(), other = uuid(), cust = uuid();
+  const setup = await pool.connect();
+  const ids = [];
+  const card = async (o) => {
+    const id = uuid(); ids.push(id);
+    await setup.query(`insert into public.muse_actions (id, staff_id, kind, args, target, status, question_id, created_at, expires_at) values ($1, $2, $3, $4, $5, 'proposed', $6, coalesce($7, now()), now() + interval '1 hour')`,
+      [id, o.staff ?? staff, o.kind ?? 'chat_booking', JSON.stringify(o.args ?? { customer_id: o.customer ?? cust }), JSON.stringify(o.target ?? { customer_id: o.customer ?? cust, digits: '5145550172' }), o.question ?? null, o.at ?? null]);
+    return id;
+  };
+  try {
+    for (const [id, name] of [[staff, 'Tape Un'], [other, 'Tape Deux']]) {
+      await setup.query(`insert into auth.users (id, instance_id, aud, role, email, encrypted_password, email_confirmed_at, created_at, updated_at, raw_app_meta_data, raw_user_meta_data)
+        values ($1, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', $2, '', now(), now(), now(), '{}', '{}')`, [id, `${id.slice(0, 8)}@test.local`]);
+      await setup.query(`insert into public.staff (id, full_name, short_name, roles, rights, email) values ($1, $2, $2, '{owner}', '{}', $3)`, [id, name, `${id.slice(0, 8)}@test.local`]);
+    }
+    await setup.query(`insert into public.customers (id, first_name, last_name, phone) values ($1, 'Course', 'Muse', '514 555-0172')`, [cust]);
+    // the owner's card and the office's card of the same conversation, both waiting
+    const mine = await card({}), his = await card({ staff: other });
+    const a = await pool.connect(), b = await pool.connect();
+    try {
+      await a.query('begin'); await b.query('begin');
+      const first = (await a.query(`select public.muse_claim($1, $2) r`, [mine, staff])).rows[0].r;
+      const pending = b.query(`select public.muse_claim($1, $2) r`, [his, other]);   // waits on the conversation's lock
+      await new Promise((r) => setTimeout(r, 150));
+      await a.query('commit');
+      const second = (await pending).rows[0].r;
+      await b.query('commit');
+      assert.equal(first.status, 'running');
+      assert.equal(second, null, 'the second card is not taken');
+    } finally { a.release(); b.release(); }
+    const row = (await setup.query(`select status, error, result from public.muse_actions where id = $1`, [his])).rows[0];
+    assert.deepEqual([row.status, row.error, row.result.error], ['refused', 'superseded', 'Ce client vient d’être réservé par une carte plus récente.']);
+    await setup.query(`update public.muse_actions set status = 'done', decided_at = now() where id = $1`, [mine]);
+    const claim = async (id, who = staff) => (await setup.query(`select public.muse_claim($1, $2) r`, [id, who])).rows[0].r;
+    // each card taken below is then put away (it would count as a booking for the next ones)
+    const putAway = (r) => setup.query(`update public.muse_actions set status = 'cancelled' where id = $1`, [r.id]).then(() => r);
+    // made AFTER the booking (a second car, a second visit): taken
+    assert.equal((await putAway(await claim(await card({})))).status, 'running', 'a card made after the booking');
+    // made before, but for another named car of his: taken
+    const car1 = await card({ args: { customer_id: cust, vehicle_id: uuid() }, at: new Date(Date.now() - 60000).toISOString() });
+    await setup.query(`update public.muse_actions set args = args || '{"vehicle_id":"${uuid()}"}'::jsonb where id = $1`, [mine]);
+    assert.equal((await putAway(await claim(car1))).status, 'running', 'another named car');
+    // made before, the same car / no car: refused (the panel's own `booking` kind too)
+    const panel = await card({ kind: 'booking', target: { customer_id: cust }, at: new Date(Date.now() - 60000).toISOString() });
+    assert.equal(await claim(panel), null);
+    assert.equal((await setup.query(`select error from public.muse_actions where id = $1`, [panel])).rows[0].error, 'superseded');
+    // made before, but by the same answer as the one booked: taken (one answer proposing two on purpose)
+    const q = uuid();
+    await setup.query(`insert into public.muse_questions (id, staff_id, question) values ($1, $2, 'deux')`, [q, staff]);
+    await setup.query(`update public.muse_actions set question_id = $2 where id = $1`, [mine, q]);
+    const twin = await card({ kind: 'booking', target: { customer_id: cust }, question: q, at: new Date(Date.now() - 60000).toISOString() });
+    assert.equal((await putAway(await claim(twin))).status, 'running', 'the same answer');
+    // another customer, and a move: as before
+    const cust2 = uuid();
+    await setup.query(`insert into public.customers (id, first_name, last_name, phone) values ($1, 'Autre', 'Muse', '514 555-0173')`, [cust2]);
+    assert.equal((await claim(await card({ customer: cust2, at: new Date(Date.now() - 60000).toISOString() }))).status, 'running', 'another customer');
+    assert.equal((await claim(await card({ kind: 'move', target: { job_id: uuid() }, args: {}, at: new Date(Date.now() - 60000).toISOString() }))).status, 'running', 'a move');
+  } finally {
+    await setup.query(`delete from public.muse_actions where staff_id = any($1)`, [[staff, other]]);
+    await setup.query(`delete from public.muse_questions where staff_id = any($1)`, [[staff, other]]);
+    await setup.query(`delete from public.customers where first_name in ('Course', 'Autre') and last_name = 'Muse'`);
+    await setup.query(`delete from public.staff where id = any($1)`, [[staff, other]]);
+    await setup.query(`delete from auth.users where id = any($1)`, [[staff, other]]);
+    setup.release();
+  }
+});
+
 test('muse_take / muse_free: one at a time; the holder renews and frees; another holder can neither take nor free it before its time', () => tx(async (h) => {
   const a = uuid(), b = uuid();
   const take = (k, who, s = 150) => h.val(`select public.muse_take($1, $2, $3)`, [k, who, s]);

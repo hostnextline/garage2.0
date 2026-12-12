@@ -12,6 +12,7 @@ import { Banner, Button, Pill, Sheet } from '../../../ui';
 import { RoutePreview } from '../../moment/RoutePreview';
 import { RouteListsInline } from '../../moment/RouteListsInline';
 import type { CardMoment, MomentsCard as MomentsCardT } from '../cardTypes';
+import { isEnded } from './state';
 import { CardShell, StateLine, TaintLine } from './parts';
 import { previewAsk, mapAccess } from './CardMap';
 import { momentWords, distinctMoments, midLine } from './words';
@@ -29,7 +30,7 @@ export function MomentsCardView(p: { flow: CardFlow }) {
   const open = f.phase === 'draft' || f.phase === 'waiting';
   const maps = mapAccess() !== 'none';
   return (
-    <CardShell type="moments" id={c.id} title={t('museCards.moments.title')}>
+    <CardShell type="moments" id={c.id} ended={isEnded(f.phase)} title={t('museCards.moments.title')}>
       {area && (
         <p class="small muted" style={{ margin: 0 }} data-testid="muse-moments-area">
           <span>{t('museCards.moments.near', { label: area.label })}</span>{' '}<span class="faint">({t('museCards.moments.exactLater')})</span>
@@ -62,7 +63,7 @@ export function MomentsCardView(p: { flow: CardFlow }) {
         </div>
       )}
       <TaintLine tainted={c.tainted} />
-      {(!open || f.local.offline) && <StateLine phase={f.phase} card={{ changed: null, refused: null, steps: [] }} local={f.local} />}
+      {(!open || f.local.offline) && <StateLine phase={f.phase} card={{ changed: null, refused: null, steps: [], ended: c.ended ?? null }} local={f.local} />}
       {seeing && !area && seeing.ask && (
         <RoutePreview ask={previewAsk(seeing.ask, t('booking.preview.newLabel'), '')} onClose={() => setSeeing(null)} onPick={open ? () => f.pick(seeing.n) : undefined} noAdds />
       )}

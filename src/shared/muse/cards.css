@@ -5,6 +5,10 @@
 .muse-cv { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4); border-radius: var(--r-lg, 16px);
   background: var(--solid, var(--sunken)); border: 1px solid var(--line); min-width: 0; }
 .muse-cv-title { margin: 0; font-size: var(--t-md); font-weight: 520; line-height: 1.3; }
+/* a card that no longer waits (ERRATA 72 d: replaced by a newer card, the customer booked by another, cancelled, expired,
+   refused): its body greyed, its state line — why — kept readable */
+.muse-cv-ended > :not(.muse-card-state) { opacity: .5; filter: grayscale(1); }
+.muse-cv-ended .muse-card-state .muse-state-muted { color: var(--ink); font-weight: 520; }
 .muse-card-lines { margin: 0; display: grid; gap: 6px; }
 .muse-card-line { display: grid; grid-template-columns: minmax(90px, auto) 1fr; gap: var(--sp-2); align-items: baseline; }
 .muse-card-line dt { color: var(--ink-2); font-size: var(--t-sm); }

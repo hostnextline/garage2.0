@@ -55,6 +55,9 @@ export interface ProposalBase {
   steps: CardStep[];
   /** « Fait ✓ »: « Ouvrir » (an app address) and « Remettre comme avant » (the kind has an undo, §7.3) */
   done: { href: string | null; undo: boolean } | null;
+  /** a card cancelled by a newer one (ERRATA 72 d): `replaced` « Remplacée par une carte plus récente », `booked` « Ce
+      client vient d’être réservé par une autre carte » (another card of the conversation was confirmed); else null */
+  ended?: 'replaced' | 'booked' | null;
 }
 
 /** a line « before → after », the server's words; before null = new, after null = gone */
@@ -128,6 +131,8 @@ export interface MomentsCard {
   /** the moment tapped was taken meanwhile: « Ce moment n'est plus libre » above that day's other places */
   taken: boolean;
   tainted: CardTaint | null;
+  /** a newer card replaced it, or the customer was booked by another card (ERRATA 72 d) */
+  ended?: 'replaced' | 'booked' | null;
 }
 
 /** a sure place picked in the card's `AddressField` (sent back as `place`) */

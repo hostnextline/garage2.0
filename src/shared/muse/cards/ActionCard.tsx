@@ -10,7 +10,7 @@ import { clock } from '../../../lib/dates';
 import { job as jobRow, customer as customerRow, customerName } from '../../../data/select';
 import { Button, Textarea } from '../../../ui';
 import type { ActionCard as ActionCardT } from '../cardTypes';
-import { actionable, choiceKey } from './state';
+import { actionable, choiceKey, isEnded } from './state';
 import { CardShell, StateLine, TaintLine, LineList, WarningList, Actions } from './parts';
 import { CardMap } from './CardMap';
 import { SmsLine } from './SmsLine';
@@ -32,7 +32,7 @@ export function ActionCardView(p: { flow: CardFlow }) {
   // a move that makes someone late: one primary « Confirmer » (with their names), « Choisir une autre heure » beside it
   const late = c.kind === 'move' && c.choices.some((x) => x.choice === 'late_ok');
   return (
-    <CardShell type="action" id={c.id} title={c.title}>
+    <CardShell type="action" id={c.id} ended={isEnded(f.phase)} title={c.title}>
       <LineList lines={c.lines} />
       <WarningList warnings={c.warnings} />
       {/* a move: the stop on the map is the customer moved, never « Nouveau rendez-vous » (review-app F12) */}

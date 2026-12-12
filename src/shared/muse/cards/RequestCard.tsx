@@ -5,7 +5,7 @@ import { useState } from 'preact/hooks';
 import { t, tMaybe } from '../../../lib/i18n';
 import { Button, Textarea } from '../../../ui';
 import type { RequestCard as RequestCardT } from '../cardTypes';
-import { actionable } from './state';
+import { actionable, isEnded } from './state';
 import { CardShell, StateLine, Actions } from './parts';
 import type { CardFlow } from './useCard';
 
@@ -24,7 +24,7 @@ export function RequestCardView(p: { flow: CardFlow }) {
   const [summary, setSummary] = useState<string | null>(null);
   const live = actionable(f.phase);
   return (
-    <CardShell type="request" id={c.id} title={t('museCards.request.title', { title: c.title })}>
+    <CardShell type="request" id={c.id} ended={isEnded(f.phase)} title={t('museCards.request.title', { title: c.title })}>
       {c.request_id && c.note && <p class="small muted" style={{ margin: 0 }}>{t('museCards.request.note')}</p>}
       <div class="stack">
         <b class="small">{t('museCards.request.words')}</b>

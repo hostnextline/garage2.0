@@ -31,6 +31,9 @@ export const reviseCard = (id: string, patch: RevisePatch) => muse<CardAnswer | 
 export const cancelCard = (id: string) => muse<{ ok: true } | CardRefusal>({ action: 'cancel', id }) as Promise<{ ok: true } | CardRefusal>;
 /** « Remettre comme avant »: a NEW proposal (`undo_of`), previewed */
 export const undoCard = (id: string) => muse<CardAnswer | CardRefusal>({ action: 'undo', id }) as Promise<CardAnswer | CardRefusal>;
+/** the card as it is NOW on the server (ERRATA 72 d): a card still waiting on a screen asks it when a newer card came,
+    when the app comes back to the screen, and every minute — a newer card or another person may have ended it */
+export const readCard = (id: string) => muse<CardAnswer | CardRefusal>({ action: 'card', id }) as Promise<CardAnswer | CardRefusal>;
 /** « Modifier » (§8.4): the proposal's stored arguments, to fill the app's own screen */
 export const proposalArgs = (id: string) => muse<ProposalArgs | CardRefusal>({ action: 'proposal', id }) as Promise<ProposalArgs | CardRefusal>;
 

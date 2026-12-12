@@ -213,7 +213,10 @@ export function baseOf(p: Proposal<any, any>): ProposalBase {
     changed: status === 'proposed' && typeof r.changed === 'string' ? r.changed : null,
     refused: status === 'refused' ? { code: p.error ?? 'server', error: typeof r.error === 'string' ? r.error : '' } : null,
     steps: p.steps.map((s): CardStep => ({ step: s.step, ok: s.ok, code: s.code })),
-    done: status === 'done' ? { href: hrefOf(p.target), undo: !!def?.undo && !!def.undo(p) } : null
+    done: status === 'done' ? { href: hrefOf(p.target), undo: !!def?.undo && !!def.undo(p) } : null,
+    // ERRATA 72 (d): why a card no longer waits when a newer card ended it — « Remplacée par une carte plus récente »
+    // (`replaced`), « Ce client vient d’être réservé par une autre carte » (`booked`)
+    ended: status === 'cancelled' && (p.error === 'replaced' || p.error === 'booked') ? p.error : null
   };
 }
 /** the card of a stored proposal (its kind draws it) */
@@ -221,6 +224,99 @@ export function cardOf(p: Proposal<any, any>): Card {
   const def = kindOf(p.kind);
   if (!def) throw new Error(`muse: no kind ${p.kind}`);
   return def.card(p);
+}
+
+/* ———————————— one live card for one thing (ERRATA 72) ———————————— */
+
+/** the kinds of a conversation's booking (a draft's card, the pilot's): their number in `target.digits` */
+export const CHAT_BOOKINGS: readonly ProposalKind[] = ['chat_booking', 'auto_booking'];
+/** the kinds that book a customer: a conversation's and a question's (Muse's panel) */
+const BOOKINGS: readonly ProposalKind[] = ['booking', 'chat_booking', 'auto_booking'];
+/** the kinds a newer card of the same thing replaces (besides the bookings): an appointment's time or its end (a move,
+    a cancel of that job), a job's fields, « marqué averti », a customer's walk-in, a day's order; any other kind may
+    wait beside another of its kind (two texts, two notes…) */
+const SAME_THING: Partial<Record<ProposalKind, readonly ProposalKind[]>> = {
+  move: ['move', 'cancel'], cancel: ['move', 'cancel'], job_change: ['job_change'], told: ['told'],
+  walk_in: ['walk_in'], moves: ['moves', 'day_order'], day_order: ['moves', 'day_order']
+};
+type Live = Pick<Proposal<any, any>, 'id' | 'kind' | 'args' | 'target' | 'question_id' | 'staff_id'>;
+/** a card's car (`args.vehicle_id`), null when none is named */
+const carOf = (p: Pick<Proposal<any, any>, 'args'>): string | null => ((p.args as { vehicle_id?: unknown } | null)?.vehicle_id as string | null) ?? null;
+/** two bookings may be for the same car: the same car, or one names none (two named cars are two things) */
+const sameCar = (x: Pick<Proposal<any, any>, 'args'>, y: Pick<Proposal<any, any>, 'args'>): boolean => !carOf(x) || !carOf(y) || carOf(x) === carOf(y);
+/** the customer a booking or a walk-in is for (a conversation's: its file; none for a number with no file) */
+const customerOf = (p: Pick<Proposal<any, any>, 'args' | 'target'>): string | null =>
+  p.target.customer_id ?? ((p.args as { customer_id?: unknown } | null)?.customer_id as string | null) ?? null;
+const isUuidish = (v: string): boolean => /^[0-9a-f-]{36}$/i.test(v);
+
+/** this person's OTHER live cards (draft, proposed) of the same kind about the same thing as `p` (ERRATA 72). A
+    booking: (a) a conversation's — every other card of that customer (a number with no file: of that number), whatever
+    draft made it; a question's (Muse's panel) — the cards of that customer from an EARLIER question with the same car (one
+    answer may propose two cars on purpose). Another thing: the cards of an earlier question about it. */
+async function sameThing(p: Live): Promise<string[]> {
+  const book = BOOKINGS.includes(p.kind);
+  // a conversation's cards and the panel's are each their own (a card of the panel never replaces a conversation's: both
+  // can wait, only one can book — muse_claim — and the other then says `booked`)
+  const kinds = book ? [p.kind] : SAME_THING[p.kind];
+  if (!kinds) return [];
+  const chat = CHAT_BOOKINGS.includes(p.kind);
+  let q = adminDb().from('muse_actions').select('id, kind, args, target, question_id, staff_id').eq('staff_id', p.staff_id)
+    .in('kind', kinds as string[]).in('status', ['draft', 'proposed']).neq('id', p.id);
+  if (book || p.kind === 'walk_in') {
+    const who = customerOf(p);
+    if (who) {
+      if (!isUuidish(who)) return [];
+      q = q.or(`target->>customer_id.eq.${who},args->>customer_id.eq.${who}`);
+    } else if (chat && p.target.digits) q = q.eq('target->>digits', p.target.digits).is('target->>customer_id', null);
+    else return [];
+  } else if (p.kind === 'moves' || p.kind === 'day_order') {
+    if (!p.target.day) return [];
+    q = q.eq('target->>day', p.target.day);
+  } else {
+    if (!p.target.job_id) return [];
+    q = q.eq('target->>job_id', p.target.job_id);
+  }
+  const { data, error } = await q.limit(100);
+  if (error) throw error;
+  const rows = ((data ?? []) as Record<string, any>[]).map((r) => proposalOf(r) as Live);
+  return rows.filter((r) => {
+    // (a) the conversation's own cards: all of them
+    if (chat) return true;
+    if (p.question_id && r.question_id === p.question_id) return false;
+    return book ? sameCar(p, r) : true;
+  }).map((r) => r.id);
+}
+/** (a) a card made for a thing: this person's other live cards about it are set `cancelled` (`replaced`) in the same
+    step, so only the newest can be confirmed; the number of cards it replaced */
+export async function supersede(p: Live): Promise<number> {
+  const ids = await sameThing(p);
+  if (!ids.length) return 0;
+  const { data, error } = await adminDb().from('muse_actions').update({ status: 'cancelled', error: 'replaced', decided_at: new Date().toISOString() })
+    .in('id', ids).in('status', ['draft', 'proposed']).select('id');
+  if (error) throw error;
+  return ((data ?? []) as unknown[]).length;
+}
+/** a customer booked by a card (a conversation's or a question's): every live booking card of that customer (a number
+    with no file: of that number) made BEFORE it was confirmed — another person's, the pilot's moments, an old window's —
+    can no longer be confirmed (muse_claim refuses it: ERRATA 72 c) and says so (`booked`); a card for another named car,
+    or one the same answer proposed beside it, stays */
+async function bookedNow(p: Proposal): Promise<void> {
+  if (!BOOKINGS.includes(p.kind)) return;
+  const who = customerOf(p);
+  const chat = CHAT_BOOKINGS.includes(p.kind);
+  let q = adminDb().from('muse_actions').select('id, kind, args, target, question_id, staff_id').in('kind', BOOKINGS as string[])
+    .in('status', ['draft', 'proposed']).neq('id', p.id).lt('created_at', p.claimed_at ?? new Date().toISOString());
+  if (who && isUuidish(who)) q = q.or(`target->>customer_id.eq.${who},args->>customer_id.eq.${who}`);
+  else if (chat && p.target.digits) q = q.eq('target->>digits', p.target.digits).is('target->>customer_id', null);
+  else return;
+  const { data, error } = await q.limit(100);
+  if (error) throw error;
+  const ids = ((data ?? []) as Record<string, any>[]).map((r) => proposalOf(r))
+    .filter((r) => sameCar(p, r) && (!p.question_id || r.question_id !== p.question_id)).map((r) => r.id);
+  if (!ids.length) return;
+  const { error: e2 } = await adminDb().from('muse_actions').update({ status: 'cancelled', error: 'booked', decided_at: new Date().toISOString() })
+    .in('id', ids).in('status', ['draft', 'proposed']);
+  if (e2) throw e2;
 }
 
 /* ———————————— a tool proposes (§7.3, §10.4) ———————————— */
@@ -270,6 +366,8 @@ export async function propose<A, P>(ctx: Ctx, def: KindDef<A, P>, args: A, targe
   try { shown = o.preview !== undefined ? { preview: o.preview, basis: null } : await def.preview(args, { me: ctx.me, lang: ctx.lang }); }
   catch (e) { return refusalModel(e); }
   const p = await storeProposal(ownerOf(ctx), { kind: def.kind, args, preview: shown.preview, basis: shown.basis, target: { ...target, base: ctx.base }, status: o.status });
+  // one live card for one thing (ERRATA 72): a card of an earlier question about the same thing is replaced
+  if (p.status === 'proposed') await supersede(p as Proposal<any, any>);
   if (p.status === 'proposed' && !p.tainted && skips(def.kind, args, (await museSettings()).skip)) return await doneNow(p as Proposal<any, any>, ctx);
   const card = def.card(p);
   return { model: { ok: true, proposal_id: p.id, ...summaryOf(card, saidOf(p)) }, card };
@@ -478,6 +576,8 @@ async function confirm(b: Body, c: Caller, at: number): Promise<Response> {
   const result = { rows: d.rows, text: keptText(d.text), ask_text: d.ask_text };
   const target: Target = { ...p.target, ...d.target };
   await saveRow(p.id, { status: 'done', result, target, decided_at: decided });
+  // a conversation booked: the cards of it made before this one was confirmed say so (ERRATA 72 c, d)
+  await bookedNow(p);
   const after: Proposal = { ...p, status: 'done', result, target, decided_at: decided, steps: ran.records };
   const follow = await followOf(def, after, d, { me: c, lang });
   return json({ ok: true, status: 'done', card: cardOf(after), ...(Object.keys(d.rows).length ? { rows: d.rows } : {}),
@@ -501,6 +601,8 @@ async function pick(b: Body, c: Caller): Promise<Response> {
   const shown = await def.preview(got.args, x);
   const q: Proposal = { ...p, args: got.args, preview: shown.preview, basis: shown.basis, status: 'proposed', expires_at: later(TTL_S.proposed) };
   await saveRow(p.id, { args: q.args, preview: q.preview, basis: q.basis, status: 'proposed', expires_at: q.expires_at });
+  // a moment tapped makes a booking card: the other live cards of that booking are replaced (ERRATA 72 a)
+  await supersede(q);
   return json({ ok: true, card: cardOf(q) });
 }
 
@@ -562,9 +664,17 @@ async function proposal(b: Body, c: Caller): Promise<Response> {
   return json({ ok: true, kind: p.kind, args: p.args });
 }
 
-const BUTTONS: Record<string, (b: Body, c: Caller, at: number) => Promise<Response>> = { confirm, pick, revise, cancel, undo, proposal };
+/** `{action:'card', id}` (ERRATA 72 d): the card of this person's proposal as it is NOW (a card still waiting on a screen
+    asks it when the screen comes back, or a newer card was made): nothing written */
+async function card(b: Body, c: Caller): Promise<Response> {
+  const p = await own(b, c);
+  return json({ ok: true, card: cardOf(p) });
+}
 
-/** `confirm`, `pick`, `revise`, `cancel`, `undo`, `proposal` (§5.1, §8): the person signed in, their own proposal */
+const BUTTONS: Record<string, (b: Body, c: Caller, at: number) => Promise<Response>> = { confirm, pick, revise, cancel, undo, proposal, card };
+
+/** `confirm`, `pick`, `revise`, `cancel`, `undo`, `proposal`, `card` (§5.1, §8, ERRATA 72): the person signed in, their
+    own proposal */
 export const run: ActionRun = async (b, ctx) => {
   const c = await caller(ctx.req);
   const name = String(b.action);

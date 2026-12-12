@@ -4,7 +4,7 @@
 import { t } from '../../../lib/i18n';
 import { Button } from '../../../ui';
 import type { StopCard as StopCardT } from '../cardTypes';
-import { actionable } from './state';
+import { actionable, isEnded } from './state';
 import { CardShell, StateLine, TaintLine, Actions } from './parts';
 import type { CardFlow } from './useCard';
 
@@ -12,7 +12,7 @@ export function StopCardView(p: { flow: CardFlow }) {
   const f = p.flow;
   const c = f.card as StopCardT;
   return (
-    <CardShell type="stop" id={c.id} title={t('museCards.stop.title', { name: c.first_name })}>
+    <CardShell type="stop" id={c.id} ended={isEnded(f.phase)} title={t('museCards.stop.title', { name: c.first_name })}>
       <TaintLine tainted={c.tainted} />
       <StateLine phase={f.phase} card={c} local={f.local} />
       {actionable(f.phase) && (

@@ -11,7 +11,7 @@ import { sha256hex } from '../../_shared/tokens.ts';
 import type { ChatMessage } from '../../_shared/ghl.ts';
 import type { ActionRun, Body } from '../handler.ts';
 import type { Card, CardMoment, CardTaint, StopCard, WhoCard } from '../cards.ts';
-import { defineKind, kindOf, storeProposal, loadProposal, proposalOf, baseOf, cardOf, opOf, type Owner, type Proposal, type Actor } from '../actions.ts';
+import { defineKind, kindOf, storeProposal, loadProposal, proposalOf, baseOf, cardOf, opOf, supersede, CHAT_BOOKINGS, type Owner, type Proposal, type Actor } from '../actions.ts';
 import { bookingKind, type BookingArgs } from '../tools/act/booking.ts';
 import { museSettings, roleOn, type MuseSettings } from '../db.ts';
 import { gate } from '../tools/gates.ts';
@@ -210,16 +210,25 @@ export interface ChatState {
     carried them went (`target.sent`, review-chats F5). A drafts' row that became the booking card and still WAITS for the
     person (`proposed`) is read too (ERRATA 63): the next draft — the customer's « Oui parfait » — knows the days that were
     offered (no false « jour pas offert ») and comes back with that very card (the window never drops it); `takeable`
-    gives it nothing to book a second time. Booked (`done`) or dropped, it is gone. */
+    gives it nothing to book a second time.
+    ERRATA 72 (b): only this person's NEWEST row of the conversation can come back, and only while nothing of the
+    conversation was booked after it was made (a card of it done or running: this person's, another's, the pilot's). A
+    newer row of his — booked, put away, replaced, expired — means the older ones never come back: once the newest card is
+    booked, the « Merci » draft carries no card. */
 export async function lastMoments(staff: string, kind: ChatState['kind'], digits: string, customer: string | null): Promise<Proposal<any, any> | null> {
-  let q = adminDb().from('muse_actions').select('*').eq('staff_id', staff).eq('kind', kind)
-    .eq('target->>digits', digits).in('status', kind === 'chat_booking' ? ['draft', 'proposed'] : ['draft']).gt('expires_at', new Date().toISOString());
+  let q = adminDb().from('muse_actions').select('*').in('kind', CHAT_BOOKINGS as string[]).eq('target->>digits', digits);
   q = customer ? q.eq('target->>customer_id', customer) : q.is('target->>customer_id', null);
-  if (kind === 'auto_booking') q = q.eq('target->>sent', 'true');
-  const { data, error } = await q.order('created_at', { ascending: false }).limit(1);
+  const { data, error } = await q.order('created_at', { ascending: false }).limit(100);
   if (error) throw error;
-  const row = (data ?? [])[0] as Record<string, any> | undefined;
-  return row ? proposalOf(row) : null;
+  const rows = ((data ?? []) as Record<string, any>[]).map((r) => proposalOf(r));
+  // the pilot's own: only a row whose moments went to the customer (review-chats F5)
+  const mine = rows.find((r) => r.staff_id === staff && r.kind === kind && (kind !== 'auto_booking' || (r.target as { sent?: unknown }).sent === true));
+  if (!mine) return null;
+  const live = (kind === 'chat_booking' ? ['draft', 'proposed'] : ['draft']).includes(mine.status) && Date.parse(mine.expires_at) > Date.now();
+  if (!live) return null;
+  const made = Date.parse(mine.created_at);
+  const bookedSince = rows.some((r) => r.id !== mine.id && (r.status === 'done' || r.status === 'running') && Date.parse(r.claimed_at ?? r.decided_at ?? r.created_at) > made);
+  return bookedSince ? null : mine;
 }
 /** the moments a row still offers to TAKE (numbered): a moments row's own, `preview.offers` */
 const takeable = (p: Proposal<any, any> | null): CardMoment[] => ((p?.preview as { offers?: CardMoment[] } | null)?.offers ?? []);
@@ -302,6 +311,9 @@ export async function bookingOf(s: ChatState, n: number, o: { vehicle?: string |
   const question_id = s.owner.question_id;
   await saveRow(p.id, { args, preview: shown.preview, basis: shown.basis, status: 'proposed', expires_at: expires, question_id });
   const q: Proposal<BookingArgs, unknown> = { ...p, args, preview: shown.preview, basis: shown.basis, status: 'proposed', expires_at: expires, question_id };
+  // ONE live booking card per conversation (ERRATA 72 a): this person's other cards of this number and customer (the
+  // Thursday card when the customer asked Friday instead) are cancelled in the same step: only this one can be booked
+  await supersede(q);
   s.moments = q;
   s.booked = true;
   return { ok: true, p: q };

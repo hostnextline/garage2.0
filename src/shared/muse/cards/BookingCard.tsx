@@ -12,7 +12,7 @@ import { phoneDigits } from '../../../lib/text';
 import { customer as customerRow } from '../../../data/select';
 import { Button, Field, Input, PhoneInput, Pill } from '../../../ui';
 import type { BookingCard as BookingCardT, CardFields } from '../cardTypes';
-import { actionable, bookingMissing, choiceKey } from './state';
+import { actionable, bookingMissing, choiceKey, isEnded } from './state';
 import { CardShell, StateLine, TaintLine, Actions } from './parts';
 import { CustomerPicker } from '../../customers/CustomerPicker';
 import { CardMap } from './CardMap';
@@ -51,7 +51,7 @@ export function BookingCardView(p: { flow: CardFlow }) {
   const set = (k: keyof CardFields) => (v: string) => setTyped((x) => ({ ...x, [k]: v }));
 
   return (
-    <CardShell type="booking" id={c.id} title={t('museCards.booking.title')}>
+    <CardShell type="booking" id={c.id} ended={isEnded(f.phase)} title={t('museCards.booking.title')}>
       {/* the customer; nobody named (an area): « Pour qui ? », a file of ours or the « Nouveau client » fields */}
       {c.customer && <p class="muse-card-who" style={{ margin: 0 }} data-testid="muse-booking-customer"><b>{c.customer.name}</b></p>}
       {c.choose_customer && live && (

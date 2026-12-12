@@ -25,6 +25,8 @@ export const museCards: typeof fr = {
     changed: 'It changed since: {what}',
     pending: 'Already running on your other device',
     cancelled: 'Cancelled',
+    replaced: 'Replaced by a newer card',
+    booked: 'This customer was just booked by another card',
     expired: 'Expired: ask Muse again',
     continued: 'Continued in the app',
     shadow: 'Trial: nothing was done',

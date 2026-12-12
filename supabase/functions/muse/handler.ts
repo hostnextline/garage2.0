@@ -23,7 +23,7 @@ export type ActionRun = (body: Body, ctx: ActionCtx) => Promise<Response>;
 /** every action of §5.1 and §21.4 but `version` */
 export type MuseAction =
   | 'ask' | 'thread' | 'stop' | 'log' | 'actions' | 'usage'
-  | 'confirm' | 'pick' | 'revise' | 'cancel' | 'undo' | 'proposal'
+  | 'confirm' | 'pick' | 'revise' | 'cancel' | 'undo' | 'proposal' | 'card'
   | 'chat_draft' | 'chat_sent' | 'chat_ignore' | 'pilot_pause' | 'auto' | 'pilot'
   | 'requests' | 'request_note';
 
@@ -31,7 +31,7 @@ const ROUTES: Record<MuseAction, ActionRun> = {
   // E1: the question and its stream, the thread, « Arrêter », the owner's reads
   ask: loop.ask, stop: loop.stop, thread: history.thread, log: history.log, actions: history.actions, usage: history.usage,
   // E3: the cards' buttons (§8)
-  confirm: actions.run, pick: actions.run, revise: actions.run, cancel: actions.run, undo: actions.run, proposal: actions.run,
+  confirm: actions.run, pick: actions.run, revise: actions.run, cancel: actions.run, undo: actions.run, proposal: actions.run, card: actions.run,
   // E7: the conversations' draft (A, §21.2, §21.4); the pilot's run and its list « Pilote automatique » (B, §21.5: the
   // same owner as PilotLog.tsx, which reads it)
   chat_draft: chat.run, chat_sent: chat.run, chat_ignore: chat.run, pilot_pause: chat.run, auto: pilot.run, pilot: pilot.run,

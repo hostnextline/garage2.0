@@ -824,3 +824,30 @@ test('verify8 P8 and fix8 X8 (round 9, ERRATA 47–48): verify8\'s and fix8\'s w
   assert.ok(handed.length <= 3, `handed to a person before any model call: ${JSON.stringify(handed)}`);
   console.log('MUSE-PILOT round 9 P8: forms', forms.length, 'leaky (listed)', JSON.stringify([...new Set(leaky)]), 'handed off in code', JSON.stringify(handed));
 });
+
+test('ERRATA 72 hunt: a pilot run and a person on the same conversation — the person’s booking card waits, the pilot books the customer: the person’s card says `booked`, its « Réserver » is refused; ONE job', async () => {
+  const thu = await nextDow(4);
+  const c = await customer('Duo');
+  // the person opened the conversation first: his draft and its booking card, not booked yet
+  await reply(c.phone, 'Bonjour, une vidange jeudi?');
+  await queue({ tools: [{ name: 'moments', arguments: { services: ['s1'], day: thu } }] }, { tools: [{ name: 'propose_booking', arguments: { offer: 1 } }] }, { text: 'Bonjour Duo, jeudi vous va ?' });
+  const d = await fn('muse', { action: 'chat_draft', customer_id: c.id, base: BASE }, owner.jwt);
+  assert.equal(d.card?.type, 'booking', JSON.stringify(d));
+  // then the pilot answers the next texts and books (the caps far away: the tests before this one count today)
+  await pilotMode('on', { caps: { per_number_day: 10, per_day: 1000, bookings_day: 100, booking_per_customer_days: 7 } });
+  await queue({ tools: [{ name: 'moments', arguments: { services: ['s1'], day: thu } }] }, { text: 'Bonjour Duo, nous avons jeudi avec le camion. Ça vous va ?' });
+  const r1 = await ended(await texted(c.phone, 'Une place jeudi pour l’huile ?'));
+  assert.equal(r1.outcome, 'replied', JSON.stringify(r1));
+  await queue({ tools: [{ name: 'book', arguments: { offer: 1 } }] });
+  const r2 = await ended(await texted(c.phone, 'Oui jeudi c’est parfait'));
+  assert.equal(r2.outcome, 'booked', JSON.stringify(r2));
+  const [row] = await q(`select status, error from public.muse_actions where id = $1`, [d.card.id]);
+  assert.deepEqual([row.status, row.error], ['cancelled', 'booked'], 'the person’s card ended: the customer was booked by another card');
+  const seen = await fn('muse', { action: 'card', id: d.card.id }, owner.jwt);
+  assert.equal(seen.card?.ended, 'booked', JSON.stringify(seen));
+  const tap = await fn('muse', { action: 'confirm', id: d.card.id, base: BASE }, owner.jwt);
+  assert.equal(tap.http, 409, JSON.stringify(tap));
+  assert.equal((await q(`select count(*)::int n from public.jobs where customer_id = $1 and deleted_at is null`, [c.id]))[0].n, 1, 'never a second job');
+  // the pilot's day count (its caps) as it was: this test's runs leave nothing for a test after it
+  await q(`delete from public.muse_actions where staff_id = $1 and target->>'customer_id' = $2`, [bot, c.id]);
+});

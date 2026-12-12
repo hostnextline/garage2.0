@@ -198,14 +198,47 @@ create or replace trigger settings_muse_guard before update of muse on public.se
 -- « Confirmer » takes its proposal (§8.2): one statement, so two taps or two devices get it once. A proposal of that person,
 -- proposed and not expired, or running and taken more than 2 minutes ago (each step is idempotent: a stuck claim may be
 -- taken again). Null: not taken (the function reads the row to say why: pending, done, expired, not_yours…).
+-- ERRATA 72 (c): a booking card (a conversation's, chat_booking / auto_booking, or a question's, booking) is claimed one at
+-- a time per customer (a number with no file: per number; an advisory lock until the claim's end: two cards confirmed at
+-- the same instant on two phones go one after the other), and never once ANOTHER booking card of the same customer (a
+-- number with no file: of that number) was confirmed after this one was made — unless both name a car and not the same
+-- one, or one answer proposed both: an old window, a second phone or a cached card can never make a second job. It is set `refused` (`superseded`,
+-- « Ce client vient d'être réservé par une carte plus récente. »). A card made after that booking (a second car) is taken
+-- as any other.
 create or replace function public.muse_claim(p_id uuid, p_staff uuid) returns jsonb
-language sql volatile set search_path = public as $$
-  update public.muse_actions a set status = 'running', claimed_at = now(), tries = a.tries + 1
-   where a.id = p_id and a.staff_id = p_staff
-     and ((a.status = 'proposed' and a.expires_at > now())
-       or (a.status = 'running' and a.claimed_at < now() - interval '2 minutes'))
-  returning to_jsonb(a)
-$$;
+language plpgsql volatile set search_path = public as $$
+declare a public.muse_actions; v jsonb; who text; num text;
+begin
+  select * into a from public.muse_actions where id = p_id and staff_id = p_staff;
+  if not found then return null; end if;
+  if a.kind in ('booking', 'chat_booking', 'auto_booking') then
+    who := coalesce(a.target->>'customer_id', a.args->>'customer_id');
+    num := case when a.kind <> 'booking' then nullif(a.target->>'digits', '') end;
+    if who is not null or num is not null then
+      perform pg_advisory_xact_lock(hashtextextended('muse:book:' || coalesce(who, 'n:' || num), 0));
+      if exists (
+        select 1 from public.muse_actions o
+         where o.id <> a.id and o.kind in ('booking', 'chat_booking', 'auto_booking') and o.status in ('running', 'done')
+           and coalesce(o.claimed_at, o.decided_at, o.created_at) > a.created_at
+           and ((who is not null and coalesce(o.target->>'customer_id', o.args->>'customer_id') = who)
+             or (who is null and o.kind <> 'booking' and o.target->>'digits' = num))
+           and not (o.question_id is not null and o.question_id = a.question_id)
+           and not (a.args->>'vehicle_id' is not null and o.args->>'vehicle_id' is not null
+                    and a.args->>'vehicle_id' <> o.args->>'vehicle_id')) then
+        update public.muse_actions set status = 'refused', error = 'superseded', decided_at = now(),
+               result = jsonb_build_object('error', 'Ce client vient d’être réservé par une carte plus récente.')
+         where id = a.id and status = 'proposed' and expires_at > now();
+        return null;
+      end if;
+    end if;
+  end if;
+  update public.muse_actions m set status = 'running', claimed_at = now(), tries = m.tries + 1
+   where m.id = p_id and m.staff_id = p_staff
+     and ((m.status = 'proposed' and m.expires_at > now())
+       or (m.status = 'running' and m.claimed_at < now() - interval '2 minutes'))
+  returning to_jsonb(m) into v;
+  return v;
+end $$;
 
 -- One at a time (§13): the lease of a key for p_sec seconds (1 s to 1 day). Taken when nobody holds it, when its time is
 -- over (« until » reached: muse_free sets it to now), or by the same holder again (renewed). True = taken.

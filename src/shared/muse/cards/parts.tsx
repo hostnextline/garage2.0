@@ -10,9 +10,11 @@ import { stepsWent, type Local, type Phase } from './state';
 
 /** a card in the thread (`muse-cv`: the card's own view; the thread's wrapper is the panel's `muse-card`): a panel;
     `data-pop-group` puts a map window that follows the mouse beside the card */
-export function CardShell(p: { type: string; id?: string; title?: ComponentChildren; children?: ComponentChildren; 'data-testid'?: string }) {
+export function CardShell(p: { type: string; id?: string; title?: ComponentChildren; children?: ComponentChildren; 'data-testid'?: string; ended?: boolean }) {
+  // a card that no longer waits (ERRATA 72 d): greyed, its state line says why; nothing on it can be confirmed
   return (
-    <section class={`muse-cv muse-cv-${p.type}`} data-testid={p['data-testid'] || 'muse-cv'} data-card={p.type} data-id={p.id} data-pop-group>
+    <section class={`muse-cv muse-cv-${p.type}${p.ended ? ' muse-cv-ended' : ''}`} data-testid={p['data-testid'] || 'muse-cv'} data-card={p.type} data-id={p.id}
+      data-ended={p.ended ? 'true' : undefined} data-pop-group>
       {p.title && <h3 class="muse-cv-title">{p.title}</h3>}
       {p.children}
     </section>
@@ -24,7 +26,7 @@ export const refusalWords = (r: { code: string; error: string } | null): string 
 
 /** the state line (§3.4): « En attente de ta confirmation » → « J'applique… » → « Fait ✓ » | « Refusé : … » | « Ça a
     changé depuis : … » | « Déjà en cours sur ton autre appareil » | « Annulé » | « Expirée : redemande à Muse » */
-export function StateLine(p: { phase: Phase; card: Pick<ProposalBase, 'changed' | 'refused' | 'steps'>; local: Local }) {
+export function StateLine(p: { phase: Phase; card: Pick<ProposalBase, 'changed' | 'refused' | 'steps'> & { ended?: ProposalBase['ended'] }; local: Local }) {
   const { phase, card } = p;
   const words =
     phase === 'waiting' ? t('museCards.state.waiting')
@@ -33,7 +35,7 @@ export function StateLine(p: { phase: Phase; card: Pick<ProposalBase, 'changed' 
           : phase === 'pending' ? t('museCards.state.pending')
             : phase === 'done' ? t('museCards.state.done')
               : phase === 'refused' ? t('museCards.state.refused', { why: refusalWords(card.refused) })
-                : phase === 'cancelled' ? t('museCards.state.cancelled')
+                : phase === 'cancelled' ? t(card.ended === 'replaced' ? 'museCards.state.replaced' : card.ended === 'booked' ? 'museCards.state.booked' : 'museCards.state.cancelled')
                   : phase === 'expired' ? t('museCards.state.expired')
                     : phase === 'continued' ? t('museCards.state.continued')
                       : phase === 'shadow' ? t('museCards.state.shadow') : '';
