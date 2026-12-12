@@ -95,3 +95,78 @@ describe('ERRATA 31 withdrawn: a small number in a text that names a street keep
     expect(scrubText('On est sur Wagner. Le 12, porte de côté.')).toBe(`On est sur ${R}. Le ${N}, porte de côté.`);
   });
 });
+
+describe('ERRATA 37 (net 1): verify6\'s three plausible classes closed in the number rules too', () => {
+  it('(H) a count agrees: 1 + a singular, 2 or more + a plural or an invariable noun; « le 7 porte », « au 8 garage » are no counts', () => {
+    expect(leaky([1, 19, 46, 60])).toEqual([]);
+    for (const [s, out] of [['sur wagner le 7 porte de cote svp', `sur wagner le ${N} porte de cote svp`], ['au 8 garage blanc', `au ${N} garage blanc`],
+      ['au 4 porte arrière', `au ${N} porte arrière`], ['5 camion blanc devant', `${N} camion blanc devant`], ['I\'m on wagner, 7 garage door', `I'm on wagner, ${N} garage door`]] as const) {
+      expect(scrubText(s), s).toBe(out);
+    }
+    for (const s of ['1 pneu à changer', '4 pneus d\'hiver', '2 Civic et 1 Corolla', '3 RAV4 à faire', '2 rendez-vous demain', '1 auto grise', '3 autos grises', '2 portes avant',
+      '10 jobs aujourd\'hui', '2 Michelin X-Ice']) {
+      expect(scrubText(s), s).toBe(s);
+    }
+  });
+  it('(U) a unit word glued to its number is split before every layer and the number hidden; a unit word is never a model code', () => {
+    expect(leaky([17, 18, 19, 20, 21])).toEqual([]);
+    for (const [s, out] of [['12 dunlop app3, sonnez fort', `${N} dunlop app ${N}, sonnez fort`], ['12 golf apt2 en arrière', `${N} golf apt ${N} en arrière`],
+      ['chez nous: rue Lincoln, unité3', `chez nous: ${R}, unité ${N}`], ['log4', `log ${N}`], ['suite5', `suite ${N}`]] as const) {
+      expect(scrubText(s), s).toBe(out);
+    }
+  });
+  it('a lone local half of a postal code (« 2P3 ») is « [code] », never « 4x4 », « 2x4 »; two texts of a postal code no longer give it whole (#54)', () => {
+    expect(leaky([54])).toEqual([]);
+    for (const [s, out] of [['2P3', '[code]'], ['le code finit par 2p3', 'le code finit par [code]']] as const) expect(scrubText(s), s).toBe(out);
+    for (const s of ['un 4x4 noir', '2x4 de cèdre', 'huile 5W30', 'Ram 1500 4x4']) expect(scrubText(s), s).toBe(s);
+  });
+  it('every enclosed or circled digit block → ASCII (U+2460–24FF with the double-circled U+24F5–24FE, U+2776–2793, U+1F100–1F10C)', () => {
+    expect(leaky([48])).toEqual([]);
+    expect(scrubText('⓸⓹⓪⓪ papineau')).toBe('[adresse]');
+    expect(scrubText('⓵⓶ fleury')).toBe('[adresse]');
+  });
+});
+
+describe('ERRATA 38 (net 1): « reste », « je suis à », « à / vers » + a 24-hour time, the Damerau distance', () => {
+  it('« reste » is « lives »: money only in « il reste N », « reste à payer », « reste N à payer » or with a currency; else a strong lead', () => {
+    expect(leaky([39, 42])).toEqual([]);
+    for (const s of ['il reste 40 à payer', 'il me reste 120', 'reste à payer 120', 'reste 40 à payer', 'reste 40 $', 'il reste 2 places']) expect(scrubText(s), s).toBe(s);
+    for (const [s, out] of [['client reste 1430 jarri', `client reste [adresse]`], ['je reste 12', `je reste ${N}`], ['reste 40', `reste ${N}`]] as const) expect(scrubText(s), s).toBe(out);
+  });
+  it('« je suis à / on est à / c\'est à / chez nous à » + a number is a lead, never a time unless written « h » or « : »', () => {
+    expect(leaky([41, 45])).toEqual([]);
+    for (const [s, out] of [['je suis à 1215 beaubein', `je suis à ${N} ${R}`], ['on est à 1450', `on est à ${N}`], ["c'est a 12", `c'est a ${N}`], ['chez nous à 1145', `chez nous à ${N}`]] as const) {
+      expect(scrubText(s), s).toBe(out);
+    }
+    for (const s of ['je suis à 10 h', 'on est à 14:30', 'je suis à 5 minutes', "c'est à 15 km", 'on est à 100 %']) expect(scrubText(s), s).toBe(s);
+  });
+  it('« à / vers » + a 4-digit 24-hour time stays only when no street, near-match or street type follows within 3 words', () => {
+    expect(leaky([44])).toEqual([]);
+    for (const s of ['vers 1430 si possible', 'à 0730 demain matin', 'arrive vers 1430 pour le diagnostic']) expect(scrubText(s), s).toBe(s);
+    for (const [s, out] of [['vers 1430 juste à côté de Fleury', `vers ${N} juste à côté de ${R}`], ['vers 1430 en face de la rue Garnier', `vers ${N} en face de la ${R}`]] as const) {
+      expect(scrubText(s), s).toBe(out);
+    }
+  });
+  it('the near-match reads the Damerau distance: two neighbouring letters swapped count as one edit (« beaubein »)', () => {
+    for (const [s, out] of [['facture 1215 beaubein', `facture ${N} beaubein`], ['sur beaubein', `sur ${R}`], ['facture 1215 papienau', `facture ${N} papienau`]] as const) expect(scrubText(s), s).toBe(out);
+  });
+});
+
+describe('verify6\'s rare forms a closed rule closes (ERRATA 35, 41 c), each with its rule', () => {
+  it('the count-list exception holds only when the other count is a car, a brand or a colour too (#30–34)', () => {
+    expect(leaky([30, 31, 32, 33, 34])).toEqual([]);
+    for (const s of ['2 Golf et 1 Jetta', '3 Corolla grises et 2 Civic noires', '2 grises et 1 noire']) expect(scrubText(s), s).toBe(s);
+  });
+  it('a car\'s year after the car\'s words keeps only before a colour, a trim or no name of the list — never before another make or model (#35, #37, #38)', () => {
+    expect(leaky([35, 37, 38])).toEqual([]);
+    for (const s of ['Civic 2012 grise', 'Honda Civic 2018 Sport', 'Silverado 2019 LT', 'Ford F-150 2018 Lariat']) expect(scrubText(s), s).toBe(s);
+  });
+  it('a typo of a street glued to its civic is that street (#58 « 12lajeunese »); a code glued stays (« 62TE », « 4MATIC », « 5W30 »)', () => {
+    expect(leaky([58])).toEqual([]);
+    for (const s of ['transmission 62TE', 'Mercedes 4MATIC', 'huile 5W30']) expect(scrubText(s), s).toBe(s);
+  });
+  it('« condo » and « chambre » are unit words (#22, #23)', () => {
+    expect(leaky([22, 23])).toEqual([]);
+    for (const [s, out] of [['Dunlop, condo 12', `${R}, condo ${N}`], ['chambre 4', `chambre ${N}`]] as const) expect(scrubText(s), s).toBe(out);
+  });
+});

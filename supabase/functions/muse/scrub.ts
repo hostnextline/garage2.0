@@ -465,6 +465,9 @@ function carNear(x: Text, i: number, back: number, only?: ReadonlySet<string>): 
 /** the words right before the number at i say an address follows: « adresse: 4500 », « mon adresse est 4500 », « je suis
     au 4500 », « chez nous 7070 », « c'est le 3456 », « je reste 1270 », « my place is 4-300 », « come to 55 » (up to 3
     words, inside one sentence; never « jusqu'au 15 », « il reste 2 »); `strong` when they say where someone lives */
+/** « reste » and its forms (ERRATA 38) and the pronouns of « il me reste » */
+const RESTE = set('reste restes restent restons restez restait restaient restais');
+const IL_PRON = set('me m te t lui nous vous leur en');
 function leadBefore(x: Text, i: number): { lead: boolean; en: boolean; strong: boolean } {
   const ks: number[] = [];
   for (let k = i - 1; k >= 0 && ks.length < 4; k--) {
@@ -478,7 +481,8 @@ function leadBefore(x: Text, i: number): { lead: boolean; en: boolean; strong: b
   const strong = ks.some((q) => STRONG_LEADS.has(x.T[q].w));
   if (w(1) === 'le' && w(2) === 'est' && w(3) === 'c') return { lead: true, en: false, strong };
   if (PRONOUN.has(w(1)) && w(2) === 'chez') return { lead: true, en: false, strong };
-  if ((w(1) === 'reste' || w(1) === 'restons') && ['je', 'j', 'on', 'nous'].includes(w(2))) return { lead: true, en: false, strong: true };
+  // ERRATA 38: « reste » is « lives » (« je reste au 2160 », « sa mère reste 1450 »), but in « il (me / nous…) reste N »
+  if (RESTE.has(w(1)) && !(w(2) === 'il' || (IL_PRON.has(w(2)) && w(3) === 'il'))) return { lead: true, en: false, strong: true };
   if (w(1) === 'is' && w(2) === 'place') return { lead: true, en: true, strong: true };
   if (w(1) === 'to' && (w(2) === 'come' || w(2) === 'over')) return { lead: true, en: true, strong };
   let n = ks.length - 1;
@@ -932,7 +936,9 @@ function phones(s: string): string {
     half spaced (« H 2 G ») only when no letter is glued before it: « app 4 h2l3c7 » is « app 4 » then the code) */
 const BEFORE_AFTER_PHONES: ReadonlyArray<readonly [RegExp, string]> = [
   [/(?<![\d:])-?\d{2,3}\.\d{4,}/g, '[position]'],
-  [/(?:(?<![\p{L}\p{N}])[ABCEGHJ-NPRSTVXY] ?\d ?[ABCEGHJ-NPRSTV-Z]|(?<!\p{N})[ABCEGHJ-NPRSTVXY]\d[ABCEGHJ-NPRSTV-Z])(?:\s*[^\p{L}\p{N}\s]){0,3}\s*\d ?[ABCEGHJ-NPRSTV-Z] ?\d(?!\p{N})/giu, '[code postal]']
+  [/(?:(?<![\p{L}\p{N}])[ABCEGHJ-NPRSTVXY] ?\d ?[ABCEGHJ-NPRSTV-Z]|(?<!\p{N})[ABCEGHJ-NPRSTVXY]\d[ABCEGHJ-NPRSTV-Z])(?:\s*[^\p{L}\p{N}\s]){0,3}\s*\d ?[ABCEGHJ-NPRSTV-Z] ?\d(?!\p{N})/giu, '[code postal]'],
+  // ERRATA 37: a lone local half (digit-letter-digit, « 2P3 »): never « 4x4 », « 2x4 »
+  [/(?<![\p{L}\p{N}])\d[ABCEGHJ-NPRSTVWYZ]\d(?![\p{L}\p{N}])/giu, '[code]']
 ];
 /** a local number « 555-1234 », « 555 1234 »: never a model's number then its year (« Lexus RX 350 2015 », « Ford F-250
     2017 », « Transit 250 2019 »: ERRATA 18, A8) */
@@ -954,7 +960,7 @@ const AFTER: ReadonlyArray<readonly [RegExp, string]> = [
 ];
 /** the unit right after a street (« 4501 rue Ontario Est #204 », « … Ouest bureau 2300 », « McGill College Ave., Suite
     1100 », « local 4 », « unité 5 », « porte 2 »), read in the folded text: it goes with the street (fix3 A5) */
-const UNIT_TAIL = /^(?:[ \t]*,)?[ \t]*(?:#[ \t]?\d{1,5}[a-z]?|(?:appartement|apartment|appt|app|apt|unite|unit|suite|ste|bureau|bur|local|logement|porte|door)\.?[ \t]*(?:#|no\.?|n°)?[ \t]*\d{1,5}[a-z]?)(?![\p{L}\p{N}])/u;
+const UNIT_TAIL = /^(?:[ \t]*,)?[ \t]*(?:#[ \t]?\d{1,5}[a-z]?|(?:appartement|apartment|appt|app|apt|unite|unit|suite|ste|bureau|bur|local|logement|porte|door|condo|chambre)\.?[ \t]*(?:#|no\.?|n°)?[ \t]*\d{1,5}[a-z]?)(?![\p{L}\p{N}])/u;
 /** each span with the unit that follows it */
 export function withUnits(text: string, spans: readonly Span[]): Span[] {
   const f = fold(text);
@@ -1032,7 +1038,7 @@ const GLUED_UNIT = set('v l w h k');
     a balance, a deposit, a rate: reste, doit, dois, solde, balance, acompte, taux, tarif; and in English) */
 const PRICE_WORDS = set(
   'paye payee payes payees payer coute coutent coutera couterait cout prix total montant depot facture facturee factures chargé charge chargee ' +
-  'reste doit dois solde balance acompte taux tarif price cost costs paid deposit fee charged');
+  'doit dois solde balance acompte taux tarif price cost costs paid deposit fee charged');
 /** two words right before a price (ERRATA 34: « doit encore 240 », « taux horaire 125 ») */
 const PRICE_PAIRS = set('doit:encore dois:encore taux:horaire');
 /** said right after a price (ERRATA 34: « à 189 chacun », « 189 chaque », « 210 + pose », « 189 l'unité »; « unité » BEFORE a
@@ -1045,7 +1051,7 @@ const PART_BRANDS = set('napa ngk bosch denso motorcraft acdelco mopar monroe mo
 /** a 24-hour time (« 1430 ») follows these (ERRATA 34: « vers / à / avant / après / entre / dès »; « à » with its accent) */
 const TIME_BEFORE = set('vers avant apres entre des');
 /** the units before a number, always hidden (ERRATA 30), and what may stand between (« no / n° / nº / numéro / num ») */
-const UNIT_BEFORE = set('app appt apt appart appartement logement log unite unit suite local bureau porte');
+const UNIT_BEFORE = set('app appt apt appart appartement logement log unite unit suite local bureau porte condo chambre');
 const UNIT_NO = set('no n numero num');
 /** a document's noun (ERRATA 21: facture, soumission, estimation, commande, dossier, PO, réf; « bon » only in « bon de commande
     / bon de travail / bon no / bon n° / bon # »: ERRATA 29, « bon » alone is SMS for « ok ») */
@@ -1073,12 +1079,12 @@ const MILEAGE = set('odometre odo compteur kilometrage mileage odometer');
     « glc », « bmw »; of the single letters only Ford's « F » and « E ») */
 const CAR_WORDS: ReadonlySet<string> = new Set([...MAKES, ...MODELS, ...MORE_MODELS, ...MODELS_MORE, 'f', 'e', ...Object.keys(MODEL_NUMBERS).filter((k) => k.length > 1)]);
 /** a model's code (« X5 », « Q50 », « C300 », « XC90 », « RAV4 »), never a postal area (« H2X ») */
-const CAR_CODE = (w: string) => /^[a-z]{1,3}\d{1,3}[a-z]?$/.test(w) && !/^[a-z]\d[a-z]$/.test(w);
+const CAR_CODE = (w: string) => /^[a-z]{1,3}\d{1,3}[a-z]?$/.test(w) && !/^[a-z]\d[a-z]$/.test(w) && !/^(?:app|appt|apt|log|unit)\d/.test(w);
 /** a year (ERRATA 21: 1950–2039) */
 const YEAR = /^(?:19[5-9]\d|20[0-3]\d)$/;
 /** the words that count things after a number of 1 or 2 digits (ERRATA 18, 27a: « 4 pneus », « 3 rendez-vous », « 2 Toyota »):
     the shop's nouns, units, people, the cars' and the brands' names; an adjective may stand between (« 3 derniers jours ») */
-const COUNT_NOUNS: ReadonlySet<string> = new Set([...COUNTED, ...SHOP, ...NOT_STREET, ...CARS, ...MODELS_MORE]);
+const COUNT_NOUNS: ReadonlySet<string> = new Set([...COUNTED, ...SHOP, ...NOT_STREET, ...CARS, ...MODELS_MORE, ...MORE_MODELS]);
 /** a list of counts: the words that join two of them (« 2 Golf et 1 Jetta », « 2 ou 3 jours »; ERRATA 26: « et », « , »,
     « + », « / », and their English and « ou / or ») */
 const JOIN = set('et ou and or');
@@ -1260,12 +1266,13 @@ function nearIndex(list: ReadonlyMap<string, string[][]>): NearIndex {
   }
   return idx;
 }
-/** at most one edit (a letter added, dropped or changed) between a and b */
+/** at most one edit (a letter added, dropped or changed, or two neighbours swapped) between a and b */
 function oneEdit(a: string, b: string): boolean {
   if (Math.abs(a.length - b.length) > 1) return false;
   let i = 0;
   while (i < a.length && i < b.length && a[i] === b[i]) i++;
-  if (a.length === b.length) return a.slice(i + 1) === b.slice(i + 1);
+  // ERRATA 38: two neighbouring letters swapped count as one edit (Damerau: « beaubein »)
+  if (a.length === b.length) return a.slice(i + 1) === b.slice(i + 1) || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
   return a.length > b.length ? a.slice(i + 1) === b.slice(i) : a.slice(i) === b.slice(i + 1);
 }
 let regionNear: NearIndex | null = null, knownNear: NearIndex | null = null;
@@ -1290,7 +1297,7 @@ const EVERYDAY = set(
   'gauche droite droit milieu fond devant derriere dessus dessous interieur exterieur bruit bruits voyant voyants moteur moteurs ' +
   'transmission essieu suspension direction alignement diagnostic diag garantie chose choses journee aujourd ' +
   // the car's parts the 50 000 words miss (ERRATA 39, measured on verify6's near6.out: « Pièce 18-2271 cardan »)
-  'cardan cardans biellette biellettes hayon hayons rotule rotules moyeu moyeux corrode corrodee corrodes etrier silencieux catalyseur ' +
+  'cardan cardans biellette biellettes hayon hayons rotule rotules moyeu moyeux corrode corrodee corrodes etrier silencieux catalyseur freon ' +
   'est elle il ils sont have has had was were will would could should does did done about after before again your what which who ' +
   'where why how there their them then than been being into over under also only just very');
 const VOCABULARY: ReadonlySet<string> = new Set([...EVERYDAY, ...STOP, ...NOT_STREET, ...FIRST_NOT, ...DE_NOT, ...CARS, ...SHOP, ...COLORS, ...TOWNS,
@@ -1641,12 +1648,20 @@ function listPartner(x: Text, n: Num): number {
 function countAfter(x: Text, n: Num): boolean {
   let k = n.last + 1;
   if (!x.T[k] || gap(x, n.last) !== 'space') return false;
+  // ERRATA 37 (H): a number right after « le / la / au » is no count (« le 7 porte », « au 8 garage »: one says « les 2 portes »)
+  const p = before(x, n, /^[ ]+$/);
+  if (p >= 0 && /^(?:le|la|au)$/.test(x.T[p].w)) return false;
   if (ADJ.has(x.T[k].w) && gap(x, k) === 'space' && x.T[k + 1]) k++;
   const e = runEnd(x, k), w = x.T[k].w, run = runText(x, k, e);
-  if (pluralOfCar(w)) return true;
+  const one = Number(n.value) <= 1;
+  if (pluralOfCar(w)) return !one;
   if (!(COUNT_NOUNS.has(w) || COUNT_NOUNS.has(run))) return false;
-  return n.digits === 1 || /[sxz]$/.test(e > k ? run : w) || CARS.has(w) || MODELS_MORE.has(w) || run === 'rendez-vous';
+  // ERRATA 37 (H): a count agrees — 1 and a singular (or any form), 2 or more and a plural (« 4 pneus », « 2 rendez-vous ») or
+  // an invariable noun of the closed lists (a car, a model or a brand: « 2 Civic », « 3 RAV4 »; « 2 cca »)
+  return one || /[sxz]$/.test(e > k ? run : w) || CARS.has(w) || MODELS_MORE.has(w) || MORE_MODELS.has(w) || INVARIABLE.has(w) || INVARIABLE.has(run) || run === 'rendez-vous';
 }
+/** what keeps its form after 2 or more (ERRATA 37: the closed invariable nouns of the shop, beside the cars, models and brands) */
+const INVARIABLE = set("cca psi mm cm km kg lb sms suv rdv hp cv ch watts clock o'clock");
 /** a date (ERRATA 18, 27a): the month right after or right before (« le 22 février », « Dec 18 »), the weekday before
     (« samedi 4 », « lundi le 12 »), « de chaque mois / du mois / of the month » after */
 function dateAround(x: Text, n: Num): boolean {
@@ -1677,6 +1692,8 @@ function explained(x: Text, n: Num): string | null {
   if (/\$[ ]?$/.test(x.f.slice(Math.max(0, n.start - 2), n.start))) return 'price';
   const p = before(x, n), pw = p >= 0 ? x.T[p].w : '';
   if (p >= 0 && PRICE_WORDS.has(pw)) return 'price';
+  // ERRATA 38: « il reste 40 », « il me reste 120 », « reste 40 à payer » (« reste » alone is « lives »: a lead)
+  if (p >= 0 && RESTE.has(pw) && (x.T[p - 1]?.w === 'il' || (IL_PRON.has(x.T[p - 1]?.w ?? '') && x.T[p - 2]?.w === 'il') || payAfter(x, n))) return 'price';
   if (p >= 1 && /^[ ]+$/.test(raw(x, p - 1)) && PRICE_PAIRS.has(`${x.T[p - 1].w}:${pw}`)) return 'price';
   // « prix de 1250 », « odomètre à 98 750 »
   if (p >= 1 && /^[ ]+$/.test(raw(x, p - 1)) && ((pw === 'de' && PRICE_WORDS.has(x.T[p - 1].w)) || ((pw === 'a' || pw === 'de') && MILEAGE.has(x.T[p - 1].w)))) return pw === 'de' && PRICE_WORDS.has(x.T[p - 1].w) ? 'price' : 'unit';
@@ -1736,6 +1753,8 @@ function explained(x: Text, n: Num): string | null {
   if (gap(x, n.last) === 'space' && THING_AFTER.has(x.T[n.last + 1]?.w ?? '')) return 'thing';
   return null;
 }
+/** « à payer » right after the number (« reste 40 à payer ») */
+const payAfter = (x: Text, n: Num) => gap(x, n.last) === 'space' && x.T[n.last + 1]?.w === 'a' && x.T[n.last + 2]?.w === 'payer';
 /** a name follows the letter written apart after the number (« 450 A Zorblatt »): a word that is no small word, measure,
     state, countable noun nor shop word */
 function nameAfterLetter(x: Text, n: Num): boolean {
@@ -1771,7 +1790,9 @@ function spared(x: Text, n: Num, s: Street): boolean {
   if (n.digits === 4 && !n.tail && n.last === n.i && YEAR.test(n.value)) {
     if (s.near || !s.deny) return false;
     const p = before(x, n, /^[ -]+$/);
-    return (p >= 0 && carBefore(x, p)) || (right && oneOf(MAKE_MODELS[w], after));
+    // (a) after the car's words, never before another make or model (« civic 1985 lincoln », « mazda 2001 pontiac », « ford
+    // escape 1999 malibu »: verify6 #35, #37, #38): a colour, a trim or a common word only
+    return (p >= 0 && carBefore(x, p) && !(right && otherCar(w))) || (right && oneOf(MAKE_MODELS[w], after));
   }
   if (n.digits > 2 || !right) return false;
   if (pluralOfCar(w)) return true;
@@ -1784,11 +1805,28 @@ function spared(x: Text, n: Num, s: Street): boolean {
   };
   const partner = listPartner(x, n);
   if (partner >= 0) {
+    // a list of counts of cars, brands or colours (« 2 Golf et 1 Jetta »), the other one no street or with its model: never a
+    // count of something else (« 12 golf, 2 chiens », « 9 royal et 2 autos »: verify6 #30–34, round 7)
     const t = x.T[partner + 1];
-    if (!t || !/^\p{L}/u.test(t.w) || JOIN.has(t.w) || !streetAt(x, partner + 1) || modelAfter(partner + 1)) return true;
+    const same = !!t && (['car', 'brand', 'colour'].includes(denyKind(t.w) ?? '') || pluralOfCar(t.w) || CAR_WORDS.has(t.w));
+    if (same && (!streetAt(x, partner + 1) || modelAfter(partner + 1))) return true;
   }
   return !!after && modelAfter(s.k);
 }
+/** a make or a model (not a trim: « Lariat », « Sport », « Limited » are words of a car's name after its year) */
+const TRIM_WORDS = set('laramie denali lariat rubicon sahara overland latitude limited sport touring platinum hybride hybrid hemi duramax ecoboost vortec cummins powerstroke tdi turbo grand model');
+const otherCar = (w: string) => !TRIM_WORDS.has(w) && !TRIMS.has(w) && (MAKES.has(w) || MODELS.has(w) || MORE_MODELS.has(w) || MODELS_MORE.has(w));
+/** « je suis à », « j'suis à », « jsuis à », « chu à », « on est à », « c'est à », « nous sommes à », « chez nous / moi à »
+    right before the number (« à » or « a ») */
+function presenceBefore(x: Text, n: Num): boolean {
+  const k = n.i - 1;
+  if (k < 1 || x.T[k].w !== 'a' || !/^[ \t]+$/.test(raw(x, k)) || !/^[ \t]+$/.test(raw(x, k - 1))) return false;
+  const v = x.T[k - 1].w, u = x.T[k - 2]?.w ?? '';
+  return PRESENCE_VERBS.has(v) || (v === 'est' && (u === 'on' || u === 'c')) || ((v === 'nous' || v === 'moi') && u === 'chez');
+}
+const PRESENCE_VERBS = set('suis jsuis chu chui chuis sommes');
+/** what still explains a number after « je suis à »: money, a unit (« à 5 minutes », « à 15 km », « à 10 h »), a date, a count */
+const PRESENCE_OK = set('price unit date count decimal round ordinal fois');
 /** a street, a near-match or a street type within the `words` words after token `last` (ERRATA 38: what a 24-hour time
     must not have after it), whatever stands between */
 function streetWithin(x: Text, last: number, words: number): boolean {
@@ -1805,14 +1843,17 @@ function streetWithin(x: Text, last: number, words: number): boolean {
     38, or in a text that mentions a street), `word` (1–2 digits a word follows: ERRATA 27a); `street` the street near it */
 function hidden(x: Text, n: Num, mentioned: boolean): { why: string; street: Street | null } {
   const r = hiddenWhy(x, n, mentioned);
-  // the street a hidden CIVIC stands before (ERRATA 36 f): a number nothing explains (« facture [n°] Julie »: a document's
-  // number the veto hid is no civic)
-  return { why: r, street: r.startsWith('street:') && r !== 'street:glued' && !explained(x, n) ? streetAfter(x, n.last, n.digits) : null };
+  // the street a hidden CIVIC stands before (ERRATA 36 f): a number nothing explains, or one a lead says is where someone is
+  // (« je suis à [n°] beaubein »; never « facture [n°] Julie »: a document's number the veto hid is no civic)
+  const civic = (r.startsWith('street:') && r !== 'street:glued' && !explained(x, n)) || r === 'lead';
+  return { why: r, street: civic ? streetAfter(x, n.last, n.digits) : null };
 }
 function hiddenWhy(x: Text, n: Num, mentioned: boolean): string {
   // a number glued to a street's name (« jsuis au 14papineau », a missed space): the letters are the word after it
   const w = saint(n.tail);
   if (n.tail.length >= 3 && !VOCABULARY.has(w) && ((KNOWN.get(w) ?? []).some((c) => c.length === 1) || (REGION.get(w) ?? []).some((c) => c.length === 1))) return 'street:glued';
+  // … or a near-match of one (« 12lajeunese », verify6 #58: a typo glued; 7 letters at least — « 4MATIC » stays —, no everyday word)
+  if (n.tail.length >= 7 && !everyday(w) && nearName([w])) return 'street:glued';
   const near = streetAfter(x, n.last, n.digits);
   const nearWhy = near ? `street:${near.typed ? 'typed' : near.onFile ? 'file' : near.near ? 'near' : near.deny ? 'deny' : 'region'}` : '';
   if (n.digits > 5) return nearWhy;
@@ -1821,7 +1862,13 @@ function hiddenWhy(x: Text, n: Num, mentioned: boolean): string {
   if (n.i > 0 && /^[\s:–-]*$/.test(pg) && leadBefore(x, n.i).strong) {
     const at = /^[ :]+$/.test(pg) && /^(?:au|at|chez|adresse|address|addr)$/.test(x.T[n.i - 1].w);
     const a = rightAfter(x, n);
-    return at || !(a === '$' || a === '%' || CURRENCY.has(a) || UNITS.has(a) || (MONTHS.has(a) && n.digits <= 2)) ? 'lead' : '';
+    return at || !(a === '$' || a === '%' || CURRENCY.has(a) || UNITS.has(a) || (MONTHS.has(a) && n.digits <= 2) || payAfter(x, n)) ? 'lead' : '';
+  }
+  // ERRATA 38: « je suis à / on est à / c'est à / chez nous à » + a number: where someone is, never a time unless written
+  // « h » or « : » (« je suis à 1145 juste à côté de Fleury »)
+  if (presenceBefore(x, n)) {
+    const why = explained(x, n);
+    if (!why || !PRESENCE_OK.has(why)) return 'lead';
   }
   if (near && !spared(x, n, near)) return nearWhy;
   const why = explained(x, n);
@@ -1856,8 +1903,9 @@ export function backstopReasons(text: string): (Span & { why: string })[] {
 export const backstopSpans = (text: string): Span[] => backstopReasons(text).map(({ start, end }) => ({ start, end }));
 
 /* ———— ERRATA 28: ONE normalisation, before every layer; Meta receives the normalised text ———— */
-/** the dingbat circled digits NFKC leaves alone: [first, last, value of the first] (« ❶ », « ➀ », « ⓫ », « ⓿ ») */
-const DINGBAT_DIGITS: readonly (readonly [number, number, number])[] = [[0x2776, 0x277f, 1], [0x2780, 0x2789, 1], [0x278a, 0x2793, 1], [0x24eb, 0x24f4, 11], [0x24ff, 0x24ff, 0], [0x1f10b, 0x1f10c, 0]];
+/** the dingbat and double-circled digits NFKC leaves alone: [first, last, value of the first] (« ❶ », « ➀ », « ⓫ », « ⓵ »,
+    « ⓿ »: ERRATA 28, 37) */
+const DINGBAT_DIGITS: readonly (readonly [number, number, number])[] = [[0x2776, 0x277f, 1], [0x2780, 0x2789, 1], [0x278a, 0x2793, 1], [0x24eb, 0x24f4, 11], [0x24f5, 0x24fe, 1], [0x24ff, 0x24ff, 0], [0x1f10b, 0x1f10c, 0]];
 /** a decimal digit of any script → its ASCII digit: Unicode puts each script's ten digits in a row from its 0 (checked on
     every code point: each run of digits is whole tens, starting at a 0) */
 function asciiDigit(d: string): string {
@@ -1883,8 +1931,12 @@ export function normalise(s: string): string {
     .replace(/([0-9])\p{M}+/gu, '$1')
     .replace(/[\p{Cf}\u034f\u180e\ufe00-\ufe0f\u{e0100}-\u{e01ef}]/gu, '')
     .replace(/[\u115f\u1160\u3164\uffa0\u2800\p{Zs}\t]/gu, ' ')
-    .replace(/\r\n?|[\u2028\u2029\u0085\v\f]/g, '\n');
+    .replace(/\r\n?|[\u2028\u2029\u0085\v\f]/g, '\n')
+    // ERRATA 37 (U): a unit word glued to its number is two words (« app3 » → « app 3 », « unité3 », « apt2 », « log4 »)
+    .replace(GLUED_UNIT_WORD, '$1 ');
 }
+/** a unit word glued to the number after it (ERRATA 37 U; the closed list of ERRATA 30, with « condo » and « chambre ») */
+const GLUED_UNIT_WORD = /(?<![\p{L}\p{N}])(app|appt|apt|appart|appartement|logement|log|unit[eé]|unit|suite|local|bureau|porte|condo|chambre)(?=[0-9])/giu;
 
 /** a string with every number, e-mail, street address (`addressSpans`: the generic forms, the streets of our own files
     and of the region, with their unit), postal code, position, link and token replaced by its word, then (the fourth and
@@ -1909,7 +1961,7 @@ export function scrubExplained(s: string, as: ScrubAs = {}): { text: string; hid
   // the two nets (ERRATA 36): the number layer (ERRATA 21, 26–30, 34, 37, 38: a number's fate) and the street mentions
   const x = read(out);
   const nums = as.numbers === false ? [] : backstopIn(x, mentionsIn(x, as, [], true).length > 0);
-  const civics = nums.flatMap((h) => (h.street && /^street:(?:region|near|file)$/.test(h.why) ? [h.street] : []));
+  const civics = nums.flatMap((h) => (h.street && /^(?:street:(?:region|near|file)|lead)$/.test(h.why) ? [h.street] : []));
   const streets = mentionsIn(x, as, civics);
   const hidden = nums.map((sp) => ({ number: out.slice(sp.start, sp.end), why: sp.why }));
   const named = streets.map((m) => ({ name: out.slice(m.start, m.end), why: m.why }));

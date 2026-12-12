@@ -565,7 +565,9 @@ describe('ERRATA 32: postal codes and phones, after ERRATA 28\'s normalisation',
 
 describe('ERRATA 34: the price won back — each context closed, each under the street veto', () => {
   it('money after « reste / doit / dois / doit encore / solde / balance / acompte / taux (horaire) / tarif / prix : » and before « chacun / chaque / + pose / l\'unité »', () => {
-    for (const s of ['Il me doit encore 240 pour la batterie', 'Payé 450 en cash, reste 120', 'il doit 180 pour les plaquettes', 'je dois 300 au garage', 'solde 1450 à la livraison',
+    // (round 7, ERRATA 38: « reste » is « lives »; money only in « il reste N », « reste à payer », « reste N à payer », or with
+    // a currency — « Payé 450 en cash, reste 120 » now hides its 120: scrub-nets.test.ts)
+    for (const s of ['Il me doit encore 240 pour la batterie', 'Payé 450 en cash, il reste 120', 'il doit 180 pour les plaquettes', 'je dois 300 au garage', 'solde 1450 à la livraison',
       'balance 320 à payer', 'acompte 200 reçu', 'Taux horaire 125, diag 1,5 h', 'taux 115', 'tarif 95 de l\'heure', 'Prix : 210', '4 pneus Michelin X-Ice à 189 chacun',
       'à 189 chaque', 'Prix du pneu 245 75 R16 : 210 + pose 25', 'Bougies à 12 $ l\'unité']) {
       expect(scrubText(s), s).toBe(s);
@@ -591,7 +593,7 @@ describe('ERRATA 34: the price won back — each context closed, each under the 
     }
   });
   it('the street veto beats each of them; a door code stays hidden', () => {
-    for (const [s, out] of [['reste 120 papineau', `reste ${A}`], ['reste 120 cartie', `reste ${N} cartie`], ['vers 1430 fleury', `vers ${A}`], ['vers 1430 sommerled', `vers ${N} sommerled`], ['Napa #4502 dunlop', `Napa #${N} dunlop`], ['solde 1450 cartie', `solde ${N} cartie`],
+    for (const [s, out] of [['reste 120 papineau', `reste ${A}`], ['reste 120 cartie', `reste ${A}`], ['vers 1430 fleury', `vers ${A}`], ['vers 1430 sommerled', `vers ${N} sommerled`], ['Napa #4502 dunlop', `Napa #${N} dunlop`], ['solde 1450 cartie', `solde ${N} cartie`],
       ['à 189 chacun, 1490 tilemont', `à 189 chacun, ${N} ${R}`], ['Code de la porte du garage : 4471', `Code de la porte du garage : ${N}`]] as const) {
       expect(scrubText(s), s).toBe(out);
     }
