@@ -29,6 +29,11 @@ export function foldMuse(words: string | null) {
   museFolded.value = { words, at: Date.now() };
 }
 
+/** the place in the phone's top bar where ✨ sits (ERRATA 62: on a phone a floating button cannot keep a lane, so ✨ moves
+    out of the content, into the top bar at its right end): set by the top bar (bars.tsx), filled by Muse's host (whose
+    code is a file of its own); null = no top bar (a computer: ✨ floats in its lane) */
+export const museSlot = signal<HTMLElement | null>(null);
+
 /** the switches of `settings.muse` the app reads (Réglages → Muse, contract §14.1): on for the team, each role's switch
     (missing = on), the admin's account (Hassan's, set by SQL only), the month's budget */
 export interface MuseSwitch { on: boolean; roles: Record<string, boolean>; admin: string | null; budget: number | null }

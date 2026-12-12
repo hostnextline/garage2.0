@@ -10,6 +10,7 @@ import { NAV, QUICK, navLabel, tabItems } from './nav';
 import { currentNav, type NavKey } from './routes';
 import { openQuick } from './QuickSheet';
 import { SyncChip } from './sync';
+import { museSlot } from '../services/bubbles';
 
 function Logo() {
   return (
@@ -64,12 +65,15 @@ export function Sidebar() {
   );
 }
 
+/** the phone's top bar: the logo, the sync state, and ✨ at its right end (ERRATA 62: Muse's host draws its button in
+    `museSlot`; empty for someone without Muse) */
 export function TopBar() {
   return (
     <header class="topbar glass-read glass-thin">
       <Logo />
       <span class="grow" />
       <SyncChip />
+      <span class="topbar-muse" ref={(el) => { if (museSlot.peek() !== el) museSlot.value = el; }} />
     </header>
   );
 }

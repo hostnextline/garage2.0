@@ -9,9 +9,10 @@
 .conv-reply { display: flex; gap: var(--sp-2); align-items: flex-end; width: 100%; }
 .conv-reply > :first-child { flex: 1; }
 
-/* « Texto entrant »: the small conversation window and its round heads, beside Muse's button (bottom right) */
+/* « Texto entrant »: the small conversation window and its round heads, bottom right (a phone's ✨ is in the top bar,
+   ERRATA 62: the heads take its corner; a computer's ✨ floats in its lane and the heads stay beside it) */
 .conv-heads { position: fixed; z-index: 50; display: flex; flex-direction: row-reverse; align-items: center; gap: 8px;
-  right: calc(max(16px, env(safe-area-inset-right)) + 62px); bottom: calc(92px + env(safe-area-inset-bottom)); }
+  right: max(16px, env(safe-area-inset-right)); bottom: calc(92px + env(safe-area-inset-bottom)); }
 .app-wide .conv-heads { right: 86px; bottom: 24px; }
 .conv-head-btn { position: relative; width: 52px; height: 52px; border-radius: 50%; padding: 0; display: grid; place-items: center; cursor: pointer;
   border: 1px solid var(--glass-line, var(--line)); background: var(--solid); color: var(--ink); box-shadow: 0 10px 26px -8px rgba(0,0,0,0.45); }

@@ -106,13 +106,14 @@ after(async () => {
   assert.deepEqual(diff, [], 'the database is back exactly as it was');
 });
 
-step('1. The button: a mechanic and the owner have it, bottom right; never while « Voir l’app comme… »; Muse off: gone', async () => {
+step('1. The button: a mechanic and the owner have it (a phone: at the right end of the top bar, ERRATA 62; a computer: bottom right); never while « Voir l’app comme… »; Muse off: gone', async () => {
   const s = await as('saleh', PHONE);
   const bubble = s.page.getByTestId('muse-bubble');
   await bubble.waitFor({ timeout: 15000 });
-  const vp = s.page.viewportSize(), bb = await bubble.boundingBox(), tb = await s.page.locator('.tabbar').boundingBox();
+  const vp = s.page.viewportSize(), bb = await bubble.boundingBox(), top = await s.page.locator('.topbar').boundingBox();
   assert.ok(bb.x + bb.width > vp.width - 40, 'at the right');
-  assert.ok(bb.y + bb.height <= tb.y, 'above the tab bar');
+  assert.ok(bb.y >= top.y && bb.y + bb.height <= top.y + top.height + 1, `in the top bar: ${JSON.stringify([bb, top])}`);
+  assert.equal(await s.page.locator('.topbar [data-testid="muse-bubble"]').count(), 1);
   await h.shot(s.page, 'muse-1-phone');
   const o = await as('owner', COMPUTER);
   await o.page.getByTestId('muse-bubble').waitFor({ timeout: 15000 });
@@ -502,4 +503,81 @@ step('14. Offline: the banner, « Envoyer » off; Meta’s billing refused (402)
   await o.page.getByText('Le compte Meta n’a plus de crédit : ajoute du crédit sur dev.meta.ai.').first().waitFor({ timeout: 20000 });
   await h.shot(o.page, 'muse-14-billing');
   x.noErrors(o.page);
+});
+
+/* ERRATA 62 (round 11): ✨ never covers anything. verify10's scan (verify10-proofs/tests/v10.test.cjs « V2 »), as a step:
+   18 screens × 5 scroll positions; a control or a pill counts when its box meets ✨'s box AND it is the topmost thing there
+   once ✨ is out of the way (a control under a bar stuck on top of the screen does not count). A phone (390 × 844), the
+   e2e's computer (1 280 × 800) and the photographer's (1 440 × 900). */
+const underBubble = (page) => page.evaluate(() => {
+  const b = document.querySelector('[data-testid="muse-bubble"]');
+  if (!b) return { bubble: null };
+  const br = b.getBoundingClientRect();
+  if (br.width === 0) return { bubble: 'hidden' };
+  const keep = b.style.visibility; b.style.visibility = 'hidden';
+  const pe = b.style.pointerEvents; b.style.pointerEvents = 'none';
+  const hits = [];
+  const sel = 'button, a[href], input, select, textarea, [role="switch"], [role="button"], [role="tab"], [role="checkbox"], [role="radio"], .pill, .chip, [class*="pill"], [class*="chip"], label';
+  for (const el of document.querySelectorAll(sel)) {
+    if (b.contains(el)) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width < 4 || r.height < 4) continue;
+    const ix = Math.min(r.right, br.right) - Math.max(r.left, br.left), iy = Math.min(r.bottom, br.bottom) - Math.max(r.top, br.top);
+    if (ix <= 2 || iy <= 2) continue;
+    const cx = (Math.max(r.left, br.left) + Math.min(r.right, br.right)) / 2, cy = (Math.max(r.top, br.top) + Math.min(r.bottom, br.bottom)) / 2;
+    const top = document.elementFromPoint(cx, cy);
+    if (!top || !(el === top || el.contains(top) || top.contains(el))) continue;
+    hits.push(`${el.tagName.toLowerCase()}${el.getAttribute('data-testid') ? '#' + el.getAttribute('data-testid') : ''} « ${(el.innerText || el.value || el.getAttribute('aria-label') || '').trim().slice(0, 30)} » ${Math.round(ix)}×${Math.round(iy)}`);
+  }
+  b.style.visibility = keep; b.style.pointerEvents = pe;
+  return { bubble: [Math.round(br.x), Math.round(br.y), Math.round(br.width), Math.round(br.height)], inTopBar: !!b.closest('.topbar'), hits: [...new Set(hits)] };
+});
+const scrollTo = (page, f) => page.evaluate((f) => {
+  const els = [document.scrollingElement, ...document.querySelectorAll('*')].filter((e) => e && e.scrollHeight > e.clientHeight + 40 && (e === document.scrollingElement || /(auto|scroll)/.test(getComputedStyle(e).overflowY)) && e.clientHeight > 200);
+  const big = els.sort((a, b) => b.clientHeight * b.clientWidth - a.clientHeight * a.clientWidth)[0];
+  if (!big) return null;
+  big.scrollTop = Math.round((big.scrollHeight - big.clientHeight) * f);
+  return { max: big.scrollHeight - big.clientHeight };
+}, f);
+
+step('15. ERRATA 62: ✨ never covers a control or a pill — 18 screens × 5 scroll positions, a phone (✨ in the top bar, same icon and label) and two computers', async () => {
+  const BIG = { kind: 'desktop', viewport: { width: 1440, height: 900 } };
+  const screens = [['#/', 'aujourdhui'], [`#/agenda/${TOMORROW}?view=day`, 'agenda-jour'], [`#/agenda/${TOMORROW}?view=week`, 'agenda-semaine'], ['#/settings/muse', 'reglages-muse'], ['#/settings', 'reglages'],
+    ['#/customers', 'clients'], [`#/customer/${C.Marc}`, 'fiche-marc'], [`#/job/${J.Alice}`, 'job-alice'], ['#/book', 'reserver'], ['#/hours', 'horaires'], ['#/overview', 'vue-ensemble'], ['#/treasury', 'tresorerie'],
+    ['#/invoices', 'factures'], ['#/quotes', 'estimations'], ['#/map', 'carte'], ['#/timesheet', 'heures-travaillees'], ['#/team', 'equipe'], ['#/inventory', 'inventaire']];
+  const found = [], outside = new Set();
+  for (const dev of [PHONE, COMPUTER, BIG]) {
+    const o = await as('owner', dev);
+    const name = dev === PHONE ? 'phone' : `computer-${dev.viewport.width}`;
+    for (const [hash, id] of screens) {
+      await o.page.goto(h.APP + hash);
+      await o.page.getByTestId('app').waitFor({ timeout: 20000 });
+      await o.page.getByTestId('muse-bubble').waitFor({ timeout: 10000 });
+      await o.page.waitForTimeout(900);
+      for (const f of [0, 0.25, 0.5, 0.75, 1]) {
+        const s = await scrollTo(o.page, f);
+        await o.page.waitForTimeout(200);
+        const u = await underBubble(o.page);
+        assert.ok(Array.isArray(u.bubble), `${name} ${id}: ✨ on screen (${JSON.stringify(u.bubble)})`);
+        if (dev === PHONE && !u.inTopBar) outside.add(id);
+        if (u.hits.length) { found.push(`${name} ${id} @${f}: ${u.hits.join(' | ')}`); await h.shot(o.page, `muse-15-${name}-${id}-${Math.round(f * 100)}`); }
+        if (!s) break;
+      }
+    }
+    if (dev === PHONE) {
+      // the same button for a screen reader: its label, the icon, the top bar's right end, reachable with the thumb (44 px at least)
+      const b = o.page.getByTestId('muse-bubble');
+      assert.match(await b.getAttribute('aria-label'), /Muse/);
+      const bb = await b.boundingBox(), vp = o.page.viewportSize();
+      assert.ok(bb.width >= 44 && bb.height >= 44, JSON.stringify(bb));
+      if (!outside.size) assert.ok(bb.x + bb.width > vp.width - 40 && bb.y < 80, `at the right of the top bar: ${JSON.stringify(bb)}`);
+      await h.shot(o.page, 'muse-15-phone-topbar');
+      await b.click();
+      await o.page.getByTestId('muse-panel').waitFor({ timeout: 10000 });
+    }
+    x.noErrors(o.page);
+    await h.closeAll();
+  }
+  assert.deepEqual(found, [], `controls under ✨:\n${found.join('\n')}`);
+  assert.deepEqual([...outside], [], 'on a phone ✨ is in the top bar on every screen');
 });

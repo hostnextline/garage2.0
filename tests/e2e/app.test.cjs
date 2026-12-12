@@ -1407,22 +1407,22 @@ step('Stock du Coffre: an item of its own, bought with the Coffre’s money (no 
 });
 
 
-step('✨ Muse: the button at the bottom right for everyone whose role has it; a mechanic asks and the answer streams in; the owner too, on a computer', async () => {
+step('✨ Muse: the button (a phone: in the top bar; a computer: bottom right) for everyone whose role has it; a mechanic asks and the answer streams in; the owner too, on a computer', async () => {
   // Muse on for the team (as at release: SQL by the database's administrator, contract §16); the fake Muse answers
   // « Réponse à : <question> » in the shape of the real Meta stream (tests/stack/mocks.mjs)
   h.sql(`update public.settings set muse = muse || '{"on": true}'::jsonb where id = 1`);
   await fetch('http://127.0.0.1:8021/control/muse', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ clear: true }) });
   await fetch('http://127.0.0.1:8021/control?muse=ok&muse_ms=60');
   try {
-    // Saleh (mechanic), on an iPhone: the button sits above the tab bar, at the right
+    // Saleh (mechanic), on an iPhone: the button sits at the right end of the top bar (ERRATA 62: never over the screen)
     const { page, ctx } = await h.openW({ kind: 'phone' });
     await h.signIn(page, who.saleh.email, PW);
     const bubble = page.getByTestId('muse-bubble');
     await bubble.waitFor({ timeout: 15000 });
     const vp = page.viewportSize();
-    const bb = await bubble.boundingBox(), tb = await page.locator('.tabbar').boundingBox();
+    const bb = await bubble.boundingBox(), top = await page.locator('.topbar').boundingBox();
     assert.ok(bb.x + bb.width > vp.width - 40, 'at the right');
-    assert.ok(bb.y + bb.height <= tb.y, 'above the tab bar');
+    assert.ok(bb.y >= top.y && bb.y + bb.height <= top.y + top.height + 1, 'in the top bar');
     await h.clearMock();
     await bubble.click();
     await page.getByTestId('muse-panel').waitFor();

@@ -1,7 +1,8 @@
 /* ✨ Muse: the round button, the panel (a phone: full-screen sheet of glass; a computer: docked on the right, 420 px), the
    conversation and the box. Glass for the big panel only (docs/DESIGN.md); 48 px touch targets on a phone. */
 
-/* the round button, bottom right (above the tab bar on a phone) */
+/* the round button: a computer, bottom right in its lane (ERRATA 58); a phone, at the right end of the top bar (ERRATA 62,
+   `.in-bar`: a floating button over a 390 px screen sat on a pill, a switch or a field at every scroll) */
 .muse-bubble { position: fixed; z-index: 50; right: max(16px, env(safe-area-inset-right)); bottom: calc(92px + env(safe-area-inset-bottom));
   width: 52px; height: 52px; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: pointer; color: var(--on-accent);
   background: radial-gradient(120% 140% at 30% 0%, rgba(255,255,255,0.24), transparent 55%), linear-gradient(180deg, var(--accent), color-mix(in srgb, var(--accent) 78%, #000));
@@ -14,6 +15,11 @@
 .muse-count { position: absolute; top: -4px; right: -4px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; display: grid; place-items: center;
   background: var(--bad, #d3000e); color: #fff; font-size: 13px; font-weight: 560; font-variant-numeric: tabular-nums; box-shadow: 0 0 0 2px var(--solid); }
 .app-wide .muse-bubble { right: 24px; bottom: 24px; }
+.topbar-muse { display: flex; flex: none; }
+.topbar-muse:empty { display: none; }
+.muse-bubble.in-bar { position: relative; z-index: auto; right: auto; bottom: auto; width: 44px; height: 44px; margin: -4px 0;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--chrome, #c4c8cd) 55%, transparent), 0 6px 16px -8px rgba(0,0,0,0.45); }
+.muse-bubble.in-bar .muse-count { top: -6px; right: -6px; }
 
 /* the panel */
 .muse-panel { position: fixed; z-index: 50; display: flex; flex-direction: column; overflow: hidden; color: var(--ink); }
@@ -107,16 +113,13 @@ button.muse-log-row { cursor: pointer; }
 .muse-scrim { position: fixed; inset: 0; z-index: 49; background: rgba(10, 12, 16, 0.32); cursor: pointer; }
 @media (prefers-reduced-transparency: no-preference) { .muse-scrim { backdrop-filter: blur(1px); } }
 
-/* the end of each screen stays clear of the round button; a computer with the panel docked makes room for it */
-html.has-muse .page { padding-bottom: calc(160px + env(safe-area-inset-bottom)); }
+/* a computer: the end of each screen stays clear of the round button (a phone's ✨ is in the top bar, ERRATA 62: its
+   screens keep their own end, above the tab bar) */
 @media (min-width: 960px) { html.has-muse .page { padding-bottom: 96px; } }
 /* a computer: every screen keeps a lane on its right for the round button, so it never sits on a control, a switch, a
    pill or the settings' « Enregistrer » whatever the scroll (ERRATA 58); docked, the panel is the button and #main makes
    room for it (below) */
 @media (min-width: 960px) { html.has-muse:not(.muse-docked) .app-wide .page { padding-right: 96px; } }
-/* a phone: the screens' bars stuck at the bottom (« Réserver », the settings' « Enregistrer ») keep their buttons clear of
-   ✨ (review-app F7; a computer's booking bar already leaves it room: .book-bar.is-wide) */
-@media (max-width: 959px) { html.has-muse .book-bar, html.has-muse .settings-savebar { padding-right: 64px; } }
 /* ———— a computer from 1 280 px: the page makes room beside the docked panel (fix2 B, §3.3 « the screen beside it
    usable »; errata 14: under 1 280 px the panel goes OVER the page instead, `.muse-scrim`) ————
    Nothing of the screen sits under the panel, its sticky bars (« Réserver », « Enregistrer ») included. From 1 680 px

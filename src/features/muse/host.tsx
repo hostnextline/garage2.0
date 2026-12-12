@@ -16,8 +16,12 @@
    « Muse a ouvert : … · Revenir à Muse » is in the page's own flow (MuseBack, among the shell's banners): it never covers
    a control of the screen it opened; it goes with ✕, « Revenir à Muse », or another screen.
    - A phone: a full-screen sheet with its own step in the history (the back button closes it). When Muse opens a screen
-     (or a card's « Modifier » does), the sheet folds and a banner says « Muse a ouvert : … » with « Revenir à Muse ». */
-import type { ComponentType } from 'preact';
+     (or a card's « Modifier » does), the sheet folds and a banner says « Muse a ouvert : … » with « Revenir à Muse ».
+     ✨ itself sits at the right end of the phone's top bar (ERRATA 62: a floating button over a 390 px screen covered a
+     pill, a switch, a field at every scroll; the top bar is on every screen and holds nothing at its right): the same
+     button, icon, label, dot and count, drawn into the bar's slot (`museSlot`, a root of its own: the bar is the frame's,
+     this code comes later). A computer keeps the round button floating in its lane (ERRATA 58). */
+import { render, type ComponentChildren, type ComponentType } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Sparkles } from 'lucide-preact';
 import { t } from '../../lib/i18n';
@@ -25,7 +29,7 @@ import { wide, dockWide, dockRoom } from '../../platform/media';
 import { route } from '../../platform/router';
 import { openLayer } from '../../platform/history';
 import { onEscape } from '../../platform/escape';
-import { museOpen, setMuseOpen, museState, museFolded, museBack } from '../../services/bubbles';
+import { museOpen, setMuseOpen, museState, museFolded, museBack, museSlot } from '../../services/bubbles';
 import { busy, unseen, waiting, opened } from './session';
 import './muse.css';
 
@@ -95,21 +99,38 @@ export function MuseHost() {
     if (back && Date.now() - back.at > SETTLE_MS) setBack(null);
   }, [path]);
 
-  if (!shown) return null;
-  const n = waiting.value;
+  // a phone: ✨ in the top bar's slot (ERRATA 62); a computer (or no top bar): the floating round button in its lane
+  const slot = !wide.value ? museSlot.value : null;
+  if (!shown) return <InSlot into={slot} />;
   return (
     <>
       {over && <div class="muse-scrim" onClick={close} aria-hidden="true" data-testid="muse-scrim" />}
       {open && Panel && <Panel docked={docked || over} onClose={close} />}
-      {!open && (
-        <button type="button" class={`muse-bubble${busy.value ? ' is-working' : ''}`} onClick={() => setMuseOpen(true)} aria-expanded={false}
-          aria-label={n ? `${t('muse.open')}, ${t('muse.waiting', { n })}` : t('muse.open')} title={t('muse.title')} data-testid="muse-bubble">
-          <Sparkles size={26} />
-          {n > 0
-            ? <span class="muse-count" data-testid="muse-count">{n > 9 ? '9+' : n}</span>
-            : unseen.value && <span class="muse-dot" data-testid="muse-dot" aria-hidden="true" />}
-        </button>
-      )}
+      {!open && !slot && <MuseButton />}
+      <InSlot into={slot}>{!open ? <MuseButton inBar /> : null}</InSlot>
     </>
   );
+}
+
+/** ✨: the dot when an answer finished while it was closed, the red number when cards wait (the same in the bar and floating) */
+function MuseButton(p: { inBar?: boolean }) {
+  const n = waiting.value;
+  return (
+    <button type="button" class={`muse-bubble${p.inBar ? ' in-bar' : ''}${busy.value ? ' is-working' : ''}`} onClick={() => setMuseOpen(true)} aria-expanded={false}
+      aria-label={n ? `${t('muse.open')}, ${t('muse.waiting', { n })}` : t('muse.open')} title={t('muse.title')} data-testid="muse-bubble">
+      <Sparkles size={p.inBar ? 22 : 26} />
+      {n > 0
+        ? <span class="muse-count" data-testid="muse-count">{n > 9 ? '9+' : n}</span>
+        : unseen.value && <span class="muse-dot" data-testid="muse-dot" aria-hidden="true" />}
+    </button>
+  );
+}
+
+/** draws its children into an element of the frame (the top bar's slot) as a root of its own, and empties it when they go
+    or the element changes (the bar is drawn again on a rotation to a phone width) */
+function InSlot(p: { into: HTMLElement | null; children?: ComponentChildren }) {
+  const into = p.into;
+  useLayoutEffect(() => { if (into) render(p.children ?? null, into); });
+  useLayoutEffect(() => () => { if (into) render(null, into); }, [into]);
+  return null;
 }
