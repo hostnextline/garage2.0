@@ -754,3 +754,37 @@ test('verify6 P6 (round 7, two nets): verify6\'s plausible forms — a small civ
     console.log('MUSE-PILOT verify6 P6', `#${form.id}`, JSON.stringify(texts), 'Meta calls', all.length, run.outcome, 'no leak');
   }
 });
+
+test('verify7 P7 (round 8, ERRATA 42–43): verify7\'s white-box texts and threads — a bare street then « le N », the street with one more word then « le 12 » alone, « su », « la rue c\'est », English markers, a town that is a street — never a LEAK in the pilot\'s call nor in its second read, but the accepted rare ones', async () => {
+  await pilotMode('on', { caps: { per_number_day: 3, per_day: 500, bookings_day: 6, booking_per_customer_days: 7 } });
+  // still read at unit level and accepted (rare / contrived, ERRATA 35, 46 d: tests/api/muse-privacy.test.mjs ACCEPTED7)
+  const ACCEPTED7 = ['w21', 'w26', 'w27', 'w30', 'w34', 'w36', 'w38'];
+  const V7 = JSON.parse(readFileSync(new URL('../fixtures/privacy-forms.json', import.meta.url))).v7.forms.filter((f) => f.place === 'ghl');
+  assert.ok(V7.length >= 25, String(V7.length));
+  const leaky = [];
+  for (const form of V7) {
+    const texts = form.msgs ?? [form.in];
+    await clearLog();
+    const c = await customer('Adresse7');
+    // a thread: the first texts already in GoHighLevel's thread, the last one wakes the pilot (its call holds them all)
+    for (const t of texts.slice(0, -1)) await reply(c.phone, t);
+    await queue({ text: 'Bonjour, nous avons de la place jeudi.' });
+    const run = await ended(await texted(c.phone, texts[texts.length - 1]));
+    const all = (await log()).filter((l) => l.svc === 'meta');
+    assert.ok(all.some((l) => !l.check), `the pilot called its model (${form.id}): ${JSON.stringify([run.outcome, run.reason])}`);
+    for (const l of all) {
+      const body = JSON.stringify(l.body).replace(/\\+n/g, '\n').replace(/\\+"/g, '"');
+      const pieces = [...body.matchAll(/\] (?:Client|Customer) : ([^\n]*)/g), ...body.matchAll(/"dernier_texto_du_client":"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1]);
+      assert.ok(pieces.length > 0, `${l.check ? 'second read' : 'pilot call'}: the customer's words are in it (${form.id})`);
+      // ONE body: the customer's texts it holds, together
+      const r = leakOf(form, pieces.join('\n'));
+      if (r.leak) {
+        leaky.push(form.id);
+        console.log('MUSE-PILOT verify7 P7 LEAK', form.id, form.real, l.check ? 'second read' : 'pilot call', JSON.stringify(texts), '→', JSON.stringify(pieces), r.why.join(', '));
+        assert.ok(ACCEPTED7.includes(form.id) && form.real !== 'plausible', `${l.check ? 'second read' : 'pilot call'} ${form.id}: ${JSON.stringify(texts)} → ${JSON.stringify(pieces)} ${r.why.join(', ')}`);
+      }
+    }
+    console.log('MUSE-PILOT verify7 P7', form.id, form.real, JSON.stringify(texts), 'Meta calls', all.length, run.outcome, leaky.includes(form.id) ? 'accepted residual' : 'no leak');
+  }
+  console.log('MUSE-PILOT verify7 P7: forms', V7.length, 'leaky (accepted)', JSON.stringify([...new Set(leaky)]));
+});

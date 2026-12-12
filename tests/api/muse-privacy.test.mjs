@@ -377,3 +377,98 @@ test('verify6\'s 60 forms in the six places, EACH form in its own record (a form
   assert.deepEqual(v.filter((r) => r.leak && V6.forms.find((f) => f.id === r.id).real === 'plausible').map((r) => r.id), []);
 });
 
+
+/* ———— verify7's 40 white-box forms (privacy-forms.json `v7`; fix8, round 8: ERRATA 42, 43) ————
+   A rule of round 8 reads a WHOLE text (ERRATA 42 P2: a text that is ONLY « le 12 »; ERRATA 36 g: a text that is only a
+   name): a marker « (tN) » written into the words would change what they are. So each form goes in its own record and its
+   own place WITHOUT any marker, ONE ask per form and place (verify7's way), and the form's words are found by place: the
+   tool's result, or the conversation's lines. ghl = GoHighLevel's thread, the same texts as `incoming_texts` of one sender
+   (removed after), and the « Conversation » draft; note = a customer's notes; job = a job's notes; web = a web job's
+   problem. */
+const V7 = V3.v7;
+/** what still leaks at unit level and is accepted (ERRATA 35, 41, 46 d: rare / contrived, for the lead): w21 the street 5
+    words after a bare day, w26 / w27 a deny-list street in lower case, w30 an English type in lower case, w34 an
+    abbreviation (« ste-cath »), w36 a name glued to its civic (« Fleury12 »), w38 a street in Arabic letters, w39 « ma civic
+    2012 grise » (ERRATA 26 a as ruled) */
+const ACCEPTED7 = ['w21', 'w26', 'w27', 'w30', 'w34', 'w36', 'w38', 'w39'];
+/** the person's brakes (30 questions an hour) and the leases, reset before each ask: one ask per form and place */
+async function unbrake() {
+  await q(`delete from public.rate_limits where key like 'muse:%'`);
+  await q(`delete from public.muse_leases where key like 'q:%' or key like 'draft:%' or key like 'chat:%'`);
+}
+/** the words of the bodies Meta got that hold a form's words: each tool's result, each conversation line of a customer;
+    `sender`: `incoming` lists the week's texts of EVERY sender (the other tests' too): only this form's */
+async function bodyPieces(sender) {
+  const out = [];
+  for (const l of (await log()).filter((x) => x.svc === 'meta')) {
+    for (const m of l.body.messages ?? []) {
+      if (m.role === 'tool' && sender) {
+        let r = null;
+        try { r = JSON.parse(String(m.content)); } catch { /* not this tool */ }
+        if (r && Array.isArray(r.texts_week)) { out.push(...r.texts_week.filter((t) => t.name === sender).map((t) => String(t.body))); continue; }
+      }
+      // (the server's own moments and ids are no customer's words: « 2026-12-12T01:59:08Z » holds a « 12 » that is no civic)
+      if (m.role === 'tool') out.push(unjson(String(m.content)).replace(/\d{4}-\d{2}-\d{2}(?:[T ][\d:.]+(?:Z|[+-]\d{2}(?::?\d{2})?)?)?/g, '‹date›').replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '‹id›'));
+      if (m.role === 'user') for (const x of unjson(String(m.content)).matchAll(/\] (?:Client|Customer) : ([^\n]*)/g)) out.push(x[1]);
+    }
+  }
+  return out;
+}
+async function askBare(tools, where, sender) {
+  await unbrake();
+  await clearLog();
+  await queue([{ tools }, { text: 'Voilà.' }]);
+  const r = await ask('résume-moi tout ça', owner.jwt, where);
+  assert.equal(r.status, 200, JSON.stringify(r.refusal ?? ''));
+  return bodyPieces(sender);
+}
+/** the form reached Meta: one of its words that no layer hides, or a word of the scrub, is in the pieces */
+function reached(f, pieces) {
+  const all = foldW(pieces.join('\n'));
+  const words = foldW(textsOf(f).join(' ')).split(/[^\p{L}]+/u).filter((w) => w.length >= 3 && w !== foldW(f.street));
+  return words.some((w) => all.includes(w)) || /\[(?:rue|n°|adresse)\]/.test(all);
+}
+
+test('verify7\'s 40 white-box forms, each in its own record and place, NO marker, one ask each: 0 plausible LEAK, the rest but the accepted closed (ERRATA 42, 43, 46)', async () => {
+  const host = await customer('Hôte', 'Sept');
+  const day = await newDay();
+  const results = [];
+  for (const f of V7.forms) {
+    const places = {};
+    if (f.place === 'note') {
+      const c = await customer('Note', `Sept${f.id.slice(1)}`, { notes: textsOf(f).join('\n') });
+      places.note = await askBare([{ name: 'customer', arguments: { customer_id: c.id } }], { path: `#/customer/${c.id}`, customer_id: c.id });
+    } else if (f.place === 'job' || f.place === 'web') {
+      const id = randomUUID(), web = f.place === 'web';
+      await q(`insert into public.jobs (id, customer_id, day, block, truck_id, status, duration_min, notes, problem, source, lat, lng, created_by)
+        values ($1, $2, $3, 'am', $4, 'booked', 30, $5, $6, $7, 45.52, -73.60, $8)`, [id, host.id, day, truck, web ? null : textsOf(f).join('\n'), web ? textsOf(f).join('\n') : null, web ? 'web' : 'phone', owner.id]);
+      places[f.place] = await askBare([{ name: 'job', arguments: { job_id: id } }], { path: `#/job/${id}`, job_id: id });
+    } else {
+      const c = await customer('Texte', `Sept${f.id.slice(1)}`);
+      for (const t of textsOf(f)) await reply(c.phone, t);
+      places.ghl = await askBare([{ name: 'texts', arguments: { customer_id: c.id } }], { path: `#/customer/${c.id}`, customer_id: c.id });
+      const t0 = Date.now(), ids = [];
+      for (const [i, t] of textsOf(f).entries()) {
+        ids.push((await q(`insert into public.incoming_texts (phone, name, body, at) values ($1, $2, $3, $4) returning id`, [`+1${digitsOf(c.phone)}`, `Texte Sept${f.id.slice(1)}`, t, new Date(t0 - (textsOf(f).length - i) * 1000).toISOString()]))[0].id);
+      }
+      places.incoming = await askBare([{ name: 'incoming', arguments: {} }], { path: `#/customer/${c.id}`, customer_id: c.id }, `Texte Sept${f.id.slice(1)}`);
+      await q(`delete from public.incoming_texts where id = any($1)`, [ids]);
+      await unbrake();
+      await clearLog();
+      await queue([{ text: 'Bonjour, nous avons jeudi après-midi. Ça vous va ?' }]);
+      const d = await draft(owner.jwt, { phone: c.phone });
+      assert.equal(d.status, 'draft', JSON.stringify(d));
+      places.draft = await bodyPieces();
+    }
+    for (const [place, pieces] of Object.entries(places)) {
+      const r = leakOf(f, pieces.join('\n'));
+      results.push({ id: f.id, real: f.real, place, reached: reached(f, pieces), leak: r.leak, why: r.why, ...(r.leak ? { meta: pieces.join('⏎').replace(/\n/g, '⏎').slice(0, 700) } : {}) });
+    }
+  }
+  const leaky = [...new Set(results.filter((r) => r.leak).map((r) => r.id))];
+  for (const r of results.filter((x) => x.leak)) console.log('MUSE-PRIVACY verify7 LEAK', JSON.stringify(r));
+  console.log(`MUSE-PRIVACY verify7 forms: ${V7.forms.length} forms, ${results.length} places, missing ${JSON.stringify(results.filter((r) => !r.reached).map((r) => `${r.id}:${r.place}`))}, leaky ${JSON.stringify(leaky)} (no marker, one ask each)`);
+  assert.deepEqual(results.filter((r) => !r.reached).map((r) => `${r.id}:${r.place}`), [], 'every form reached Meta in every place');
+  assert.deepEqual(results.filter((r) => r.leak && r.real === 'plausible').map((r) => `${r.id}:${r.place}`), [], 'a plausible form leaked');
+  assert.deepEqual(leaky.filter((id) => !ACCEPTED7.includes(id)), [], 'a civic with its street, a unit with its street, a full postal code or a full phone number reached Meta');
+});
