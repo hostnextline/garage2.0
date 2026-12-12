@@ -110,6 +110,10 @@ button.muse-log-row { cursor: pointer; }
 /* the end of each screen stays clear of the round button; a computer with the panel docked makes room for it */
 html.has-muse .page { padding-bottom: calc(160px + env(safe-area-inset-bottom)); }
 @media (min-width: 960px) { html.has-muse .page { padding-bottom: 96px; } }
+/* a computer: every screen keeps a lane on its right for the round button, so it never sits on a control, a switch, a
+   pill or the settings' « Enregistrer » whatever the scroll (ERRATA 58); docked, the panel is the button and #main makes
+   room for it (below) */
+@media (min-width: 960px) { html.has-muse:not(.muse-docked) .app-wide .page { padding-right: 96px; } }
 /* a phone: the screens' bars stuck at the bottom (« Réserver », the settings' « Enregistrer ») keep their buttons clear of
    ✨ (review-app F7; a computer's booking bar already leaves it room: .book-bar.is-wide) */
 @media (max-width: 959px) { html.has-muse .book-bar, html.has-muse .settings-savebar { padding-right: 64px; } }
