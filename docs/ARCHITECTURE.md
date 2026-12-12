@@ -490,7 +490,7 @@ without a tap: a change is a card, « Confirmer » runs it.
 |---|---|---|
 | `ask` (SSE), `stop` | `loop.ts` | the checks in order (who, Muse on and the role, the question ≤ 4000, ≤ 3 JPEG photos, brakes, the month's budget, one question at a time: lease `q:<staff>`), then ≤ 8 rounds with Meta (Chat Completions, `MUSE_BASE`, `MUSE_KEY`), tools 4 at a time, the limits (24 calls, 120 000 characters, 5 proposals, 0.50 $ US, 140 s → `cut`), « Arrêter » = `stop_at` read every 2 s |
 | `thread`, `log`, `actions`, `usage` | `history.ts` | the person's own conversation (last 20, cards drawn again); the owner's « Questions de l'équipe » (100 a page, the admin's `private` rows to him only); the month's spend |
-| `confirm`, `pick`, `revise`, `cancel`, `undo`, `proposal` | `actions.ts` | the cards' buttons: claim once (`muse_claim`), re-check the switches and the gates, the basis, then each step with its own op `opOf(proposal, step)` (UUID v5, `ops.ts`), as the person with the audit headers (`db.ts`: `x-his-via: muse`, `x-his-muse-action`) |
+| `confirm`, `pick`, `revise`, `cancel`, `undo`, `proposal`, `card` | `actions.ts` | the cards' buttons: claim once (`muse_claim`), re-check the switches and the gates, the basis, then each step with its own op `opOf(proposal, step)` (UUID v5, `ops.ts`), as the person with the audit headers (`db.ts`: `x-his-via: muse`, `x-his-muse-action`); `card` (ERRATA 72 d) reads a proposal's card as it is now, nothing written |
 | `chat_draft` (+ `hold`), `chat_sent`, `chat_ignore`, `pilot_pause` | `chat/draft.ts` | a reply drafted when a person OPENS a customer's conversation (`chat/profile.ts`: the least-privilege profile; `chat/lint.ts`; `chat/who.ts`: « C'est qui ? ») |
 | `auto`, `pilot` | `pilot/run.ts` | the autopilot (built, OFF): woken by `ring` with the text's id and an HMAC (`MUSE_AUTO_SECRET`), signs in as « Muse (auto) » (`pilot/bot.ts`: a kept token that no longer works — the account made again — is dropped and the pilot signs in again in the same run, errata 17), « Essai » first; `pilot/caps.ts` (hand-off words, hours, caps, time), `pilot/check.ts` (the second read), `pilot/push.ts` |
 | `requests`, `request_note` | `tools/admin/requests.ts` | « Demandes de changement » (the admin only) |
@@ -937,6 +937,52 @@ cut), no-break spaces in « Écran : … » and the guillemets of the Requests i
 values in words (`said(v, lang, path)`: blocks « 8 h – 12 h », the detour « 30 % », « Élevé », day names, « Note au
 dossier », « 4,5 »), the lint takes « environ 45 minutes » (a length) as no number to flag; (71) (g)'s landmark phrase also
 takes ERRATA 49's list and « parc X » (above).
+
+Round 12 (ERRATA 72–77, after verify11 and the third shoot `muse/pictures/final3/`; before / after pictures
+`muse/reports/fix12-proofs/compare.html`). (72) ONE live booking card per conversation, never a double booking (verify11:
+after a change of mind, the old Thursday card came back with « Réserver » once Friday was booked). (a) `supersede`
+(actions.ts): a booking card made for a conversation (`bookingOf`, the window's `pick`) sets this person's other live
+(`draft` / `proposed`) cards of that customer — a number with no file: of that number — `cancelled` with `error =
+'replaced'`; (b) `lastMoments` (chat/draft.ts) gives back only this person's NEWEST row of the conversation, and only while
+nothing of the conversation was booked (`done` / `running`, any person, the pilot) after it was made — the « Merci » after a
+booking carries no card, while the waiting card still comes back with « Oui parfait » (ERRATA 63); (c) `muse_claim`
+(plpgsql since round 12) takes an advisory lock per customer (no file: per number) for the booking kinds (`booking`,
+`chat_booking`, `auto_booking`) and sets a card `refused` / `superseded` (« Ce client vient d’être réservé par une carte plus
+récente. ») when another booking card of that customer was confirmed after this one was made — not when both name a car
+and not the same one, not when one answer proposed both; a card made after the booking (a second car) is taken as any
+other; once a booking is done, the other live booking cards of that customer made before it end `cancelled` / `booked`
+(another person's, the pilot's moments); (d) every card says why it ended (`ProposalBase.ended`: `replaced` « Remplacée par
+une carte plus récente », `booked` « Ce client vient d’être réservé par une autre carte »), is drawn greyed (`.muse-cv-ended`,
+its state line readable), and a card still waiting on a screen reads its state again (`{action:'card'}`, `readCard`) when
+another card arrives on this phone, when the app comes back on screen, and every minute (`RECHECK_MS`; 3 s quiet between
+two reads). The same class elsewhere (the hunt): in Muse's panel a card of a LATER question replaces this person's waiting
+card about the same thing — a move or a cancel of one job (one group), a job's fields, « marqué averti », a customer's
+walk-in, a day's order, a customer's booking with the same car or none named; one answer may hold two on purpose (two jobs
+moved, two cars booked). A panel card never replaces a conversation's card (both may wait; only one books, the other ends
+`booked`). Not changed: two payment cards (their basis already refuses a second tap: « La facture a changé
+entre-temps »), two texts, two notes. Tests: API `tests/api/muse-cards.test.mjs` (verify11's v11-63 C and G kept as written,
+then (a)–(d) and the hunt), `muse-pilot` « a pilot run and a person on the same conversation », DB `tests/db/muse.test.mjs`
+« ERRATA 72 (c) » (two real connections at the same instant), unit `cards-round12.test.tsx`. (73) the reading glass's level
+is ONE token, `--glass-read-level` (0.99, unchanged) in tokens.css's `:root`; every theme's `--glass-read` is its own colour
+with that level (`src/ui/glassLevel.test.ts`). (74) the maps: `drawnBox` grows a marker's box by what its computed
+`box-shadow` draws (rings, the soft shadow below), and a start's badge is pushed until what both draw is clear by ≥ 4 px,
+its own badge kept inside the map (the shortest push among 16 directions; `nudgeOff(…, { map, core })`); `arrangeLabels`
+never resets the push first (it takes the last push off what it measures: `data-nx` / `data-ny`) and a map caught
+mid-zoom (nothing measurable) is arranged again 200 ms later, 8 times at most;
+a label tries the four corners (`right-up`, `right-down`, `left-up`, `left-down`) after the four sides when every side meets
+a route line, and the START's name is not shown when every place meets one (a stop's name still takes a side); a small map
+(not `full`) takes whole zoom levels (`zoomSnap: 1`: no scaled tile, no hair between two tiles on « Sur la carte »). (75)
+a sheet keeps air under what is scrolled into view (`.sheet-body` `scroll-padding-block`), the move card's buttons:
+« Confirmer » the whole row, the two others side by side under it (`Actions lead`), the autopilot's mode fills its bar in
+three equal parts (`Seg` `seg-fill`). (76) every French string of Muse's four dictionaries has its no-break spaces (before
+« : », a narrow one before « ; ? ! », inside « », a number and its unit), the hour lists and a text's time never break, a
+request of today says « Aujourd’hui, 6 h 11 » (this year without the year, as the texts), the moment line's « · » has a
+no-break space before it (`SEP`) on the booking card AND « Places possibles » (the same line now), and the server's words a
+card shows (titles, lines, warnings, refusals, service names) get them at display (`frSpaces`: what was sent or kept never
+changes); verify11's W6 reader is the e2e step 16 of `muse.test.cjs` (20 Muse screens, phone and computer) and
+`src/shared/muse/round12-words.test.ts` (every dictionary string). (77) a phone under 360 px: the top bar's title in a few
+words (`shortName`: « H.I.S »), smaller tab labels and « + » so every label stays inside its tab, the red count on ✨ inside
+the screen (e2e step 17 of `muse.test.cjs` measures the three at 320 × 568).
 
 ## Server reference (read the migrations for the exact rules)
 
