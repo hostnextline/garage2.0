@@ -757,8 +757,9 @@ test('verify6 P6 (round 7, two nets): verify6\'s plausible forms — a small civ
 
 test('verify7 P7 (round 8, ERRATA 42–43): verify7\'s white-box texts and threads — a bare street then « le N », the street with one more word then « le 12 » alone, « su », « la rue c\'est », English markers, a town that is a street — never a LEAK in the pilot\'s call nor in its second read, but the accepted rare ones', async () => {
   await pilotMode('on', { caps: { per_number_day: 3, per_day: 500, bookings_day: 6, booking_per_customer_days: 7 } });
-  // still read at unit level and accepted (rare / contrived, ERRATA 35, 46 d: tests/api/muse-privacy.test.mjs ACCEPTED7)
-  const ACCEPTED7 = ['w21', 'w26', 'w27', 'w30', 'w34', 'w36', 'w38'];
+  // still read at unit level and accepted (rare / contrived, ERRATA 35, 46 d, 50: tests/api/muse-privacy.test.mjs ACCEPTED7;
+  // round 9: w21, w26 closed, w04 reopened by ERRATA 47's person word)
+  const ACCEPTED7 = ['w04', 'w27', 'w30', 'w34', 'w36', 'w38'];
   const V7 = JSON.parse(readFileSync(new URL('../fixtures/privacy-forms.json', import.meta.url))).v7.forms.filter((f) => f.place === 'ghl');
   assert.ok(V7.length >= 25, String(V7.length));
   const leaky = [];
@@ -787,4 +788,39 @@ test('verify7 P7 (round 8, ERRATA 42–43): verify7\'s white-box texts and threa
     console.log('MUSE-PILOT verify7 P7', form.id, form.real, JSON.stringify(texts), 'Meta calls', all.length, run.outcome, leaky.includes(form.id) ? 'accepted residual' : 'no leak');
   }
   console.log('MUSE-PILOT verify7 P7: forms', V7.length, 'leaky (accepted)', JSON.stringify([...new Set(leaky)]));
+});
+
+test('verify8 P8 and fix8 X8 (round 9, ERRATA 47–48): verify8\'s and fix8\'s white-box texts and threads — the street far from its small civic, a numbered street, the words that name a civic, a house word after a bare day, a name with polite words, « at 12 » alone — never a LEAK in the pilot\'s call nor in its second read, but the listed ones (v13 rare, v23 for the lead)', async () => {
+  await pilotMode('on', { caps: { per_number_day: 3, per_day: 500, bookings_day: 6, booking_per_customer_days: 7 } });
+  const FX = JSON.parse(readFileSync(new URL('../fixtures/privacy-forms.json', import.meta.url)));
+  const ACCEPTED8 = ['v13', 'v23'];
+  const forms = [...FX.v8.forms, ...FX.x8.forms].filter((f) => f.place === 'ghl');
+  assert.ok(forms.length >= 40, String(forms.length));
+  const leaky = [], handed = [];
+  for (const form of forms) {
+    const texts = form.msgs ?? [form.in];
+    await clearLog();
+    const c = await customer('Adresse8');
+    for (const t of texts.slice(0, -1)) await reply(c.phone, t);
+    await queue({ text: 'Bonjour, nous avons de la place jeudi.' });
+    const run = await ended(await texted(c.phone, texts[texts.length - 1]));
+    const all = (await log()).filter((l) => l.svc === 'meta');
+    // (a text the pilot hands to a person in code — another language, « appelez-moi » — reaches no model: nothing to read)
+    if (!all.length) { handed.push(`${form.id}:${run.outcome}`); console.log('MUSE-PILOT round 9 P8', form.id, form.real, JSON.stringify(texts), 'no Meta call', run.outcome); continue; }
+    assert.ok(all.some((l) => !l.check), `the pilot called its model (${form.id}): ${JSON.stringify([run.outcome, run.reason])}`);
+    for (const l of all) {
+      const body = JSON.stringify(l.body).replace(/\\+n/g, '\n').replace(/\\+"/g, '"');
+      const pieces = [...body.matchAll(/\] (?:Client|Customer) : ([^\n]*)/g), ...body.matchAll(/"dernier_texto_du_client":"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1]);
+      assert.ok(pieces.length > 0, `${l.check ? 'second read' : 'pilot call'}: the customer's words are in it (${form.id})`);
+      const r = leakOf(form, pieces.join('\n'));
+      if (r.leak) {
+        leaky.push(form.id);
+        console.log('MUSE-PILOT round 9 P8 LEAK', form.id, form.real, l.check ? 'second read' : 'pilot call', JSON.stringify(texts), '→', JSON.stringify(pieces), r.why.join(', '));
+        assert.ok(ACCEPTED8.includes(form.id), `${l.check ? 'second read' : 'pilot call'} ${form.id}: ${JSON.stringify(texts)} → ${JSON.stringify(pieces)} ${r.why.join(', ')}`);
+      }
+    }
+    console.log('MUSE-PILOT round 9 P8', form.id, form.real, JSON.stringify(texts), 'Meta calls', all.length, run.outcome, leaky.includes(form.id) ? 'listed residual' : 'no leak');
+  }
+  assert.ok(handed.length <= 3, `handed to a person before any model call: ${JSON.stringify(handed)}`);
+  console.log('MUSE-PILOT round 9 P8: forms', forms.length, 'leaky (listed)', JSON.stringify([...new Set(leaky)]), 'handed off in code', JSON.stringify(handed));
 });

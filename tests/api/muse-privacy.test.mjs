@@ -386,11 +386,17 @@ test('verify6\'s 60 forms in the six places, EACH form in its own record (a form
    (removed after), and the « Conversation » draft; note = a customer's notes; job = a job's notes; web = a web job's
    problem. */
 const V7 = V3.v7;
-/** what still leaks at unit level and is accepted (ERRATA 35, 41, 46 d: rare / contrived, for the lead): w21 the street 5
-    words after a bare day, w26 / w27 a deny-list street in lower case, w30 an English type in lower case, w34 an
-    abbreviation (« ste-cath »), w36 a name glued to its civic (« Fleury12 »), w38 a street in Arabic letters, w39 « ma civic
-    2012 grise » (ERRATA 26 a as ruled) */
-const ACCEPTED7 = ['w21', 'w26', 'w27', 'w30', 'w34', 'w36', 'w38', 'w39'];
+/** what still leaks at unit level and is accepted (ERRATA 35, 41, 46 d, 50: rare / contrived, listed in docs/ARCHITECTURE.md):
+    w04 « Client Garnier le 6 ou le 8 » (round 9: ERRATA 47's person word makes Garnier a person), w27 a deny-list street in
+    lower case, w30 an English type in lower case, w34 an abbreviation (« ste-cath »), w36 a name glued to its civic
+    (« Fleury12 »), w38 a street in Arabic letters, w39 « ma civic 2012 grise » (ERRATA 26 a as ruled); w21 and w26 are
+    closed by round 9 (ERRATA 47 R1, R2) */
+const ACCEPTED7 = ['w04', 'w27', 'w30', 'w34', 'w36', 'w38', 'w39'];
+/** verify8's 30 (`v8`) and fix8's 24 (`x8`) white-box forms (round 9, ERRATA 47–48): what still leaks at unit level — v13
+    « Wagner. White house. 7. » (rare, telegraphic) and v23 « Fleury en haut » / « le 12 avant midi svp » (PLAUSIBLE by
+    verify8's grade: a bare date by design, verify8's own prototype left it; FOR THE LEAD) */
+const ACCEPTED8 = ['v13', 'v23'];
+const KNOWN_PLAUSIBLE8 = ['v23'];
 /** the person's brakes (30 questions an hour) and the leases, reset before each ask: one ask per form and place */
 async function unbrake() {
   await q(`delete from public.rate_limits where key like 'muse:%'`);
@@ -429,14 +435,15 @@ function reached(f, pieces) {
   return words.some((w) => all.includes(w)) || /\[(?:rue|n°|adresse)\]/.test(all);
 }
 
-test('verify7\'s 40 white-box forms, each in its own record and place, NO marker, one ask each: 0 plausible LEAK, the rest but the accepted closed (ERRATA 42, 43, 46)', async () => {
-  const host = await customer('Hôte', 'Sept');
+/** each form in its own record and place, NO marker, one ask per form and place; the leaks it finds, by place */
+async function bareForms(label, word, forms) {
+  const host = await customer('Hôte', word);
   const day = await newDay();
   const results = [];
-  for (const f of V7.forms) {
+  for (const f of forms) {
     const places = {};
     if (f.place === 'note') {
-      const c = await customer('Note', `Sept${f.id.slice(1)}`, { notes: textsOf(f).join('\n') });
+      const c = await customer('Note', `${word}${f.id.slice(1)}`, { notes: textsOf(f).join('\n') });
       places.note = await askBare([{ name: 'customer', arguments: { customer_id: c.id } }], { path: `#/customer/${c.id}`, customer_id: c.id });
     } else if (f.place === 'job' || f.place === 'web') {
       const id = randomUUID(), web = f.place === 'web';
@@ -444,14 +451,14 @@ test('verify7\'s 40 white-box forms, each in its own record and place, NO marker
         values ($1, $2, $3, 'am', $4, 'booked', 30, $5, $6, $7, 45.52, -73.60, $8)`, [id, host.id, day, truck, web ? null : textsOf(f).join('\n'), web ? textsOf(f).join('\n') : null, web ? 'web' : 'phone', owner.id]);
       places[f.place] = await askBare([{ name: 'job', arguments: { job_id: id } }], { path: `#/job/${id}`, job_id: id });
     } else {
-      const c = await customer('Texte', `Sept${f.id.slice(1)}`);
+      const c = await customer('Texte', `${word}${f.id.slice(1)}`);
       for (const t of textsOf(f)) await reply(c.phone, t);
       places.ghl = await askBare([{ name: 'texts', arguments: { customer_id: c.id } }], { path: `#/customer/${c.id}`, customer_id: c.id });
       const t0 = Date.now(), ids = [];
       for (const [i, t] of textsOf(f).entries()) {
-        ids.push((await q(`insert into public.incoming_texts (phone, name, body, at) values ($1, $2, $3, $4) returning id`, [`+1${digitsOf(c.phone)}`, `Texte Sept${f.id.slice(1)}`, t, new Date(t0 - (textsOf(f).length - i) * 1000).toISOString()]))[0].id);
+        ids.push((await q(`insert into public.incoming_texts (phone, name, body, at) values ($1, $2, $3, $4) returning id`, [`+1${digitsOf(c.phone)}`, `Texte ${word}${f.id.slice(1)}`, t, new Date(t0 - (textsOf(f).length - i) * 1000).toISOString()]))[0].id);
       }
-      places.incoming = await askBare([{ name: 'incoming', arguments: {} }], { path: `#/customer/${c.id}`, customer_id: c.id }, `Texte Sept${f.id.slice(1)}`);
+      places.incoming = await askBare([{ name: 'incoming', arguments: {} }], { path: `#/customer/${c.id}`, customer_id: c.id }, `Texte ${word}${f.id.slice(1)}`);
       await q(`delete from public.incoming_texts where id = any($1)`, [ids]);
       await unbrake();
       await clearLog();
@@ -466,9 +473,21 @@ test('verify7\'s 40 white-box forms, each in its own record and place, NO marker
     }
   }
   const leaky = [...new Set(results.filter((r) => r.leak).map((r) => r.id))];
-  for (const r of results.filter((x) => x.leak)) console.log('MUSE-PRIVACY verify7 LEAK', JSON.stringify(r));
-  console.log(`MUSE-PRIVACY verify7 forms: ${V7.forms.length} forms, ${results.length} places, missing ${JSON.stringify(results.filter((r) => !r.reached).map((r) => `${r.id}:${r.place}`))}, leaky ${JSON.stringify(leaky)} (no marker, one ask each)`);
+  for (const r of results.filter((x) => x.leak)) console.log(`MUSE-PRIVACY ${label} LEAK`, JSON.stringify(r));
+  console.log(`MUSE-PRIVACY ${label} forms: ${forms.length} forms, ${results.length} places, missing ${JSON.stringify(results.filter((r) => !r.reached).map((r) => `${r.id}:${r.place}`))}, leaky ${JSON.stringify(leaky)} (no marker, one ask each)`);
   assert.deepEqual(results.filter((r) => !r.reached).map((r) => `${r.id}:${r.place}`), [], 'every form reached Meta in every place');
+  return { results, leaky };
+}
+
+test('verify7\'s 40 white-box forms, each in its own record and place, NO marker, one ask each: 0 plausible LEAK, the rest but the accepted closed (ERRATA 42, 43, 46, 47)', async () => {
+  const { results, leaky } = await bareForms('verify7', 'Sept', V7.forms);
   assert.deepEqual(results.filter((r) => r.leak && r.real === 'plausible').map((r) => `${r.id}:${r.place}`), [], 'a plausible form leaked');
   assert.deepEqual(leaky.filter((id) => !ACCEPTED7.includes(id)), [], 'a civic with its street, a unit with its street, a full postal code or a full phone number reached Meta');
+});
+
+test('verify8\'s 30 and fix8\'s 24 white-box forms (round 9, ERRATA 47–48), each in its own record and place, NO marker, one ask each: only the listed ones leak (v13 rare, v23 for the lead)', async () => {
+  const a = await bareForms('verify8', 'Huit', V3.v8.forms), b = await bareForms('fix8', 'Fixhuit', V3.x8.forms);
+  const results = [...a.results, ...b.results], leaky = [...a.leaky, ...b.leaky];
+  assert.deepEqual(results.filter((r) => r.leak && r.real === 'plausible' && !KNOWN_PLAUSIBLE8.includes(r.id)).map((r) => `${r.id}:${r.place}`), [], 'a plausible form leaked');
+  assert.deepEqual(leaky.filter((id) => !ACCEPTED8.includes(id)), [], 'a civic with its street, a unit with its street, a full postal code or a full phone number reached Meta');
 });
