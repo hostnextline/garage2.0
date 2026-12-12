@@ -81,3 +81,47 @@ describe('#/book?muse=ID (« Modifier » of Muse’s booking card)', () => {
     expect(q('stub-services')!.dataset.lines).toBe('');
   });
 });
+
+describe('ERRATA 85: the booking screen opened by « Modifier » of a card blocked by a coming appointment says it above « Réserver »', () => {
+  const NB = (x: string) => x.replace(/[\u00a0\u202f]/g, ' ').replace(/\u2060/g, '');
+  const SOON = addDays(today(), 3);
+  const fill = { ok: true, kind: 'chat_booking', args: { customer_id: 'c-1', vehicle_id: 'v-2', services: [{ service_id: 's-oil', qty: 1 }], moment: { day: DAY, block: 'pm' } } };
+  const coming = (o: Record<string, unknown> = {}) => upsertLocal('jobs', [{ id: 'j-9', number: 9, customer_id: 'c-1', vehicle_id: 'v-2', day: SOON, block: 'am', status: 'booked', truck_id: 'T1', duration_min: 45, ...o }], { force: true });
+  const dayFr = () => { const d = new Date(`${SOON}T12:00:00Z`); return `${['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'][d.getUTCDay()]} ${d.getUTCDate()} ${['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'][d.getUTCMonth()]}`; };
+  it('the same car: « Julie a déjà un rendez-vous {jour}, 8 h – 12 h. » in amber, above « Réserver »', async () => {
+    coming();
+    muse.proposalArgs.mockResolvedValue(fill);
+    await draw(`muse=${ID}`);
+    const line = q('book-coming');
+    expect(line, box.innerHTML.slice(0, 400)).not.toBeNull();
+    expect(line!.dataset.blocks).toBe('true');
+    expect(NB(line!.textContent!)).toBe(`Julie a déjà un rendez-vous ${dayFr()}, 8 h – 12 h.`);
+    // above the red button
+    const order = [...box.querySelectorAll('[data-testid="book-coming"], [data-testid="book-confirm"]')].map((e) => (e as HTMLElement).dataset.testid);
+    expect(order[0]).toBe('book-coming');
+    expect(order).toContain('book-confirm');
+  });
+  it('no car named on that appointment counts as the same car; a window of « Plages d’arrivée » says its hours', async () => {
+    coming({ vehicle_id: null, block: 'day', win_start: 600, win_end: 840, win_flex: false });
+    muse.proposalArgs.mockResolvedValue(fill);
+    await draw(`muse=${ID}`);
+    expect(NB(q('book-coming')!.textContent!)).toBe(`Julie a déjà un rendez-vous ${dayFr()}, 10 h – 14 h.`);
+  });
+  it('another named car: said with that car, not in amber', async () => {
+    coming({ vehicle_id: 'v-1' });
+    muse.proposalArgs.mockResolvedValue(fill);
+    await draw(`muse=${ID}`);
+    expect(q('book-coming')!.dataset.blocks).toBe('false');
+    expect(NB(q('book-coming')!.textContent!)).toBe(`Julie a déjà un rendez-vous ${dayFr()}, 8 h – 12 h (2019 Honda Civic).`);
+  });
+  it('nothing coming (a past one, a cancelled one): no line; the plain booking screen (no Muse card) is unchanged', async () => {
+    coming({ status: 'cancelled' });
+    muse.proposalArgs.mockResolvedValue(fill);
+    await draw(`muse=${ID}`);
+    expect(q('book-coming')).toBeNull();
+    act(() => render(null, box));
+    coming();
+    await draw('customer=c-1');
+    expect(q('book-coming')).toBeNull();
+  });
+});
