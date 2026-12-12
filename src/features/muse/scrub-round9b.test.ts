@@ -52,3 +52,39 @@ describe('ERRATA 51: rule (g) also accepts a floor beside the name (en haut, en 
     }
   });
 });
+
+describe('ERRATA 52: a lower-case « est » after a name is the direction only before the end of the text, a sign, a number, a unit word, a town or a street type; otherwise it is the verb and the name stays', () => {
+  it('the verb: the name stays (« Julie est en retard », « Tremblay est passé hier »)', () => {
+    for (const s of ['Julie est en retard', 'Tremblay est passé hier', 'Martin est là', 'Gagnon est en route', 'Roy est au garage ce matin', 'Sherbrooke est en retard']) {
+      expect(scrubText(s), s).toBe(s);
+    }
+  });
+  it('the names probe « X est en retard » keeps every name, first names and surnames', () => {
+    for (const w of ['Julie', 'Martin', 'Marc', 'Pierre', 'Sylvie', 'Tremblay', 'Gagnon', 'Roy', 'Bouchard', 'Gauthier', 'Morin', 'Lavoie', 'Fortin']) {
+      expect(scrubText(`${w} est en retard`), w).toBe(`${w} est en retard`);
+    }
+  });
+  it('the direction: before the end, a sign, a line break, a number, a unit word, a town or a street type the street is still hidden (« fleury est, le 12 », « Sherbrooke est »)', () => {
+    for (const [s, out] of [['fleury est, le 12', `${R}, le 12`], ['Sherbrooke est', R], ['Fleury est', R], ['fleury est', R], ['Masson est :)', `${R} :)`],
+      ['Beaubien est (en haut)', `${R} (en haut)`], ['Fleury est Montréal', `${R} Montréal`], ['Fleury est\nle 12', `${R}\nle 12`]] as const) {
+      expect(scrubText(s), s).toBe(out);
+    }
+    for (const s of ['Fleury est 12', 'Fleury est app 4', 'Fleury est boulevard', 'je reste sur Fleury est en face du parc']) expect(scrubText(s), s).toContain(R);
+  });
+  it('« a number » is read as (f) reads a civic: bare or right after « le / au / no / n° / numéro » (a town that is a street has no (f): « Sherbrooke est le 14 » would leak by both nets); a month after it is a date', () => {
+    for (const [s, out] of [['Sherbrooke est le 14', `${R} le 14`], ['Sherbrooke est le 14 avec le balcon', `${R} le [n°] avec le balcon`], ['Laval est au 12', `${R} au [n°]`],
+      ['sherbrooke est numéro 9', `${R} numéro 9`]] as const) {
+      expect(scrubText(s), s).toBe(out);
+    }
+    expect(scrubText('Sherbrooke est le 14 décembre')).toBe('Sherbrooke est le 14 décembre');
+  });
+  it('capitalised « Est » / « EST » and « ouest / nord / sud » are unchanged', () => {
+    for (const [s, out] of [['Fleury Est en retard', `${R} en retard`], ['Fleury EST, le 12', `${R}, le 12`], ['Fleury ouest en face', `${R} en face`],
+      ['Jarry nord près du parc', `${R} près du parc`]] as const) {
+      expect(scrubText(s), s).toBe(out);
+    }
+  });
+  it('rule (g) is unchanged: a text that is only a name, « est » and a floor still hides the name (« Fleury est en haut », ERRATA 51)', () => {
+    expect(scrubText('Fleury est en haut')).toBe(`${R} est en haut`);
+  });
+});

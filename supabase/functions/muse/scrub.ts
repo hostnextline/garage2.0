@@ -1396,7 +1396,8 @@ function nearName(words: readonly string[]): boolean {
        coin de / au bout de / en face de / près de / proche de / à côté de / derrière », « j'habite / je reste / I live on|at
        / my address is / adresse / mon adresse c'est »;
    (d) a name of the region's list then « est / ouest / nord / sud / east / west / north / south » (« est » ending its
-       clause: « … est loin » is the verb);
+       clause: « … est loin » is the verb; round 9b: a lower-case « est » only before the end, a sign, a number, a unit
+       word, a town or a street type, ERRATA 52);
    (e) two names of the list joined by « coin / angle / intersection / & / / » (a corner), or « coin / angle /
        intersection » + a name « et » a name;
    (f) a name of the list or a near-match, then within 3 words « # / no / n° / numéro / le / au » and a number of 1 or 2
@@ -1415,7 +1416,10 @@ function nearName(words: readonly string[]): boolean {
    landmark is never a mention (`LANDMARKS`; « near the park »: `landmarkWord`).
    Round 9b (ERRATA 51, the last privacy change): (g) also allows a floor beside the name (« Fleury en haut », « Masson en
    bas », « Garnier au 2e », « au sous-sol », « upstairs / downstairs »: `floorAt`; verify8 v23 closed; « Martin en haut »
-   becomes « [rue] en haut »: accepted).
+   becomes « [rue] en haut »: accepted). ERRATA 52: in (d), a lower-case « est » after a name is the direction only before
+   the end of the text, a sign, a number (bare or after « le / au / no / numéro »), a unit word, a town or a street type;
+   otherwise it is the verb and the name stays (« Julie est en retard », « Tremblay est passé hier »: `estDirection`);
+   « Est », « EST », « ouest / nord / sud » unchanged.
    A deny-list name (make, model, brand, colour, common word: `DENY`) becomes « [rue] » only under (a), (b), or (c) and (f)
    written with a capital (« sur Wagner », « Wagner #12 »; never « sur wagner », « 12 golf »). A name right after a title
    (« Mme Fleury », « M. Garnier ») is a person's. A person's name field (`names`: a customer's or a member's name) reads
@@ -1522,10 +1526,24 @@ function nameAt(x: Text, k: number): Street | null {
   if (s.near && TOWNS.has(runText(x, s.k, s.end))) return null;
   return words.length === 1 && !s.deny && PLACE_WORDS.has(words[0]) ? { ...s, deny: 'other' } : s;
 }
+/** the « est » at token d, after a name, is the direction, not the verb (ERRATA 52, round 9b): a lower-case « est » only when
+    what follows it is the end of the text, a sign (a comma, a line break, « . ! ? ( : » or an emoji: `ENDS`), a number, a
+    unit word, a town or a street type (« fleury est, le 12 », « Sherbrooke est », « Fleury est 12 », « Fleury est app 4 »,
+    « Fleury est Montréal »); otherwise it is the verb and the name stays (« Julie est en retard », « Tremblay est passé
+    hier », « Martin est là »). A capitalised « Est » / « EST » is read as before (the end of its clause, or a small word
+    after it); « ouest / nord / sud » are never a verb. « A number » is read as (f) reads a civic: bare, or a number of 1 or 2
+    digits right after « le / au / no / n° / numéro » (`F_MARK`), not a day before its month (fix9b's reading, for the lead:
+    a town that is also a street has no (f), so « Sherbrooke est le 14 » would leak by both nets) */
+function estDirection(x: Text, d: number): boolean {
+  const g = gap(x, d), n = x.T[d + 1]?.w ?? '';
+  if (x.T[d].up) return ENDS.has(g) || STOP.has(n);
+  const civic = F_MARK.has(n) && gap(x, d + 1) !== 'join' && /^\d{1,2}$/.test(x.T[d + 2]?.w ?? '') && !(gap(x, d + 2) === 'space' && MONTHS.has(x.T[d + 3]?.w ?? ''));
+  return ENDS.has(g) || /^\d/.test(n) || civic || UNIT_BEFORE.has(n) || UNIT_WORDS.has(n) || TOWNS.has(n) || FR_TYPE.has(n) || EN_TYPE.has(n);
+}
 /** where a name of the list ends, with its direction (« Fleury est » at the end of a clause, « Jean-Talon ouest ») */
 function withDirection(x: Text, end: number): number {
   const d = end + 1;
-  if (gap(x, end) === 'space' && isDirection(x, d) && (x.T[d].w !== 'est' || ENDS.has(gap(x, d)) || STOP.has(x.T[d + 1]?.w ?? ''))) return d;
+  if (gap(x, end) === 'space' && isDirection(x, d) && (x.T[d].w !== 'est' || estDirection(x, d))) return d;
   return end;
 }
 /** a street type at k and the end of its name (ERRATA 36 a), or -1: « rue des Érables », « boul. Saint-Laurent », « Elm
