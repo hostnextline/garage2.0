@@ -29,7 +29,9 @@
 .conv-win { position: fixed; z-index: 50; left: 8px; right: 8px; bottom: calc(152px + env(safe-area-inset-bottom));
   height: calc(100dvh - 224px - env(safe-area-inset-bottom) - env(safe-area-inset-top));
   display: flex; flex-direction: column; border-radius: var(--r-lg, 18px); overflow: hidden; border: 1px solid var(--glass-line, var(--line)); box-shadow: 0 18px 50px rgba(0,0,0,0.35); }
-.app-wide .conv-win { left: auto; right: 24px; bottom: 92px; width: min(340px, calc(100vw - 48px)); height: min(460px, calc(100dvh - 120px)); }
+/* a computer: room for the thread (ERRATA 67: at 460 px the draft's box hid half of « Voir la carte »; the tall cards open
+   in a sheet) */
+.app-wide .conv-win { left: auto; right: 24px; bottom: 92px; width: min(380px, calc(100vw - 48px)); height: min(620px, calc(100dvh - 116px)); }
 /* ✨ Muse docked on a computer (its 420 px panel on the right, html.muse-docked): the window, the heads and the peek stay
    usable, left of it (contract §3.3; errata 5) */
 html.muse-docked .app-wide .conv-win { right: 444px; }

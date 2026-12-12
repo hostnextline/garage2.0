@@ -21,7 +21,6 @@ import { navigate } from '../../../platform/router';
 import { me } from '../../../data/auth';
 import { settings } from '../../../data/select';
 import { museState } from '../../../services/bubbles';
-import { wide } from '../../../platform/media';
 import { Button, Sheet, ask as askUi, toast } from '../../../ui';
 import type { SendGuard, SlotApi } from '../../customers/ConversationSheet';
 import type { Card } from '../cardTypes';
@@ -53,8 +52,9 @@ export function stillThere(f: Flag, words: string): boolean {
 /** a flag in the person's words */
 export const flagWords = (f: Flag): string => t(`museChat.flag.${f.flag}`, { words: f.words });
 
-/** `inWindow`: the strip of the SMALL conversation window (« Texto entrant »): on a phone its booking or places card opens
-    full height in a sheet from one button, instead of a long card squeezed inside the window (ERRATA 59) */
+/** `inWindow`: the strip of the SMALL conversation window (« Texto entrant »): its booking or places card opens full height
+    in a sheet from one button, instead of a long card squeezed inside the window — on a phone (ERRATA 59) and on a computer
+    (ERRATA 67: its 460 px window left « Réserver » a long scroll away and « Voir la carte » half under the reply box) */
 export function ReplyStrip(p: { target: ChatTarget; api: SlotApi; inWindow?: boolean }) {
   if (museState() !== 'on') return null;
   return <Strip key={p.target.customerId ?? p.target.phone ?? ''} target={p.target} api={p.api} inWindow={!!p.inWindow} />;
@@ -65,8 +65,8 @@ function Strip(p: { target: ChatTarget; api: SlotApi; inWindow: boolean }) {
   const [view, setView] = useState<View>({ kind: 'idle' });
   const [card, setCard] = useState<Card | null>(null);
   const [cardOpen, setCardOpen] = useState(false);
-  // a phone's small window: the tall cards (a booking, the places) open full height (ERRATA 59)
-  const sheetCard = p.inWindow && !wide.value && !!card && (card.type === 'booking' || card.type === 'moments');
+  // the small window (phone and computer): the tall cards (a booking, the places) open full height (ERRATA 59, 67)
+  const sheetCard = p.inWindow && !!card && (card.type === 'booking' || card.type === 'moments');
   const [pilot, setPilot] = useState(false);
   /** the draft whose words are in the box (or were): its id makes the op of the send */
   const draft = useRef<{ id: string; words: string; flags: Flag[]; warned: boolean } | null>(null);

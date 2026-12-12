@@ -120,6 +120,9 @@ button.muse-log-row { cursor: pointer; }
    pill or the settings' « Enregistrer » whatever the scroll (ERRATA 58); docked, the panel is the button and #main makes
    room for it (below) */
 @media (min-width: 960px) { html.has-muse:not(.muse-docked) .app-wide .page { padding-right: 96px; } }
+/* a computer, the panel docked or over the page: the app's windows (« Sur la carte », « Texter … ? », the card's sheet…)
+   open in the room left of it, never over it (ERRATA 67: they cut its words by about 30 px) */
+@media (min-width: 960px) { html.muse-docked .sheet-back, html.muse-over .sheet-back { padding-right: calc(432px + var(--sp-6)); } }
 /* ———— a computer from 1 280 px: the page makes room beside the docked panel (fix2 B, §3.3 « the screen beside it
    usable »; errata 14: under 1 280 px the panel goes OVER the page instead, `.muse-scrim`) ————
    Nothing of the screen sits under the panel, its sticky bars (« Réserver », « Enregistrer ») included. From 1 680 px

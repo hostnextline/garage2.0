@@ -48,9 +48,9 @@ async function customerTexts({ M, x, h, who, C, PW, THURSDAY }) {
   const words = await until(() => box.inputValue(), (v) => /^Bonjour Marc/.test(v), 30000);
   assert.equal(words, 'Bonjour Marc, nous avons de la place jeudi avec le camion.');
   assert.equal(flat(await win.getByTestId('muse-reply-written').innerText()), 'Écrit par Muse : relis avant d’envoyer');
-  const card = win.locator('[data-testid="muse-cv"][data-card="booking"]');
-  await card.waitFor({ timeout: 20000 });
-  assert.ok(await card.getByTestId('muse-map').count() + await card.getByTestId('muse-map-none').count() >= 1, 'the card has its map (or says why not)');
+  // the booking card opens in a sheet from « Voir la carte de réservation » (ERRATA 67: as on the phone)
+  const openCard = win.getByTestId('muse-reply-open-card');
+  await openCard.waitFor({ timeout: 20000 });
   await h.shot(o.page, 'muse-10-chat');
   assert.deepEqual((await M.ghlTexts()).filter((m) => /Bonjour Marc/.test(m)), [], 'nothing at GoHighLevel before the window’s « Envoyer »');
 
@@ -60,13 +60,21 @@ async function customerTexts({ M, x, h, who, C, PW, THURSDAY }) {
   assert.equal((await M.ghlTexts()).filter((m) => m === words).length, 1, 'exactly one message');
   await until(() => box.inputValue(), (v) => v === '', 10000);
 
-  // 3. « Réserver » on the card: one job and one booking confirmation text, at once
+  // 3. « Réserver » on the card (in its sheet, left of where the panel docks): one job and one booking confirmation text, at once
+  await openCard.click();
+  const sheet = o.page.getByTestId('muse-reply-card-sheet');
+  const card = sheet.locator('[data-testid="muse-cv"][data-card="booking"]');
+  await card.waitFor({ timeout: 20000 });
+  assert.ok(await card.getByTestId('muse-map').count() + await card.getByTestId('muse-map-none').count() >= 1, 'the card has its map (or says why not)');
+  await h.shot(o.page, 'muse-10-chat-card');
   await card.getByTestId('muse-booking-book').click();
   await until(() => M.stateOf(card), (v) => v === 'Fait ✓', 30000);
   assert.equal(h.sql(`select count(*) from public.jobs where customer_id = '${C.Marc}' and day = '${THURSDAY}' and via = 'muse'`), '1');
   const booked = (l) => l.filter((m) => m !== words && /confirmé/.test(m) && /Marc/.test(m));
   const confirmations = await until(() => M.ghlTexts(), (l) => booked(l).length >= 1, 20000);
   assert.equal(booked(confirmations).length, 1, 'one confirmation text: ' + JSON.stringify(confirmations));
+  await o.page.keyboard.press('Escape');
+  await sheet.waitFor({ state: 'hidden', timeout: 10000 });
 
   // 4. the window stays beside the open Muse panel (a computer: left of it, never under it). The host sets `muse-docked`
   //    before the browser paints (a layout effect); the measure is polled anyway, so a slow frame never reads as a fault
