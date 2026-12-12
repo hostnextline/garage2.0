@@ -12,11 +12,15 @@ import { openQuick } from './QuickSheet';
 import { SyncChip } from './sync';
 import { museSlot } from '../services/bubbles';
 
+/** the garage's name in a few words, for a narrow phone's top bar (ERRATA 77: at 320 px « Mécanique Mobile … »): its last
+    word when the name has several (« H.I.S »), else the name */
+export const shortName = (name: string): string => { const w = name.trim().split(/\s+/); return w.length > 1 ? w[w.length - 1] : name.trim(); };
 function Logo() {
   return (
     <a href="#/" class="brand" aria-label={garageName.value}>
       <img src="./logo-his.png" alt="" width="40" height="40" />
-      <span class="brand-name">{garageName.value}</span>
+      <span class="brand-name brand-long">{garageName.value}</span>
+      <span class="brand-name brand-short" aria-hidden="true">{shortName(garageName.value)}</span>
     </a>
   );
 }

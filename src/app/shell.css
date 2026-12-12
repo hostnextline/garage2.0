@@ -32,6 +32,16 @@
 .app-wide { display: grid; grid-template-columns: var(--sidebar) minmax(0, 1fr); }
 .sidebar { position: sticky; top: 12px; height: calc(100dvh - 24px); margin: 12px 0 12px 12px; border-radius: var(--r-xl); display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-4); overflow: auto; }
 .sidebar .brand-name { font-size: var(--t-md); white-space: normal; }
+/* a narrow phone (ERRATA 77, 320 px): the top bar's title in a few words (« H.I.S »), the tab labels inside their tab */
+.brand-short { display: none; }
+@media (max-width: 359px) {
+  .topbar .brand-long { display: none; }
+  .topbar .brand-short { display: block; }
+  .tabbar { left: 4px; right: 4px; padding: 4px; }
+  .tab { font-size: 10.5px; font-stretch: 88%; letter-spacing: -0.01em; padding: 2px 0; }
+  .tab-add { flex-basis: 58px; }
+  .tab-add-ring { width: 48px; height: 48px; }
+}
 .side-nav { display: flex; flex-direction: column; gap: var(--sp-4); flex: 1; }
 .side-group { display: flex; flex-direction: column; gap: 2px; }
 .side-group-title { font-size: var(--t-xs); color: var(--ink-3); font-weight: 520; padding: 0 var(--sp-3) 4px; }

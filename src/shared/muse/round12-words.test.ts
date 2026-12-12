@@ -11,6 +11,7 @@ import { museAdmin } from '../../i18n/fr/museAdmin';
 import { museCards } from '../../i18n/fr/museCards';
 import { museChat } from '../../i18n/fr/museChat';
 import { talkStamp } from '../../lib/dates';
+import { shortName } from '../../app/bars';
 
 const disk = (await import(/* @vite-ignore */ ['node', 'fs'].join(':'))) as { readFileSync: (p: URL, enc: 'utf8') => string };
 const src = import.meta.url.replace(/shared\/muse\/[^/]*$/, '');
@@ -73,5 +74,21 @@ describe('ERRATA 75: the layout', () => {
     // the row under « Confirmer » never wraps: each button takes its words' room and shares what is left
     expect(css).toMatch(/\.muse-card-actions-rest \{ display: flex; gap: var\(--sp-2\); \}/);
     expect(css).toMatch(/\.muse-card-actions-rest > \.btn \{ flex: 1 1 auto; min-width: 0; white-space: normal;/);
+  });
+});
+
+describe('ERRATA 77: a 320 px phone', () => {
+  it('the top bar\'s title in a few words under 360 px (« H.I.S »), the whole name above', () => {
+    expect(shortName('Mécanique Mobile H.I.S')).toBe('H.I.S');
+    expect(shortName('Garage')).toBe('Garage');
+    const css = read('app/shell.css');
+    expect(css).toMatch(/@media \(max-width: 359px\) \{[\s\S]*\.topbar \.brand-long \{ display: none; \}[\s\S]*\.topbar \.brand-short \{ display: block; \}/);
+  });
+  it('the tab labels get room (smaller words, a smaller « + »), the red count on ✨ stays inside the screen', () => {
+    const css = read('app/shell.css');
+    expect(css).toMatch(/@media \(max-width: 359px\) \{[\s\S]*\.tab \{ font-size: 10\.5px;/);
+    const m = /\.muse-bubble\.in-bar \.muse-count \{ top: (-?\d+)px/.exec(read('features/muse/muse.css'));
+    // the bubble's top sits 4 px under the screen's top (the bar's 8 px, its -4 px margin): the count never goes above it
+    expect(Number(m?.[1])).toBeGreaterThanOrEqual(-4);
   });
 });

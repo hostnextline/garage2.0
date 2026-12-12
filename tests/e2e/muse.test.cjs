@@ -674,3 +674,33 @@ step('16. ERRATA 76: French typography on every Muse screen (verify11\'s W6 read
   }
   console.log('MUSE-16', seen.join(' | '));
 });
+
+step('17. ERRATA 77: a 320 px phone — the top bar\'s title fits (« H.I.S »), every tab label inside its tab, the red count on ✨ inside the screen', async () => {
+  const o = await as('owner', { ...PHONE, viewport: { width: 320, height: 568 } });
+  await o.page.goto(h.APP + `#/agenda/${TOMORROW}?view=day`);
+  await o.page.getByTestId('muse-bubble').waitFor({ timeout: 20000 });
+  await o.page.waitForTimeout(600);
+  const bar = await o.page.evaluate(() => {
+    const shown = [...document.querySelectorAll('.topbar .brand-name')].find((e) => e.getClientRects().length && getComputedStyle(e).display !== 'none');
+    const tabs = [...document.querySelectorAll('.tabbar .tab:not(.tab-add)')].map((tab) => {
+      const span = tab.querySelector('span'); const tb = tab.getBoundingClientRect();
+      const r = document.createRange(); r.selectNodeContents(span); const ink = r.getBoundingClientRect();
+      return { label: span.textContent, tab: [Math.round(tb.left), Math.round(tb.right)], ink: [Math.round(ink.left), Math.round(ink.right)] };
+    });
+    return { title: shown && shown.textContent, cut: shown ? shown.scrollWidth > shown.clientWidth + 1 : true, tabs };
+  });
+  assert.equal(bar.title, 'H.I.S', JSON.stringify(bar));
+  assert.equal(bar.cut, false, 'the title is whole');
+  for (const t of bar.tabs) assert.ok(t.ink[0] >= t.tab[0] - 1 && t.ink[1] <= t.tab[1] + 1, `« ${t.label} » spills out of its tab: ${JSON.stringify(t)}`);
+  // a card waits (the panel closed): the red count stays inside the screen
+  await M.turns({ tools: [{ name: 'propose_move', arguments: { job_id: J.Jean, day: TOMORROW, at: 900 } }] }, { text: 'Voici.' });
+  await M.ask(o.page, 'déplace Jean à demain 15 h');
+  await M.cardOf(o.page, 'action').waitFor({ timeout: 20000 });
+  await o.page.getByTestId('muse-close').click().catch(async () => { await o.page.getByTestId('muse-more').click(); await o.page.getByTestId('muse-menu-close').click(); });
+  const count = o.page.getByTestId('muse-count');
+  await count.waitFor({ timeout: 10000 });
+  const b = await count.boundingBox();
+  assert.ok(b && b.y >= 0 && b.x + b.width <= 320, `the count inside the screen: ${JSON.stringify(b)}`);
+  await h.shot(o.page, 'muse-17-phone320');
+  x.noErrors(o.page);
+});
