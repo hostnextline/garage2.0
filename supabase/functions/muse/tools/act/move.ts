@@ -13,6 +13,7 @@ import type { CardAsk, CardList, CardRow, CardWarning, OrderCard } from '../../c
 import { baseOf, defineKind, propose, type KindDef, type Proposal } from '../../actions.ts';
 import { blocksOf, hoursOf, shortDay, type Blocks } from '../book/moments.ts';
 import { actionCard, amber, gateFor, line, red, rpcStep, type Shown } from './common.ts';
+import type { Said } from '../../actions.ts';
 import { badArgs, refuse, isUuid, isDay, int, str, nameOf } from '../read/common.ts';
 
 type Row = Record<string, any>;
@@ -50,24 +51,27 @@ interface MovePreview extends Shown {
 }
 
 /** the stops of the exact move's answer the move makes late, with their words */
-function lateOf(answer: Row, names: Map<string, string>, lang: Lang, self: string): { ids: string[]; words: string[] } {
+function lateOf(answer: Row, names: Map<string, string>, lang: Lang, self: string): { ids: string[]; words: string[]; names: string[] } {
   const stops = Array.isArray(answer.stops) ? (answer.stops as Row[]) : [];
   const late = stops.filter((s) => s.late === true && s.id !== self);
   return {
     ids: late.map((s) => String(s.id)).sort(),
+    // the person first, the minutes with a no-break space (ERRATA 70: « Chloé Martin sera en retard de 45 min », never
+    // « #8373 Chloé… » nor « 45 » and « min » on two lines); the job's number only for a stop with no name
     words: late.map((s) => {
-      const who = names.get(String(s.id)) ?? `#${s.number ?? ''}`;
+      const who = names.get(String(s.id)) || `#${s.number ?? ''}`;
       const min = Math.max(0, Number(s.late_min) || 0);
-      return lang === 'en' ? `${who} will be ${min} min late` : `${who} sera en retard de ${min} min`;
-    })
+      return lang === 'en' ? `${who} will be ${min}\u00a0min late` : `${who} sera en retard de ${min}\u00a0min`;
+    }),
+    names: late.map((s) => names.get(String(s.id)) ?? '').filter(Boolean)
   };
 }
-/** the names of the stops of a day (the late lines say who) */
+/** the names of the stops of a day (the late lines say who): the customer's name from his file */
 async function stopNames(me: Caller, ids: string[]): Promise<Map<string, string>> {
   if (!ids.length) return new Map();
   const { data, error } = await me.db.from('jobs').select('id, number, customers(first_name, last_name, company)').in('id', ids);
   if (error) throw error;
-  return new Map(((data ?? []) as Row[]).map((j) => [String(j.id), `#${j.number} ${nameOf(j.customers)}`.trim()]));
+  return new Map(((data ?? []) as Row[]).map((j) => [String(j.id), nameOf(j.customers)]));
 }
 /** the exact move's place in its route after the move, as a planner's row (window mode: `block` 'day'): the moved stop's
     vehicle that day, its other stops in their new order and the moved one as « new » (src/domain/moment/serverPlace.ts
@@ -104,6 +108,7 @@ async function movePreview(a: MoveArgs, x: { me: Caller; lang: Lang }): Promise<
   const who = nameOf(j.customers);
   const warnings: CardWarning[] = [];
   let late: string[] = [], over = 0, earliest: number | null = null, refused: string | null = null, eta: number | null = null;
+  let lateNames: string[] = [];
   // the exact move's order after the move (ERRATA 60): the map draws the moved stop ON its route with its number
   let row: CardRow | null = null, onTruck: string | null = null;
   if (a.at != null) {
@@ -113,7 +118,7 @@ async function movePreview(a: MoveArgs, x: { me: Caller; lang: Lang }): Promise<
       const r = (data ?? {}) as Row;
       const stops = Array.isArray(r.stops) ? (r.stops as Row[]) : [];
       const lw = lateOf(r, await stopNames(x.me, stops.map((t) => String(t.id))), x.lang, a.job_id);
-      late = lw.ids; for (const w of lw.words) warnings.push(amber(w));
+      late = lw.ids; lateNames = lw.names; for (const w of lw.words) warnings.push(amber(w));
       over = Math.max(0, Number(r.over_hours) || 0);
       if (over) warnings.push(amber(x.lang === 'en' ? `The day goes ${over} min past the vehicle’s hours` : `La journée dépasse les heures du véhicule de ${over} min`));
       eta = Number(stops.find((t) => t.id === a.job_id)?.eta_after ?? a.at);
@@ -155,7 +160,9 @@ async function movePreview(a: MoveArgs, x: { me: Caller; lang: Lang }): Promise<
     ask: typeof lat === 'number' && typeof lng === 'number'
       ? { day: a.day, block, truckId: onTruck ?? a.truck_id ?? j.truck_id ?? null, lat, lng, when: after, eta, exact: a.at != null, exclude: a.job_id, ...(row ? { row } : {}) }
       : null,
-    choices: [...(late.length ? [{ choice: 'late_ok' }] : []), ...(earliest != null ? [{ choice: 'earliest', at: earliest }] : [])]
+    choices: [...(late.length ? [{ choice: 'late_ok' }] : []), ...(earliest != null ? [{ choice: 'earliest', at: earliest }] : [])],
+    // the names glued into the title and the late lines reach Meta as names (ERRATA 65)
+    said: { names: [who, ...lateNames].filter(Boolean), own: [`#${j.number}`] } satisfies Said
   };
   return { preview, basis: { place: placeKey(j), late, over: over > 0 } };
 }

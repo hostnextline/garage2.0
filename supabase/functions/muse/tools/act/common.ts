@@ -5,8 +5,8 @@ import type { SupabaseClient } from 'npm:@supabase/supabase-js@2.118.0';
 import type { Caller } from '../../../_shared/db.ts';
 import { fail, refusalOf } from '../../../_shared/http.ts';
 import type { ActionCard, CardLine, CardWarning } from '../../cards.ts';
-import { baseOf, type Proposal, type StepOutcome } from '../../actions.ts';
-import { can, hasRole, isField } from '../read/common.ts';
+import { baseOf, type Proposal, type Said, type StepOutcome } from '../../actions.ts';
+import { can, hasRole, isField, nameOf } from '../read/common.ts';
 import { gate } from '../gates.ts';
 import { whoOf } from '../registry.ts';
 
@@ -82,8 +82,14 @@ export function actionCard(p: Proposal<any, any>, parts: Pick<ActionCard, 'title
   return { ...baseOf(p), type: 'action', title: parts.title, lines: parts.lines, warnings: parts.warnings ?? [], ask: parts.ask ?? null,
     message: parts.message ?? null, place: parts.place ?? null };
 }
-/** what a preview of these kinds carries for its card: lines, warnings, the title */
-export interface Shown { title: string; lines: CardLine[]; warnings: CardWarning[]; choices?: { choice: string }[] }
+/** what a preview of these kinds carries for its card: lines, warnings, the title; `said` = the names (name fields) and the
+    server's own tokens glued into the title and warnings, so they reach Meta as names (ERRATA 65; `summaryOf`) */
+export interface Shown { title: string; lines: CardLine[]; warnings: CardWarning[]; choices?: { choice: string }[]; said?: Said }
+/** the customer's name and the job's « #N » of a job row glued into a title (ERRATA 65) */
+export const saidOfJob = (j: { number?: unknown; customers?: unknown }, more: string[] = []): Said =>
+  ({ names: [nameOf(j.customers as never), ...more].filter(Boolean), own: j.number != null ? [`#${j.number}`] : [] });
+/** names glued into a title (ERRATA 65) */
+export const saidNames = (...names: (string | null | undefined)[]): Said => ({ names: names.map((n) => String(n ?? '').trim()).filter(Boolean) });
 export const line = (label: string, before: string | null, after: string | null): CardLine => ({ label, before, after });
 export const amber = (words: string): CardWarning => ({ level: 'amber', words });
 export const red = (words: string): CardWarning => ({ level: 'red', words });

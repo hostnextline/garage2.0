@@ -14,6 +14,8 @@ import type { Ctx, ToolResult } from './tools/registry.ts';
 import { asPerson, isAdmin, museSettings, roleOn } from './db.ts';
 import { mayPropose } from './taint.ts';
 import { opOf } from './ops.ts';
+import { marked, said, type Said, type SaidPart } from './scrub.ts';
+export type { Said } from './scrub.ts';
 import type {
   Card, CardChoice, CardFields, CardPlace, CardStep, CardTaint, CardTarget, Choice, ConfirmBody, ProposalBase, ProposalKind,
   ProposalStatus, ReviseBody
@@ -240,16 +242,21 @@ export function refusalModel(e: unknown): { model: { ok: false; code: string; er
   return { model: { ok: false, code, error: String((e as { message?: string }).message || code) } };
 }
 /** the words of a card the model may read: its title and warnings; a booking: who and when, and whether that moment is
-    still free (never an address, a number or a position) */
-export function summaryOf(card: Card): { summary: string; warnings: string[] } {
+    still free (never an address, a number or a position). A name the server glued in from a name field reaches Meta whole
+    (ERRATA 65, as ERRATA 55 for the tools): « Annuler le rendez-vous #8373 · Louis Hébert », never « #[n°] · [rue] » */
+export function summaryOf(card: Card, s: Said | null = null): { summary: string; warnings: string[] } {
   if (card.type === 'booking') {
     const who = card.customer?.name ?? [card.new_customer?.first_name, card.new_customer?.last_name].filter(Boolean).join(' ');
-    return { summary: [card.kind, who, card.moment.ask?.when ?? card.moment.day].filter(Boolean).join(' · '),
-      warnings: card.offered === false ? ['Ce moment n’est plus libre.'] : [] };
+    const when = card.moment.ask?.when ?? card.moment.day;
+    // the moment's words stay free text, as before (only the name changes)
+    const parts: SaidPart[] = [{ own: card.kind }, ...(who ? [{ own: ' · ' }, { name: who }] : []), ...(when ? [` · ${when}`] : [])];
+    return { summary: said(parts), warnings: card.offered === false ? ['Ce moment n’est plus libre.'] : [] };
   }
   const c = card as { title?: string; warnings?: { words: string }[] };
-  return { summary: c.title ?? card.type, warnings: (c.warnings ?? []).map((w) => w.words) };
+  return { summary: c.title ? marked(c.title, s) : card.type, warnings: (c.warnings ?? []).map((w) => marked(w.words, s)) };
 }
+/** what a proposal's preview says it holds (ERRATA 65) */
+const saidOf = (p: { preview?: unknown }): Said | null => ((p.preview as { said?: Said } | null)?.said ?? null);
 
 /** the path of every `propose_*` (§7.3): the taint rules (§10.4), at most 5 a question, the preview AS THE PERSON,
     the row, the card; to the model only `{ proposal_id, summary, warnings }` */
@@ -265,7 +272,7 @@ export async function propose<A, P>(ctx: Ctx, def: KindDef<A, P>, args: A, targe
   const p = await storeProposal(ownerOf(ctx), { kind: def.kind, args, preview: shown.preview, basis: shown.basis, target: { ...target, base: ctx.base }, status: o.status });
   if (p.status === 'proposed' && !p.tainted && skips(def.kind, args, (await museSettings()).skip)) return await doneNow(p as Proposal<any, any>, ctx);
   const card = def.card(p);
-  return { model: { ok: true, proposal_id: p.id, ...summaryOf(card) }, card };
+  return { model: { ok: true, proposal_id: p.id, ...summaryOf(card, saidOf(p)) }, card };
 }
 
 /** « Sans confirmation » (§8.6, `settings.muse.skip`, the owner's): only a note, or a job change of its notes alone */
@@ -281,7 +288,7 @@ async function doneNow(p: Proposal<any, any>, ctx: Ctx): Promise<ToolResult> {
   try { d = await (await confirm({ action: 'confirm', id: p.id, base: ctx.base }, ctx.me, Date.now())).json(); }
   catch (e) { if (!(e instanceof Fail) && !refusalOf(e)) throw e; }
   const card = d.card ?? cardOf((await loadProposal(p.id)) ?? p);
-  return { model: { ok: true, proposal_id: p.id, done: d.ok === true, ...summaryOf(card) }, card };
+  return { model: { ok: true, proposal_id: p.id, done: d.ok === true, ...summaryOf(card, saidOf(p)) }, card };
 }
 
 /* ———————————— the cards' buttons (§5.1, §8) ———————————— */

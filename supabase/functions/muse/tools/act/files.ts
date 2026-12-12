@@ -10,7 +10,7 @@ import { defineKind, opOf, propose, type Step } from '../../actions.ts';
 import { callFn } from '../../callfn.ts';
 import { onePhone } from '../../words.ts';
 import { serviceAsks, servicesOf, type ServiceLine } from '../book/moments.ts';
-import { actionCard, amber, gateFor, insertOnce, line, money, red, updateOnce, type Shown } from './common.ts';
+import { actionCard, amber, gateFor, insertOnce, line, money, red, saidNames, updateOnce, type Shown } from './common.ts';
 import { badArgs, isUuid, isDay, str, int, nameOf, carOf, last4 } from '../read/common.ts';
 
 type Row = Record<string, any>;
@@ -100,7 +100,7 @@ export const CUSTOMER = defineKind<CustomerArgs, CustomerPreview>({
     if (!lines.length) fail('bad_args', 'Rien à changer.');
     const name = before ? nameOf(before) : nameOf({ first_name: a.first_name, last_name: a.last_name, company: a.company });
     return { preview: { title: a.customer_id ? (fr ? `Modifier la fiche de ${name}` : `Change ${name}’s file`) : (fr ? `Nouveau client : ${name}` : `New customer: ${name}`),
-      lines, warnings, before, dupes, needs_phone: a.phone === null }, basis: before?.updated_at ?? null };
+      lines, warnings, before, dupes, needs_phone: a.phone === null, said: saidNames(name, ...dupes.map((d) => d.name)) }, basis: before?.updated_at ?? null };
   },
   async basis(p, x) {
     if (!p.args.customer_id) return null;
@@ -276,9 +276,9 @@ export const NOTE = defineKind<NoteArgs, Shown>({
     if (error) throw error;
     if (!cu) fail('not_found', 'Ce client n’existe plus (ou tu n’y as pas accès).', 404);
     const fr = x.lang !== 'en';
-    if (a.note_id) return { preview: { title: fr ? `Note de ${nameOf(cu)} : faite` : `${nameOf(cu)}’s note: done`, lines: [], warnings: [] }, basis: null };
+    if (a.note_id) return { preview: { title: fr ? `Note de ${nameOf(cu)} : faite` : `${nameOf(cu)}’s note: done`, lines: [], warnings: [], said: saidNames(nameOf(cu)) }, basis: null };
     return { preview: { title: fr ? `Note au dossier de ${nameOf(cu)}` : `Note on ${nameOf(cu)}’s file`,
-      lines: [line('Note', null, a.body), ...(a.remind_on ? [line(fr ? 'Rappel' : 'Reminder', null, a.remind_on)] : [])], warnings: [] }, basis: null };
+      lines: [line('Note', null, a.body), ...(a.remind_on ? [line(fr ? 'Rappel' : 'Reminder', null, a.remind_on)] : [])], warnings: [], said: saidNames(nameOf(cu)) }, basis: null };
   },
   basis: async () => null,
   steps: (p, x) => [p.args.note_id
@@ -327,7 +327,7 @@ export const QUOTE = defineKind<QuoteArgs, Shown & { lang: 'fr' | 'en' }>({
       title: fr ? `Estimation pour ${nameOf(cu)}` : `Estimate for ${nameOf(cu)}`,
       lines: [...a.services.map((l) => line(l.name, null, [`× ${l.qty}`, l.unit_cents != null ? money(l.unit_cents, x.lang) : null].filter(Boolean).join(' · '))),
         ...(priced ? [line('Total', null, `${money(total, x.lang)} + tx`)] : [])],
-      warnings: [], lang: cu.lang === 'en' ? 'en' : 'fr'
+      warnings: [], lang: cu.lang === 'en' ? 'en' : 'fr', said: saidNames(nameOf(cu))
     }, basis: null };
   },
   basis: async () => null,

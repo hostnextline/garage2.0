@@ -10,7 +10,7 @@ import type { CardLine, CardPlace, CardWarning } from '../../cards.ts';
 import { defineKind, opOf, propose, type KindDef, type Proposal, type Step, type StepOutcome } from '../../actions.ts';
 import { minutesOf, serviceAsks, servicesOf, type ServiceLine } from '../book/moments.ts';
 import { itemsOf } from './booking.ts';
-import { actionCard, actor, amber, editsItems, gateFor, insertOnce, line, mine, money, office, ownCar, rpcStep, typedPrice, updateOnce, type Shown } from './common.ts';
+import { actionCard, actor, amber, editsItems, gateFor, insertOnce, line, mine, money, office, ownCar, rpcStep, saidNames, saidOfJob, typedPrice, updateOnce, type Shown } from './common.ts';
 import { badArgs, refuse, isUuid, str, int, can, seesPrices, nameOf, carOf } from '../read/common.ts';
 
 type Row = Record<string, any>;
@@ -47,7 +47,7 @@ export const CANCEL = defineKind<CancelArgs, Shown & { status: string }>({
         : (fr ? `Annuler le rendez-vous ${jobTitle(j)}` : `Cancel appointment ${jobTitle(j)}`),
       lines: [line(fr ? 'Rendez-vous' : 'Appointment', j.status, after), ...(a.reason ? [line(fr ? 'Raison' : 'Reason', null, a.reason)] : [])],
       warnings: a.reopen ? [] : [amber(fr ? 'Le client ne sera pas texté.' : 'The customer will not be texted.')],
-      status: j.status
+      status: j.status, said: saidOfJob(j)
     }, basis: { status: j.status } };
   },
   async basis(p, x) {
@@ -123,7 +123,7 @@ export const JOB_CHANGE = defineKind<JobChangeArgs, JobChangePreview>({
     if (!lines.length) fail('bad_args', 'Rien à changer.');
     const before: Row = { customer_id: j.customer_id, vehicle_id: j.vehicle_id, duration_min: j.duration_min, place: null };
     for (const k of FIELDS) before[k] = j[k];
-    return { preview: { title: fr ? `Modifier le rendez-vous ${jobTitle(j)}` : `Change appointment ${jobTitle(j)}`, lines, warnings, before }, basis: before };
+    return { preview: { title: fr ? `Modifier le rendez-vous ${jobTitle(j)}` : `Change appointment ${jobTitle(j)}`, lines, warnings, before, said: saidOfJob(j) }, basis: before };
   },
   async basis(p, x) {
     if (p.args.place === null) fail('no_position', 'Choisis l’adresse de ce rendez-vous avant de confirmer.', 400);
@@ -266,7 +266,7 @@ export const WORK = defineKind<WorkArgs, WorkPreview>({
     const duration = a.longer && addMin > 0 && canLonger ? Math.min(720, Math.round((j.duration_min + addMin) / 5) * 5) : null;
     if (duration) warnings.push(amber(fr ? `Allonger de ${duration - j.duration_min} min` : `Longer by ${duration - j.duration_min} min`));
     if (!lines.length) fail('bad_args', 'Rien à changer.');
-    return { preview: { title: fr ? `Le travail de ${jobTitle(j)}` : `The work of ${jobTitle(j)}`, lines, warnings, extra, removal, items, duration },
+    return { preview: { title: fr ? `Le travail de ${jobTitle(j)}` : `The work of ${jobTitle(j)}`, lines, warnings, extra, removal, items, duration, said: saidOfJob(j) },
       basis: { status: j.status } };
   },
   async basis(p, x) {
@@ -364,7 +364,7 @@ export const WALK_IN = defineKind<WalkInArgs, Shown>({
       line(fr ? 'Client' : 'Customer', null, nameOf(cu)), ...(car ? [line(fr ? 'Auto' : 'Car', null, car)] : []),
       ...a.services.map((l) => line(l.name, null, [`× ${l.qty}`, prices && l.unit_cents != null ? money(l.unit_cents, x.lang) : null].filter(Boolean).join(' · ')))
     ];
-    return { preview: { title: fr ? `Ouvrir une job sur place pour ${nameOf(cu)}` : `Open a walk-in job for ${nameOf(cu)}`, lines, warnings: [] }, basis: null };
+    return { preview: { title: fr ? `Ouvrir une job sur place pour ${nameOf(cu)}` : `Open a walk-in job for ${nameOf(cu)}`, lines, warnings: [], said: saidNames(nameOf(cu)) }, basis: null };
   },
   // the car is still this customer's, right before walk_in (which takes any vehicle_id)
   async basis(p, x) { if (p.args.vehicle_id) await ownCar(x.me, p.args.vehicle_id, p.args.customer_id); return null; },

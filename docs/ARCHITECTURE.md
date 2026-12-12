@@ -661,7 +661,13 @@ right after a title (« Mme Fleury ») is a person's; a NAME FIELD is never read
 customer's, a member's, a company's, a vehicle's name, a quote's contact, read from its column — `scrubDeep`'s `NAME_KEYS`,
 `name names first_name last_name full_name short_name company customer_name staff_name by who customer driver vehicle
 contact_name`, every tool's name field under one of them, `src/features/muse/scrub-names.test.ts`; the « where » line of the
-screen is scrubbed piece by piece, each name as a name; the drafts' « Client : … » and the second read's first name too):
+screen is scrubbed piece by piece, each name as a name; the drafts' « Client : … » and the second read's first name too;
+ERRATA 65, round 11: the names the SERVER glues into a proposal's title and warnings — « Annuler le rendez-vous #8373 · Louis
+Hébert », « Déplacer le rendez-vous de … », « La facture de #N · … », a note's, an estimate's, a walk-in's, « … : marqué
+averti », a late line « Chloé Martin sera en retard de 45 min », a booking's « booking · {name} · … », a setting card's
+vehicle or member — are kept in the preview (`said: { names, own }`, own = the job's « #N »), and `summaryOf` hands Meta
+the sentence as pieces (`scrub.ts` `marked` → `said`: a name scrubbed as a name, the server's token as is, the rest free
+text; `src/features/muse/scrub-said.test.ts`, `muse-names` « ERRATA 65 », `muse-act`'s exact move):
 « Alice Côté » under the agenda's `customer` reached Meta as « [rue] Côté » before; the street LAYERS and net 1 still read a
 name field (« Côté 22 Elm Street » → « Côté [adresse] », a phone in a name hidden), and a free text keeps both nets
 (`tests/api/muse-names.test.mjs`: one test per tool). A LEAK (ERRATA 22, `tests/fixtures/leaks.mjs`, read after its OWN normalisation — every phone
@@ -745,9 +751,12 @@ un pour les rues. Une adresse ne sort que si les deux ratent en même temps, dan
 - une ville qui est aussi une rue, sans « sur » ni « rue » (« Sherbrooke le 14 ») : Muse la prend pour la ville ;
 - un nom de rue juste après « client » ou « rappeler » (« Client Garnier le 6 ») : Muse le prend pour une personne.
 
-L'autre côté : un nom de personne qui est aussi une rue devient parfois « [rue] » dans un texte libre (« Merci Martin »,
-« Martin en haut », « Martin en face du parc ») — jamais le nom d'une fiche (le client, l'équipe, un véhicule) —, et
-environ un texto du garage sur huit a un numéro caché (« [n°] »), souvent un numéro qui n'était pas une adresse.
+L'autre côté : un nom de personne qui est aussi une rue devient parfois « [rue] » dans un texte libre qu'une personne a
+écrit (« Merci Martin », « Martin en haut », « Martin en face du parc »), mais jamais le nom lu dans une fiche (le client,
+un membre de l'équipe, une compagnie, un camion) : ni dans ce que les outils de Muse lisent, ni dans l'écran ouvert, ni
+dans les mots que le serveur colle lui-même dans le titre ou l'avertissement d'une carte (« Annuler le rendez-vous #8373 ·
+Louis Hébert », « Chloé Martin sera en retard de 45 min » arrivent tels quels à Meta, ERRATA 65). Et environ un texto du
+garage sur huit a un numéro caché (« [n°] »), souvent un numéro qui n'était pas une adresse.
 
 The server's own words are never scrubbed (ERRATA 40.1: `own()` marks a job's `day_words`, `when`, `told`, the moments'
 words): « jeu. 4 mars » stays. The second read (pilot) gets the pilot's words through every layer but the number layer

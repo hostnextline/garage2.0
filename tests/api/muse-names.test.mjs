@@ -234,3 +234,21 @@ test('a conversation (the draft\'s profile): a company\'s name is its name', asy
   const facts = (await metaLog())[0].body.messages.filter((m) => m.role === 'developer').map((m) => m.content).join('\n');
   assert.match(facts, /Client : Fleury & Masson\./, facts.slice(0, 800));
 });
+
+// ERRATA 65 (round 11): a name the SERVER glues into a proposal's title or warning comes from a name field: it reaches Meta
+// whole, as ERRATA 55's tools do (verify10: « Annuler le rendez-vous #[n°] · [rue] » for Louis Hébert)
+test('ERRATA 65: the names a proposal\'s title and warnings carry (cancel, invoice, note) reach Meta whole, with the job\'s number', async () => {
+  const jid = randomUUID(); made.jobs.push(jid);
+  await q(`insert into public.jobs (id, customer_id, day, block, truck_id, status, duration_min, lat, lng, created_by)
+    values ($1, $2, $3, 'pm', $4, 'booked', 30, 45.53, -73.62, $5)`, [jid, C.louis, day, truck, owner.id]);
+  const [{ number: nLouis }] = await q(`select number from public.jobs where id = $1`, [jid]);
+  const [{ number: nAlice }] = await q(`select number from public.jobs where id = $1`, [J.alice]);
+  const cancel = await toolAnswer(owner.jwt, 'annule le rendez-vous de Louis', 'propose_cancel', { job_id: jid });
+  assert.equal(cancel.json?.summary, `Annuler le rendez-vous #${nLouis} · Louis Hébert`, cancel.content);
+  const inv = await toolAnswer(owner.jwt, 'mets la facture d’Alice à jour', 'propose_invoice', { job_id: J.alice, op: 'draft' });
+  assert.equal(inv.json?.summary, `La facture de #${nAlice} · Alice Côté`, inv.content);
+  const note = await toolAnswer(owner.jwt, 'note au dossier de la firme', 'propose_note', { customer_id: C.firm, body: 'Appeler avant' });
+  assert.equal(note.json?.summary, 'Note au dossier de Fleury & Masson', note.content);
+  // the free words of a proposal still go through both nets (the note's body is not in the summary; a reason is a line)
+  assert.ok(!/Papineau|Fleury, le 12/.test(JSON.stringify([cancel.json, inv.json, note.json])));
+});

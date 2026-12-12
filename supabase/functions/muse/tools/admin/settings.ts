@@ -12,6 +12,7 @@ import type { Ctx, Tool, ToolResult } from '../registry.ts';
 import type { MuseLang } from '../../events.ts';
 import type { CardLine, SettingCard, SettingPart } from '../../cards.ts';
 import { baseOf, defineKind, propose, type Proposal, type StepOutcome } from '../../actions.ts';
+import { glue } from '../../scrub.ts';
 import { addDays, badArgs, isDay, isUuid, str, today } from '../read/common.ts';
 
 /* ———————————— the screens' limits, copied ———————————— */
@@ -163,6 +164,8 @@ export interface SettingPreview {
   rights_before?: Record<string, boolean>; rights_after?: Record<string, boolean>;
   /** a switch, a role's right: the value as read */
   was?: boolean | null;
+  /** a vehicle's or a member's name glued into the title: it reaches Meta as a name (ERRATA 65) */
+  said?: { names?: string[] };
 }
 
 /* ——— the words of the card (the server's, in the person's language: they differ by part) ——— */
@@ -534,7 +537,9 @@ export async function previewSetting(a: SettingArgs, db: SupabaseClient, lang: M
     const jobs = await jobsOutside(db, a, lang);
     const when = a.mode === 'always' ? '' : ` (${longDay(a.from, lang)}${a.mode === 'weeks' ? `, ${a.weeks} sem.` : ''})`;
     return {
-      preview: { ...base, title: `${title} : ${(tr.data as { name: string }).name}${when}`, lines, jobs, follows: jobs.length ? [w.outside(jobs.length)] : [], week_before: before },
+      preview: { ...base, title: `${title} : ${(tr.data as { name: string }).name}${when}`, lines, jobs, follows: jobs.length ? [w.outside(jobs.length)] : [], week_before: before,
+        // the vehicle's name reaches Meta as a name (ERRATA 65)
+        said: { names: [(tr.data as { name: string }).name] } },
       basis: Object.fromEntries(Object.keys(a.week).map((d) => [d, before[d] ?? null]))
     };
   }
@@ -555,7 +560,7 @@ export async function previewSetting(a: SettingArgs, db: SupabaseClient, lang: M
     const after = { ...before };
     for (const [k, v] of Object.entries(a.rights)) { if (v === null) delete after[k]; else after[k] = v; }
     const lines = Object.keys(a.rights).map((k) => ({ label: labelOf(k, lang), before: k in before ? said(before[k], lang) : w.byDefault, after: k in after ? said(after[k], lang) : w.byDefault }));
-    return { preview: { ...base, title: `${title} : ${s.full_name}`, lines, rights_before: before, rights_after: after }, basis: before };
+    return { preview: { ...base, title: `${title} : ${s.full_name}`, lines, rights_before: before, rights_after: after, said: { names: [s.full_name] } }, basis: before };
   }
   throw new Error('muse: a setting part without a preview');
 }
@@ -695,7 +700,9 @@ export async function proposeSetting(ctx: Ctx, raw: Record<string, unknown>): Pr
   const card = r.card as SettingCard | undefined;
   if (!card) return r;
   // the model reads what the card says will change, line by line
-  return { ...r, model: { ...(r.model as object), summary: `${card.title}: ${card.lines.map((l) => `${l.label} ${l.before ?? '∅'} → ${l.after ?? '∅'}`).join('; ')}`, warnings: card.follows } };
+  // (the title as `propose` marked it: a vehicle's or a member's name stays a name, ERRATA 65)
+  const title = (r.model as { summary?: string }).summary ?? card.title;
+  return { ...r, model: { ...(r.model as object), summary: glue(title, `: ${card.lines.map((l) => `${l.label} ${l.before ?? '∅'} → ${l.after ?? '∅'}`).join('; ')}`), warnings: card.follows } };
 }
 
 export const TOOLS: Tool[] = [{

@@ -2418,12 +2418,59 @@ const OWN = Symbol('own');
 export function own(words: string): string {
   return Object.assign(new String(words), { [OWN]: true }) as unknown as string;
 }
+/** the mark of words the server glued from pieces (ERRATA 65) */
+const GLUED = Symbol('glued');
+/** one piece of words the server glued (ERRATA 65): free text (a string), a name read from a NAME FIELD (`name`: scrubbed as
+    a name, never by net 2, as ERRATA 55), or the server's own words (`own`: a job's « #8373 », never scrubbed) */
+export type SaidPart = string | { name: string } | { own: string };
+/** a sentence the server built from pieces (a card's title « Annuler le rendez-vous #8373 · Louis Hébert », a late line
+    « Chloé Martin sera en retard de 45 min »): each piece reaches Meta as what it is; typed as a string, it is one
+    everywhere (JSON writes it as one) */
+export function said(parts: readonly SaidPart[]): string {
+  const text = parts.map((p) => (typeof p === 'string' ? p : 'name' in p ? p.name : p.own)).join('');
+  return Object.assign(new String(text), { [GLUED]: parts }) as unknown as string;
+}
+/** what a preview's title and warnings hold that is no free text (ERRATA 65): the names read from NAME FIELDS (a customer's,
+    the late stops' customers) and the server's own tokens (a job's « #8373 »); kept in the preview (`said`), read by
+    `summaryOf` */
+export interface Said { names?: string[]; own?: string[] }
+/** a preview's title or warning as pieces (`scrub.said`): each name and own token found in it marked, the rest free text */
+export function marked(words: string, s: Said | null | undefined): string {
+  const toks = [...(s?.names ?? []).map((t) => ({ t: String(t ?? '').trim(), name: true })), ...(s?.own ?? []).map((t) => ({ t: String(t ?? '').trim(), name: false }))]
+    .filter((x) => x.t.length > 0).sort((a, b) => b.t.length - a.t.length);
+  if (!toks.length || !words) return words;
+  const parts: SaidPart[] = [];
+  let rest = words;
+  for (;;) {
+    let best: { at: number; t: string; name: boolean } | null = null;
+    for (const x of toks) { const at = rest.indexOf(x.t); if (at >= 0 && (!best || at < best.at)) best = { at, ...x }; }
+    if (!best) break;
+    if (best.at > 0) parts.push(rest.slice(0, best.at));
+    parts.push(best.name ? { name: best.t } : { own: best.t });
+    rest = rest.slice(best.at + best.t.length);
+  }
+  if (rest) parts.push(rest);
+  return parts.some((p) => typeof p !== 'string') ? said(parts) : words;
+}
+/** words glued one after the other, each keeping its pieces (a `said` sentence) or being free text (a plain string) */
+export function glue(...xs: readonly string[]): string {
+  const parts: SaidPart[] = xs.flatMap((x) => ((x as unknown) instanceof String && (x as unknown as { [GLUED]?: readonly SaidPart[] })[GLUED]) || [String(x)]);
+  return said(parts);
+}
+/** free words between the pieces: scrubbed, their spaces at both ends kept as they were */
+function scrubPiece(s: string, as: ScrubAs): string {
+  const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(s)!;
+  return m[1] + (m[2] ? scrubText(m[2], as) : '') + m[3];
+}
 /** a tool's `model` part as it may reach Meta: walked deep, the deny keys dropped, every string scrubbed, the files of a
     text named « [photo] » / « [document] », a position-like number replaced; the input is not changed */
 export function scrubDeep(v: unknown, as: ScrubAs = {}): unknown {
   if (typeof v === 'string') return scrubText(v, as);
   // the server's own words (ERRATA 40.1: a day, a moment, built from a date by our code: `own`) are no free text
   if (v instanceof String && (v as String & { [OWN]?: boolean })[OWN]) return String(v);
+  // a sentence glued from pieces (ERRATA 65): a name field's name stays a name, the server's own words stay, the rest is free text
+  const parts = v instanceof String ? (v as String & { [GLUED]?: readonly SaidPart[] })[GLUED] : undefined;
+  if (parts) return parts.map((p) => (typeof p === 'string' ? scrubPiece(p, as) : 'name' in p ? scrubPiece(p.name, { ...as, names: true }) : p.own)).join('');
   if (typeof v === 'number') return looksLikePosition(v) ? '[position]' : v;
   if (Array.isArray(v)) return v.map((y) => scrubDeep(y, as));
   if (v && typeof v === 'object') {

@@ -11,7 +11,7 @@ import type { CardLine, CardMessage, CardWarning } from '../../cards.ts';
 import { defineKind, propose, type Step, type StepOutcome } from '../../actions.ts';
 import { callFn, refusedBy, type FnAnswer } from '../../callfn.ts';
 import { shortDay } from '../book/moments.ts';
-import { actionCard, amber, gateFor, line, mayTell, mine, red, rpcStep, type Shown } from './common.ts';
+import { actionCard, amber, gateFor, line, mayTell, mine, red, rpcStep, saidNames, type Shown } from './common.ts';
 import { badArgs, refuse, isUuid, isDay, str, nameOf, last4 } from '../read/common.ts';
 
 type Row = Record<string, any>;
@@ -214,7 +214,8 @@ export const TOLD = defineKind<ToldArgs, ToldPreview>({
     return { preview: {
       title: fr ? `${nameOf(j.customers as Row)} : marqué averti` : `${nameOf(j.customers as Row)}: marked as told`,
       lines: [line(fr ? 'Marqué averti' : 'Marked as told', null, when), line(fr ? 'Comment' : 'How', null, a.how === 'call' ? (fr ? 'Je l’ai averti' : 'I told them') : (fr ? 'Texto envoyé à la main' : 'Text sent by hand'))],
-      warnings: [], mark: { id: a.job_id, how: a.how, kind: e.kind ?? null, day: String(now.day ?? j.day), start: now.start ?? null, end: now.end ?? null }
+      warnings: [], mark: { id: a.job_id, how: a.how, kind: e.kind ?? null, day: String(now.day ?? j.day), start: now.start ?? null, end: now.end ?? null },
+      said: saidNames(nameOf(j.customers as Row))
     }, basis: null };
   },
   basis: async () => null,

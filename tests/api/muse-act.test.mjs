@@ -234,7 +234,12 @@ test('an exact move (windows on): someone made late → the card names him and o
     const card = r.cards[0];
     assert.equal(card.status, 'proposed');
     assert.deepEqual(card.choices.map((c) => c.choice), ['late_ok'], 'the preview offers « Déplacer quand même »');
-    assert.ok(card.warnings.some((w) => w.level === 'amber' && /ExactB Muse sera en retard de \d+ min/.test(w.words)), JSON.stringify(card.warnings));
+    // ERRATA 70: the late line starts with the person (never « #8373 … ») and its minutes keep their unit (a no-break space)
+    assert.ok(card.warnings.some((w) => w.level === 'amber' && /^ExactB Muse sera en retard de \d+\u00a0min$/.test(w.words)), JSON.stringify(card.warnings));
+    // ERRATA 65: what Meta read of that card: the title's and the late line's names whole
+    const said = (await toolAnswers()).find((x) => typeof x.summary === 'string' && x.summary.startsWith('Déplacer'));
+    assert.equal(said?.summary, 'Déplacer le rendez-vous de ExactC Muse', JSON.stringify(said));
+    assert.ok((said?.warnings ?? []).some((w) => /^ExactB Muse sera en retard de \d+ min$/.test(w)), JSON.stringify(said));
     assert.deepEqual(await at(ids.C), before.C, 'nothing moved by the proposal');
     // ERRATA 60: the card's map puts the moved stop ON its route with its number — the server's order after the move
     // (move_preview's stops), the moved one as « new », never the day as it was with a pin beside it

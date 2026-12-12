@@ -6,7 +6,7 @@ import { fail } from '../../../_shared/http.ts';
 import type { Tool } from '../registry.ts';
 import type { CardWarning } from '../../cards.ts';
 import { defineKind, propose, type Step } from '../../actions.ts';
-import { actionCard, amber, gateFor, insertOnce, line, money, rpcStep, type Shown } from './common.ts';
+import { actionCard, amber, gateFor, insertOnce, line, money, rpcStep, saidOfJob, type Shown } from './common.ts';
 import { badArgs, refuse, isUuid, isDay, str, int, nameOf } from '../read/common.ts';
 
 type Row = Record<string, any>;
@@ -49,7 +49,8 @@ export const INVOICE = defineKind<InvoiceArgs, InvoicePreview>({
     if (inv && a.op === 'finish' && over > 0) warnings.push(amber(fr ? `${money(over, x.lang)} à remettre au client` : `${money(over, x.lang)} to give back to the customer`));
     return { preview: {
       title: fr ? `La facture de #${j.number} · ${nameOf(j.customers as Row)}` : `The invoice of #${j.number} · ${nameOf(j.customers as Row)}`,
-      lines: [line(fr ? 'Facture' : 'Invoice', invoiceWords(inv, x.lang), after)], warnings, invoice_id: inv?.id ?? null, status: inv?.status ?? null
+      lines: [line(fr ? 'Facture' : 'Invoice', invoiceWords(inv, x.lang), after)], warnings, invoice_id: inv?.id ?? null, status: inv?.status ?? null,
+      said: saidOfJob(j)
     }, basis: { status: inv?.status ?? null } };
   },
   async basis(p, x) {
