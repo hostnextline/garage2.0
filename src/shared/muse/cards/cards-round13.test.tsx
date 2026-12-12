@@ -75,7 +75,7 @@ beforeEach(() => {
 });
 afterEach(() => { act(() => render(null, box)); clearAll(); });
 
-const NB = (s: string) => s.replace(/[\u00a0\u202f]/g, ' ');
+const NB = (s: string) => s.replace(/[\u00a0\u202f]/g, ' ').replace(/\u2060/g, '');
 const APPT = { day: '2026-12-17', from: 480, to: 720, car: null, after: false, blocks: true };
 
 describe('ERRATA 78 (c): a booking card says the customer’s coming appointment', () => {
@@ -85,7 +85,7 @@ describe('ERRATA 78 (c): a booking card says the customer’s coming appointment
     expect(line.dataset.blocks).toBe('true');
     expect(NB(line.textContent!)).toBe('Marc a déjà un rendez-vous jeu. 17 déc., 8 h – 12 h.Pour un deuxième rendez-vous de la même voiture, touche « Modifier ».');
     // the appointment's moment never breaks inside
-    expect(line.querySelector('.banner, [role="status"], div')!.textContent).toContain('jeu.\u00a017\u00a0déc.,\u00a08\u00a0h\u00a0–\u00a012\u00a0h');
+    expect(line.querySelector('.banner, [role="status"], div')!.textContent).toContain('jeu.\u00a017\u00a0déc.,\u00a08\u00a0h\u00a0\u2060–\u2060\u00a012\u00a0h');
     expect(q('muse-booking-book')).toBeNull();
     expect(q('muse-card-choice-force')).toBeNull();
     expect(q('muse-card-modify')).not.toBeNull();

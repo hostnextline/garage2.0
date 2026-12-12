@@ -98,7 +98,8 @@ export function appointmentWhen(a: Pick<CardAppointment, 'day' | 'from' | 'to'>,
   const day = dayShort(a.day, l);
   const hours = a.from != null && a.to != null ? t('museCards.moments.hours', { from: clock(a.from, l), to: clock(a.to, l) }, l) : t('museCards.booking.allDay', undefined, l);
   // French writes the day small in a sentence (« a déjà un rendez-vous jeu. 17 déc. »); English keeps “Thu”
-  return unbroken(t('museCards.booking.when', { day: l === 'en' ? day : day.charAt(0).toLocaleLowerCase() + day.slice(1), hours }, l));
+  // in one piece: no-break spaces, and word joiners around the dash (a line broke after « 8 h – », fix13's own picture)
+  return unbroken(t('museCards.booking.when', { day: l === 'en' ? day : day.charAt(0).toLocaleLowerCase() + day.slice(1), hours }, l)).replace(/–/g, '\u2060–\u2060');
 }
 /** a sentence that ends on an abbreviation (“12 p.m.”) gets one final period, not two */
 export const oneDot = (s: string): string => s.replace(/\.\.$/, '.');
