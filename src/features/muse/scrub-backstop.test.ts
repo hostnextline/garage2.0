@@ -496,8 +496,8 @@ describe('ERRATA 29: the contexts are closed lists — « bon », the model numb
 
 describe('ERRATA 30: a unit before a number hides it, always', () => {
   it('« app / appt / apt / appart / appartement / logement / log / unité / unit / suite / local / bureau / porte » + « no / n° / numéro / # / : » + a number', () => {
-    for (const [s, out] of [['sur forester, app numéro 3', `sur forester, app numéro ${N}`], ['Dunlop, local 12', `Dunlop, local ${N}`], ['porte 2, 1985 lincoln', `porte ${N}, ${N} lincoln`],
-      ['sur forester, app. no 3', `sur forester, app. no ${N}`], ['Dunlop, appartement numéro 12', `${R}, appartement numéro ${N}`], ['logement: 4', `logement: ${N}`],
+    for (const [s, out] of [['sur forester, app numéro 3', `sur ${R}, app numéro ${N}`], ['Dunlop, local 12', `Dunlop, local ${N}`], ['porte 2, 1985 lincoln', `porte ${N}, ${N} lincoln`],
+      ['sur forester, app. no 3', `sur ${R}, app. no ${N}`], ['Dunlop, appartement numéro 12', `${R}, appartement numéro ${N}`], ['logement: 4', `logement: ${N}`],
       ['appart 6B', `appart ${N}`], ['Au 2e étage, porte 3', `Au 2e étage, porte ${N}`], ['unité 14', `unité ${N}`], ['suite #1100', `suite #${N}`], ['log 3', `log ${N}`]] as const) {
       expect(scrubText(s), s).toBe(out);
     }
@@ -506,7 +506,7 @@ describe('ERRATA 30: a unit before a number hides it, always', () => {
 
 describe('ERRATA 31 WITHDRAWN (round 7): the street net hides the street; a small number keeps its fate by net 1 alone', () => {
   it('round 6\'s street texts: the mention is « [rue] », a loose small number a word follows or a weak lead stands before is still hidden', () => {
-    for (const [s, out] of [['sur avalon\nau 12', `sur avalon\nau ${N}`], ['On est sur Wagner. Le 12, porte de côté.', `On est sur ${R}. Le ${N}, porte de côté.`],
+    for (const [s, out] of [['sur avalon\nau 12', `sur ${R}\nau ${N}`], ['On est sur Wagner. Le 12, porte de côté.', `On est sur ${R}. Le ${N}, porte de côté.`],
       ['rue des Érables à Laval… c\'est le 45', `${R} à Laval... c'est le ${N}`], ['on est sur fleury, au 12', `on est sur ${R}, au ${N}`],
       ['au coin de Papineau, le 14', `au coin de ${R}, le 14`], ['on est sur la rue Wagner, passez le 14', `on est sur la ${R}, passez le 14`],
       ['Je suis à Laval, camion 2', 'Je suis à Laval, camion 2'], ['sur Wagner, 2 ou 3 jours', `sur ${R}, 2 ou 3 jours`]] as const) {
@@ -588,8 +588,8 @@ describe('ERRATA 34: the price won back — each context closed, each under the 
   });
   it('a 24-hour time (0000–2359) after « vers / à / avant / après / entre / dès », in a text that names no street', () => {
     for (const s of ['Le client arrive vers 1430', 'à 0730 demain', 'avant 1600 svp', 'après 1215', 'entre 1300 et 1500', 'dès 0800']) expect(scrubText(s), s).toBe(s);
-    for (const [s, out] of [['vers 2460', `vers ${N}`], ['vers 1290', `vers ${N}`], ['il a 1430', `il a ${N}`], ['jsuis sur wagner a 1430', `jsuis sur wagner a ${N}`],
-      ['on est sur Wagner, à 1430', `on est sur ${R}, à ${N}`], ['on est sur wagner, à 1430', `on est sur wagner, à ${N}`]] as const) {
+    for (const [s, out] of [['vers 2460', `vers ${N}`], ['vers 1290', `vers ${N}`], ['il a 1430', `il a ${N}`], ['jsuis sur wagner a 1430', `jsuis sur ${R} a ${N}`],
+      ['on est sur Wagner, à 1430', `on est sur ${R}, à ${N}`], ['on est sur wagner, à 1430', `on est sur ${R}, à ${N}`]] as const) {
       expect(scrubText(s), s).toBe(out);
     }
   });

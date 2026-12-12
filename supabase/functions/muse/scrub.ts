@@ -1523,7 +1523,10 @@ function mentionsIn(x: Text, as: ScrubAs = {}, hiddenCivics: readonly Street[] =
       // « I live on / at », « mon adresse est / c'est », « adresse : »
       if (lead) while (x.T[j] && (['on', 'at', 'is', 'est', 'c'].includes(x.T[j].w)) && j < k + 3) j++;
       const s = nameAt(x, j);
-      if (s && !(s.near && w === 'on' && !x.T[j].up) && (!s.deny || x.T[s.k].up || anyCase)) {
+      // (« sur » right before a car, a brand or a colour that is a street, in lower case — « c'est sur wagner », « on est sur
+      // avalon »: SMS writes streets in lower case; fix7's own forms: the street said, its small civic in the next text)
+      const surBare = w === 'sur' && s && s.k === k + 1 && (s.deny === 'car' || s.deny === 'brand' || s.deny === 'colour');
+      if (s && !(s.near && w === 'on' && !x.T[j].up) && (!s.deny || x.T[s.k].up || anyCase || surBare)) {
         const e = withDirection(x, s.end);
         add(s.k, e, 'marker');
         // (e) « coin Beaubien et Lajeunesse »: the second street of a corner
@@ -1801,6 +1804,8 @@ function bareDate(x: Text, n: Num): boolean {
   const pw = x.T[p].w;
   if (pw === 'au' && x.T[p - 1]?.w === 'jusqu') return true;
   if (pw !== 'le') return false;
+  // (never before « sur / dans / on » and a name: « pour le 12 sur Zorblatt » is where)
+  if (gap(x, n.last) === 'space' && BETWEEN.has(x.T[n.last + 1]?.w ?? '')) return false;
   if (p > 0 && /^[ ']+$/.test(raw(x, p - 1)) && DATE_PREP.has(x.T[p - 1].w)) return true;
   return gap(x, n.last) === 'space' && AFTER_DATE.has(x.T[n.last + 1]?.w ?? '');
 }

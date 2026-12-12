@@ -75,7 +75,9 @@ describe('ERRATA 36: what a street mention is — a closed list', () => {
     }
   });
   it('never a town (the area, §12); a deny-list name (make, model, brand, colour, common word) only with a type, on file, or after a marker with a capital', () => {
-    for (const s of ['Je suis à Laval', 'sur Laval', 'Longueuil est loin', 'sur wagner demain', 'la Civic grise est prête', 'sur la table', 'sur place']) expect(scrubText(s), s).toBe(s);
+    for (const s of ['Je suis à Laval', 'sur Laval', 'Longueuil est loin', 'la Civic grise est prête', 'sur la table', 'sur place', 'sur la golf de Marc']) expect(scrubText(s), s).toBe(s);
+    // « sur » right before a car, a brand or a colour that is a street, in lower case: a street (fix7's own forms)
+    for (const s of ['sur wagner demain', 'on est sur avalon', 'sur rouge']) expect(scrubText(s), s).toContain(R);
     expect(scrubText('sur Wagner demain')).toBe(`sur ${R} demain`);
   });
   it('a person\'s name after a title is no street (« Mme Fleury le 14 »)', () => {
@@ -99,7 +101,7 @@ describe('ERRATA 31 withdrawn: a small number in a text that names a street keep
 describe('ERRATA 37 (net 1): verify6\'s three plausible classes closed in the number rules too', () => {
   it('(H) a count agrees: 1 + a singular, 2 or more + a plural or an invariable noun; « le 7 porte », « au 8 garage » are no counts', () => {
     expect(leaky([1, 19, 46, 60])).toEqual([]);
-    for (const [s, out] of [['sur wagner le 7 porte de cote svp', `sur wagner le ${N} porte de cote svp`], ['au 8 garage blanc', `au ${N} garage blanc`],
+    for (const [s, out] of [['sur wagner le 7 porte de cote svp', `sur ${R} le ${N} porte de cote svp`], ['au 8 garage blanc', `au ${N} garage blanc`],
       ['au 4 porte arrière', `au ${N} porte arrière`], ['5 camion blanc devant', `${N} camion blanc devant`], ['I\'m on wagner, 7 garage door', `I'm on wagner, ${N} garage door`]] as const) {
       expect(scrubText(s), s).toBe(out);
     }
@@ -234,5 +236,17 @@ describe('ERRATA 41 (round 7): a part number is no phone and no position', () =>
   it('« Denso 280-0367 », « Brembo 09.9772.11 »; a phone and a position stay hidden', () => {
     for (const s of ['Démarreur Denso 280-0367 commandé, 289 + pose 120', 'Rotor avant gauche Brembo 09.9772.11, plaquettes Akebono ACT1210']) expect(scrubText(s), s).toBe(s);
     for (const [s, out] of [['appelle au 280-0367', 'appelle au [téléphone]'], ['45.53129, -73.65446', '[position], [position]'], ['Denso 514 555-1234', 'Denso [téléphone]']] as const) expect(scrubText(s), s).toBe(out);
+  });
+});
+describe('fix7\'s own white-box forms against round 7 (muse/reports/fix7-proofs/adv7-forms.json): the plausible ones closed', () => {
+  it('« sur » + a car, a brand or a colour that is a street, in lower case, then the small civic in the next text', () => {
+    for (const [texts, civic, street] of [[["c'est sur wagner", 'le 7'], '7', 'wagner'], [['on est sur avalon', 'le 12'], '12', 'avalon'], [['sur golf', '#9'], '9', 'golf'],
+      [["j'habite sur lincoln", 'le 12'], '12', 'lincoln'], [['sur rouge', 'le 5'], '5', 'rouge']] as const) {
+      const f = { id: 0, in: texts.join('\n'), real: 'plausible', civic, street };
+      const out = texts.map((t) => scrubText(t)).join('\n');
+      expect(leakIs(f, out).leak, `${JSON.stringify(texts)} → ${JSON.stringify(out)}`).toBe(false);
+    }
+    // a day before « sur » and a name is where, not when
+    expect(scrubText('pour le 12 sur Zorblatt')).toBe(`pour le ${N} sur Zorblatt`);
   });
 });
