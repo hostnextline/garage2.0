@@ -61,11 +61,23 @@ const onTomtom = new Set<() => void>();
     then refused its tiles, changing that dead map threw, and the map on screen was never changed: blank, « © TomTom ».) */
 const tilesOff = new WeakMap<object, () => void>();
 const online = () => typeof navigator === 'undefined' || navigator.onLine !== false;
+/** ERRATA 88 (b), 80 (b): a tile placed with a 2D translate. Leaflet places each tile with translate3d, which gives every
+    tile its own composited layer; on a ×3 phone the seam between two ROWS of tiles then drew nothing at all (two device
+    rows of the sheet behind: the hair across « Sur la carte », pure white in light, black in dark). Measured with the
+    flat-tile detector: translate3d → 2 064 pixels off (rows 606–607), translate → 0, light and dark; the tile container
+    and the map pane keep theirs (panning and zooming move the whole layer as before) */
+export function flatTile(el: HTMLElement): void {
+  const t = el.style.transform;
+  if (!t.startsWith('translate3d(')) return;
+  el.style.transform = t.replace(/^translate3d\(\s*([^,]+),\s*([^,]+),[^)]*\)/, 'translate($1, $2)');
+}
+/** a tile layer's « tileloadstart »: fired right after Leaflet placed the tile */
+const flatOf = (e: Leaflet.TileEvent) => { if (e?.tile) flatTile(e.tile); };
 /** the tile layer of a new map: TomTom's (watched: refused → OpenStreetMap's, once) or OpenStreetMap's */
 function addTiles(L: LeafletNS, map: Leaflet.Map, key: string): void {
   const use = tiles.down ? '' : key;
   const first = tilesFor(use);
-  const layer = L.tileLayer(first.url, first.options).addTo(map);
+  const layer = L.tileLayer(first.url, first.options).on('tileloadstart', flatOf).addTo(map);
   if (!use) return;
   const toOsm = () => {
     onTomtom.delete(toOsm);
@@ -73,7 +85,7 @@ function addTiles(L: LeafletNS, map: Leaflet.Map, key: string): void {
     layer.off('tileerror', failed);
     layer.remove();
     const osm = tilesFor('');
-    L.tileLayer(osm.url, osm.options).addTo(map);
+    L.tileLayer(osm.url, osm.options).on('tileloadstart', flatOf).addTo(map);
   };
   function failed(e: Leaflet.TileErrorEvent) {
     if (!tiles.error(online())) return;
@@ -178,7 +190,8 @@ function arrangeLabels(box: HTMLElement | null, s?: State | null) {
     const [dx, dy] = nudgeOff(own, stops, { map: plain(map), core: icons[i] ?? own });
     // ERRATA 80 c: the route visibly starts at the DRAWN badge — a short tether, in the colour of the line leaving it, joins
     // the badge to its true place (where the line starts, under the stop)
-    setPush(mk, dx, dy, lineColorAt(s, mk) ?? 'var(--ink-2)');
+    const line = lineAt(s, mk);
+    setPush(mk, dx, dy, line?.color ?? 'var(--ink-2)', line ?? undefined);
     if (!dx && !dy) return;
     const b = icons[i]!;
     icons[i] = { left: b.left + dx, right: b.right + dx, top: b.top + dy, bottom: b.bottom + dy };
@@ -210,8 +223,10 @@ function arrangeLabels(box: HTMLElement | null, s?: State | null) {
   });
 }
 /** a marker moved off its true place by (dx, dy) px: kept on the element (the next run takes it off what it measures),
-    drawn with a transform, and joined to its true place by a tether when it went more than a few pixels (ERRATA 80 c) */
-export function setPush(mk: HTMLElement, dx: number, dy: number, color: string): void {
+    drawn with a transform, and joined to its true place by a tether when it went more than a few pixels (ERRATA 80 c).
+    ERRATA 88: the tether is the route leaving the badge — the width and the look of the line it joins (`line`; a stop
+    moved apart: 4 px), its round end on the line's own round start (mapview.css) */
+export function setPush(mk: HTMLElement, dx: number, dy: number, color: string, line?: { weight: number; opacity: number }): void {
   mk.dataset.nx = String(dx); mk.dataset.ny = String(dy);
   mk.style.transform = dx || dy ? `translate(${dx}px, ${dy}px)` : '';
   let tether = mk.querySelector<HTMLElement>(':scope > .mv-tether');
@@ -221,26 +236,31 @@ export function setPush(mk: HTMLElement, dx: number, dy: number, color: string):
   tether.style.width = `${far.toFixed(1)}px`;
   tether.style.transform = `rotate(${Math.atan2(-dy, -dx)}rad)`;
   tether.style.setProperty('--tc', color);
+  tether.style.setProperty('--tw', `${line?.weight ?? 4}px`);
+  // the line's opacity over its own light casing, as one solid colour: where the tether's round end lies on the route's
+  // round start the two are the very same colour (two see-through reds on each other made a darker dot, seen on the
+  // first AFTER crop)
+  tether.style.setProperty('--tp', `${Math.round(Math.min(1, Math.max(0, line?.opacity ?? 1)) * 100)}%`);
 }
-/** the colour of the route line that starts (or ends) where this marker really is, else null */
-function lineColorAt(s: State | null | undefined, mk: HTMLElement): string | null {
+/** the route line that starts (or ends) where this marker really is: its colour, width and opacity; else null */
+function lineAt(s: State | null | undefined, mk: HTMLElement): { color: string; weight: number; opacity: number } | null {
   if (!s) return null;
   try {
     const id = mk.dataset.mk;
     const d = id ? [...s.markers.entries()].find(([k]) => k === id)?.[1] : null;
     if (!d) return null;
     const at = s.map.latLngToContainerPoint(d.mk.getLatLng());
-    let best: { c: string; d: number } | null = null;
+    let best: { l: MapLine; d: number } | null = null;
     for (const l of s.lines) {
       const pts = l.stroke.getLatLngs() as Leaflet.LatLng[];
       for (const ll of [pts[0], pts[pts.length - 1]]) {
         if (!ll) continue;
         const p = s.map.latLngToContainerPoint(ll);
         const dd = Math.hypot(p.x - at.x, p.y - at.y);
-        if (dd < 3 && (!best || dd < best.d)) best = { c: safeColor(l.line.color, '#5D6B78'), d: dd };
+        if (dd < 3 && (!best || dd < best.d)) best = { l: l.line, d: dd };
       }
     }
-    return best?.c ?? null;
+    return best ? { color: safeColor(best.l.color, '#5D6B78'), weight: best.l.weight ?? 4, opacity: best.l.opacity ?? 0.9 } : null;
   } catch { return null; }
 }
 export function MapView(p: MapViewProps) {

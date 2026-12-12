@@ -27,7 +27,7 @@ vi.mock('leaflet', () => {
       };
     },
     control: { attribution: () => chain({}), zoom: () => chain({ remove() { /* */ } }) },
-    tileLayer: (url: string, o: Record<string, unknown>) => { tiles.push({ url, ...o }); return chain({}); },
+    tileLayer: (url: string, o: Record<string, unknown>) => { tiles.push({ url, ...o }); return chain({ on() { return this; } }); },
     layerGroup: () => chain({ clearLayers() { log.push('clear'); } }),
     divIcon: (o: { html: string }) => o,
     latLngBounds: (p: unknown) => p,

@@ -51,10 +51,18 @@
 .mv-pin span { position: absolute; inset: 7px; border-radius: 50%; background: var(--solid); }
 
 /* a marker moved off its true place (ERRATA 80 c, d): a short tether in the route's colour back to where the line starts;
-   the icon above it (both positioned: the later one paints on top) */
+   the icon above it (both positioned: the later one paints on top). ERRATA 88: it is the route leaving the badge — the
+   line's width (--tw) and its colour as the route shows it (its opacity over its light casing, --tp, as one solid colour:
+   no darker dot where the two overlap), round at both ends, its far end's round cap centred on the true place (half a
+   width past the tether's end: the route's own round start, so the two meet with no elbow); its light casing (the
+   route's 2 px each side) stops half a width before the true place, so nothing light is drawn across the route there */
 .mv-num, .mv-badge { position: relative; }
-.mv-tether { position: absolute; left: 50%; top: 50%; height: 4px; margin-top: -2px; transform-origin: 0 50%; border-radius: 2px;
-  background: var(--tc, var(--ink-2)); box-shadow: 0 0 0 2px var(--solid); pointer-events: none; }
+.mv-tether { position: absolute; left: 50%; top: 50%; height: calc(var(--tw, 4px) + 4px); margin-top: calc(var(--tw, 4px) / -2 - 2px);
+  transform-origin: 0 50%; pointer-events: none; }
+.mv-tether::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; right: calc(var(--tw, 4px) / 2); border-radius: 999px;
+  background: var(--solid); }
+.mv-tether::after { content: ''; position: absolute; left: 0; top: 2px; bottom: 2px; right: calc(var(--tw, 4px) / -2); border-radius: 999px;
+  background: color-mix(in srgb, var(--tc, var(--ink-2)) var(--tp, 100%), var(--solid)); }
 
 /* the words next to a marker */
 .mv-label { position: absolute; left: calc(100% + 6px); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; padding: 3px 9px 4px;
