@@ -148,6 +148,10 @@ export const errors = {
   muse_down: 'Muse ne répond pas. Réessaie dans un instant.',
   busy_other: 'Une autre question est en cours sur ton autre appareil.',
   pending: 'C’est déjà en cours sur ton autre appareil.',
+  /* ERRATA 78, 79 : une carte de réservation et les vrais rendez-vous */
+  booked: 'Ce client a déjà été réservé après cette carte.',
+  has_job: 'Ce client a déjà un rendez-vous qui s’en vient.',
+  sibling: 'Ce client vient d’être réservé par l’autre carte.',
   photo_type: 'Ce format de photo n’est pas lu. Prends la photo avec l’appareil photo.',
   photo_too_big: 'Cette photo est trop lourde, même réduite. Essaie une autre photo.',
   photos_many: '3 photos au plus par question.',
