@@ -56,9 +56,14 @@ export interface ProposalBase {
   /** « Fait ✓ »: « Ouvrir » (an app address) and « Remettre comme avant » (the kind has an undo, §7.3) */
   done: { href: string | null; undo: boolean } | null;
   /** a card cancelled by a newer one (ERRATA 72 d): `replaced` « Remplacée par une carte plus récente », `booked` « Ce
-      client vient d’être réservé par une autre carte » (another card of the conversation was confirmed); else null */
-  ended?: 'replaced' | 'booked' | null;
+      client vient d’être réservé par une autre carte » (another card of the conversation was confirmed) — or, with the
+      booking card's `appointment` (ERRATA 78), « Ce client a déjà été réservé (jeu. 17 déc., 8 h – 12 h) après cette
+      carte. » (a job made anywhere after it); `sibling` « Ce client vient d’être réservé par l’autre carte » (two cards of
+      one answer, ERRATA 79); else null */
+  ended?: Ended;
 }
+/** why a card no longer waits, when a newer card or a booking ended it (ERRATA 72 d, 78, 79) */
+export type Ended = 'replaced' | 'booked' | 'sibling' | null;
 
 /** a line « before → after », the server's words; before null = new, after null = gone */
 export interface CardLine { label: string; before: string | null; after: string | null }
@@ -131,8 +136,8 @@ export interface MomentsCard {
   /** the moment tapped was taken meanwhile: « Ce moment n'est plus libre » above that day's other places */
   taken: boolean;
   tainted: CardTaint | null;
-  /** a newer card replaced it, or the customer was booked by another card (ERRATA 72 d) */
-  ended?: 'replaced' | 'booked' | null;
+  /** a newer card replaced it, or the customer was booked by another card or elsewhere (ERRATA 72 d, 78) */
+  ended?: Ended;
 }
 
 /** a sure place picked in the card's `AddressField` (sent back as `place`) */
@@ -181,6 +186,18 @@ export interface BookingCard extends ProposalBase {
   text: { first_name: string; off: string | null };
   problem: string | null;
   notes: string | null;
+  /** the customer's appointment that counts for this card (ERRATA 78), read from the jobs table (any source); null: none */
+  appointment?: CardAppointment | null;
+}
+/** a customer's appointment as a booking card says it (ERRATA 78): its day and hours (`from` / `to`, minutes of the day:
+    its window, else its block's; null = « dans la journée »); `after` = made after this card, the same car or none named
+    (the card ended, `booked`: « Ce client a déjà été réservé (jeu. 17 déc., 8 h – 12 h) après cette carte. »); `blocks` =
+    the same car or none named: « Marc a déjà un rendez-vous jeu. 17 déc., 8 h – 12 h. » above the buttons and no
+    « Réserver »; else it is for another named car (`car`): said, and the card still books */
+export interface CardAppointment {
+  day: string; from: number | null; to: number | null;
+  car: { year: number | null; make: string; model: string } | null;
+  after: boolean; blocks: boolean;
 }
 
 /** a vehicle's stops of a day in order (the app's `DayOrderList`, src/data/dayOrder.ts) */

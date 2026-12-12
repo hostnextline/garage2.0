@@ -28,6 +28,8 @@ export const museCards = {
     cancelled: 'Annulé',
     replaced: 'Remplacée par une carte plus récente',
     booked: 'Ce client vient d’être réservé par une autre carte',
+    bookedAfter: 'Ce client a déjà été réservé ({when}) après cette carte.',
+    sibling: 'Ce client vient d’être réservé par l’autre carte',
     expired: 'Expirée\u00a0: redemande à Muse',
     continued: 'Continué dans l’app',
     shadow: 'Essai\u00a0: rien n’a été fait',
@@ -101,7 +103,14 @@ export const museCards = {
     orNew: 'Ou un nouveau client\u00a0:',
     pickCar: 'Quelle voiture\u202f?',
     problemIs: 'Problème\u00a0: {text}',
-    notesIs: 'Notes\u00a0: {text}'
+    notesIs: 'Notes\u00a0: {text}',
+    /* le rendez-vous que le client a déjà (ERRATA 78) : la même voiture (ou aucune nommée) = pas de «\u00a0Réserver\u00a0» */
+    hasAppt: '{name} a déjà un rendez-vous {when}.',
+    hasApptCar: '{name} a déjà un rendez-vous {when} ({car}).',
+    hasApptHint: 'Pour un deuxième rendez-vous de la même voiture, touche «\u00a0Modifier\u00a0».',
+    when: '{day}, {hours}',
+    allDay: 'dans la journée',
+    someone: 'Ce client'
   },
   /* pourquoi le texto de confirmation ne partira pas (le code du serveur) */
   noTextWhy: {

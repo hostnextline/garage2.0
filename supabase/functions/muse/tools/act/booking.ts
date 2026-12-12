@@ -6,14 +6,14 @@
 // `bookingKind(kind)` is exported so the chats (E7) define `chat_booking` / `auto_booking` with the very same steps.
 // Owner: E3.
 import type { Caller } from '../../../_shared/db.ts';
-import { settings } from '../../../_shared/db.ts';
+import { adminDb, settings } from '../../../_shared/db.ts';
 import { fail } from '../../../_shared/http.ts';
 import type { Lang } from '../../../_shared/texts.ts';
 import type { Ctx, Tool } from '../registry.ts';
 import type {
   BookingCard, CardCar, CardMoment, CardNewCustomer, CardPlace, CardPlaceField, CardService, MomentsCard, ProposalKind, VehicleKind
 } from '../../cards.ts';
-import { baseOf, defineKind, loadProposal, opOf, propose, type KindDef, type PreviewCtx, type Proposal, type Step } from '../../actions.ts';
+import { appointmentOf, appointmentWords, baseOf, defineKind, loadProposal, opOf, propose, type KindDef, type PreviewCtx, type Proposal, type Step } from '../../actions.ts';
 import { callFn, refusedBy } from '../../callfn.ts';
 import { onePhone, addressWords } from '../../words.ts';
 import {
@@ -180,7 +180,9 @@ function bookingCard(p: Proposal<BookingArgs, BookingPreview>): BookingCard {
     ...baseOf(p), type: 'booking', customer: v.customer, new_customer: nc, dupes: v.dupes,
     ...(a.choose_customer && !v.customer ? { choose_customer: true } : {}), car: v.car, ...(v.cars?.length ? { cars: v.cars } : {}), services: v.services,
     total_cents: v.total_cents, moment, offered: v.offered, others: v.others, place: v.place, area: a.area ?? null,
-    text: { first_name: v.first_name, off: v.off }, problem: a.problem, notes: a.notes
+    text: { first_name: v.first_name, off: v.off }, problem: a.problem, notes: a.notes,
+    // the customer's appointment that counts for it (ERRATA 78): the jobs table, read by `withJobs` or kept by the claim
+    appointment: appointmentOf(p)
   };
 }
 
@@ -239,6 +241,13 @@ function steps(p: Proposal<BookingArgs, BookingPreview>, x: Parameters<KindDef['
       ...placeFields(a.place), source: 'phone', duration_min: a.duration, problem: a.problem, notes: a.notes,
       vehicle_kind: a.need ? null : a.kind, truck_id: truck, ...(x.choice === 'force' ? { force: true } : {})
     } });
+    // ERRATA 78 (a), the last instant: a job of this customer made since the claim (the database refused this one) — said
+    // with that appointment's day and hours
+    if (!r.ok && r.code === 'booked') {
+      const { data: seen } = await adminDb().rpc('muse_book_seen', { p_id: p.id });
+      const appt = appointmentOf({ result: { appointment: seen ?? null } });
+      return appt ? { ok: false, code: 'booked', error: appointmentWords({ ...appt, after: true }, p.preview?.first_name ?? '', x.lang) } : r;
+    }
     if (!r.ok) return r;
     return { ok: true, rows: (r.data.rows ?? {}) as Record<string, Row[]>, target: { job_id: String(r.data.job_id ?? jobId), customer_id: await customerId() } };
   } });

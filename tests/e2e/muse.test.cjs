@@ -704,3 +704,65 @@ step('17. ERRATA 77: a 320 px phone — the top bar\'s title fits (« H.I.S »),
   await h.shot(o.page, 'muse-17-phone320');
   x.noErrors(o.page);
 });
+
+step('18. ERRATA 78 (verify12\'s W12b): Marc\'s booking card waits in the owner\'s window; Nadia books Marc in the app (a phone call); Marc texts « Merci, à jeudi! » → the new draft carries NO card; the old card, read again, is greyed « Ce client a déjà été réservé (…) après cette carte. », no « Réserver »; ONE job', async () => {
+  h.sql(`update public.staff set prefs = prefs || '{"texts": true}' where id = '${who.owner.id}'`);
+  const hook = h.sql(`insert into public.secrets (key, value) values ('call_hook', 'hook-e2e-muse-w12b') on conflict (key) do update set value = excluded.value returning value`);
+  const oil = h.sql(`select id from public.services where active and deleted_at is null and price_cents is not null order by sort, name_fr limit 1`);
+  const ref = `s${h.sql(`select n from (select id, row_number() over (order by sort, name_fr) n from public.services where active and deleted_at is null and (not is_promo or promo_until is null or promo_until >= public.local_today())) s where id = '${oil}'`)}`;
+  const digits = h.sql(`select phone from public.customers where id = '${C.Marc}'`).replace(/\D/g, '').slice(-10);
+  const texts = async (body) => {
+    await fetch('http://127.0.0.1:8021/ghl/_reply', { method: 'POST', headers: { authorization: 'Bearer pit-x', 'content-type': 'application/json' }, body: JSON.stringify({ contactId: `ct_1${digits}`, body }) });
+    const r = await fetch(`${h.API}/functions/v1/ring?k=${hook}&t=sms`, { method: 'POST', headers: { apikey: h.K.anon, 'content-type': 'application/json' }, body: JSON.stringify({ full_name: 'Marc Roy', phone: `+1${digits}`, message: { body } }) });
+    assert.equal((await r.json()).ok, true);
+  };
+  const marcJobs = () => Number(h.sql(`select count(*) from public.jobs where customer_id = '${C.Marc}' and deleted_at is null and day >= public.local_today()`));
+  const o = await as('owner', PHONE);
+  await o.page.getByTestId('app').waitFor({ timeout: 20000 });
+  await x.clearMock();
+  // 1. Marc texts: the window, Muse's draft and its Thursday card, « Réserver » live
+  await M.turns({ tools: [{ name: 'moments', arguments: { services: [ref], day: THURSDAY } }] }, { tools: [{ name: 'propose_booking', arguments: { offer: 1 } }] },
+    { text: 'Bonjour Marc, nous avons de la place jeudi avec le camion.' });
+  await texts('Bonjour, j’aimerais un changement d’huile jeudi');
+  const peek = o.page.locator('[data-testid="text-peek"], [data-testid="text-head"]').first();
+  const win = o.page.getByTestId('text-window');
+  await Promise.race([win.waitFor({ timeout: 30000 }), peek.waitFor({ timeout: 30000 })]);
+  if (!(await win.isVisible().catch(() => false))) await peek.click();
+  const box = win.getByTestId('text-window-input');
+  await until(() => box.inputValue(), (v) => /^Bonjour Marc/.test(v), 30000);
+  await win.getByTestId('muse-reply-open-card').click();
+  const sheet = o.page.getByTestId('muse-reply-card-sheet');
+  const card = sheet.locator('[data-testid="muse-cv"][data-card="booking"]');
+  await card.waitFor({ timeout: 20000 });
+  assert.ok(await card.getByTestId('muse-booking-book').isEnabled(), '« Réserver » live while nobody booked Marc');
+  const cardId = await card.getAttribute('data-id');
+  await sheet.locator('.sheet-x').click();
+  await sheet.waitFor({ state: 'hidden', timeout: 10000 });
+  // 2. Nadia books Marc herself in the app's booking screen (he phoned): book_job, no Muse
+  const bj = await x.rpcAs(await x.jwtOf(who.nadia.email), 'book_job', { p_op: randomUUID(), p_job: { customer_id: C.Marc, day: THURSDAY, block: 'day', win_start: 480, duration_min: 45, truck_id: T.complet }, p_items: [] });
+  assert.ok(bj.job_id, JSON.stringify(bj).slice(0, 300));
+  assert.equal(marcJobs(), 1);
+  // 3. Marc texts « Merci, à jeudi! »: the window's new draft comes WITHOUT the card
+  await M.turns({ text: 'Avec plaisir Marc, à jeudi.' });
+  await texts('Merci, à jeudi!');
+  const t0 = Date.now();
+  while (Date.now() - t0 < 40000) {
+    if (/^Avec plaisir/.test(await box.inputValue().catch(() => ''))) break;
+    const again = win.getByTestId('muse-reply-propose');
+    if (await again.isVisible().catch(() => false)) await again.click().catch(() => {});
+    await o.page.waitForTimeout(500);
+  }
+  assert.match(await box.inputValue(), /^Avec plaisir Marc/);
+  await o.page.waitForTimeout(1000);
+  assert.equal(await win.getByTestId('muse-reply-open-card').count(), 0, 'the « Merci » draft carries no booking card');
+  await h.shot(o.page, 'muse-18-merci-sans-carte');
+  // 4. the old card read again (its own read, as the window and the panel do): greyed, why, no « Réserver »
+  const read = await (await fetch(`${h.API}/functions/v1/muse`, { method: 'POST', headers: { apikey: h.K.anon, authorization: `Bearer ${who.owner.jwt}`, 'content-type': 'application/json' }, body: JSON.stringify({ action: 'card', id: cardId }) })).json();
+  assert.deepEqual([read.card?.status, read.card?.ended, read.card?.appointment?.after], ['cancelled', 'booked', true], JSON.stringify(read).slice(0, 400));
+  // its « Réserver » tapped anyway (a cached window): refused with the appointment's words, nothing booked
+  const tap = await (await fetch(`${h.API}/functions/v1/muse`, { method: 'POST', headers: { apikey: h.K.anon, authorization: `Bearer ${who.owner.jwt}`, 'content-type': 'application/json' }, body: JSON.stringify({ action: 'confirm', id: cardId, base: h.APP }) })).json();
+  assert.equal(tap.code, 'booked', JSON.stringify(tap).slice(0, 300));
+  assert.match(tap.error, /^Ce client a déjà été réservé \(jeu\. \d{1,2} [^,]+, 8 h – 12 h\) après cette carte\.$/);
+  assert.equal(marcJobs(), 1, 'never a second job for Marc');
+  x.noErrors(o.page);
+});

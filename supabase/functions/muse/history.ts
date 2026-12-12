@@ -4,7 +4,7 @@
 // them); each action checks who asks first. The admin's `private` rows reach only him (§22.4). Owner: E1.
 import { fail, json } from '../_shared/http.ts';
 import { adminDb, caller, type Caller } from '../_shared/db.ts';
-import { cardOf, proposalOf } from './actions.ts';
+import { cardOf, proposalOf, withJobs } from './actions.ts';
 import type { ActionRun, Body } from './handler.ts';
 import type { MuseActionRow, MuseFinish, MuseLogRow, MuseTurn } from './events.ts';
 import type { Card } from './cards.ts';
@@ -23,8 +23,16 @@ export function finishOf(row: { finish: string | null; created_at: string }, now
   return now - Date.parse(row.created_at) > LEFT_RUNNING_MS ? 'cut' : null;
 }
 
-/** a card drawn again from a `muse_actions` row; null for a kind no longer known */
-function cardOfRow(row: Record<string, unknown>): Card | null {
+/** a card drawn again from a `muse_actions` row (a booking card still waiting read against the real appointments first,
+    ERRATA 78); null for a kind no longer known */
+async function cardOfRow(row: Record<string, unknown>): Promise<Card | null> {
+  let p;
+  try { p = proposalOf(row); } catch { return null; }
+  const q = await withJobs(p);
+  try { return cardOf(q); } catch { return null; }
+}
+/** a card drawn as its row keeps it (the owner's « Questions de l'équipe »); null for a kind no longer known */
+function cardKept(row: Record<string, unknown>): Card | null {
   try { return cardOf(proposalOf(row)); } catch { return null; }
 }
 
@@ -72,7 +80,7 @@ async function cardsOf(ids: string[]): Promise<Map<string, Card[]>> {
   const { data, error } = await adminDb().from('muse_actions').select('*').in('question_id', ids).order('created_at');
   if (error) throw error;
   for (const row of (data || []) as Record<string, unknown>[]) {
-    const card = cardOfRow(row);
+    const card = await cardOfRow(row);
     if (card) out.set(row.question_id as string, [...(out.get(row.question_id as string) ?? []), card]);
   }
   return out;
@@ -138,7 +146,8 @@ export const actions: ActionRun = async (b, { req }) => {
     id: r.id, question_id: r.question_id, staff_id: r.staff_id, staff_name: names.get(r.staff_id) ?? '', actor: r.actor, kind: r.kind,
     status: r.status, error: r.error, tainted: !!r.tainted, private: !!r.private, at: r.created_at, decided_at: r.decided_at,
     steps: (Array.isArray(r.steps) ? r.steps : []).map((s: Record<string, any>) => ({ step: s.step, ok: !!s.ok, code: s.code ?? null, at: s.at })),
-    card: cardOfRow(r)
+    // the owner's log draws each row as it is kept (no read of the jobs: a list of 100, nobody books from it)
+    card: cardKept(r)
   }));
   return json({ ok: true, actions: list });
 };

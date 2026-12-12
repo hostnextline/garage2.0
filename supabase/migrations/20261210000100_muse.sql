@@ -134,9 +134,14 @@ create or replace trigger activity_via before insert on public.activity for each
 
 create or replace function public.jobs_via() returns trigger
 language plpgsql security definer set search_path = public as $$
+declare v_ref uuid;
 begin
   if coalesce(current_setting('role', true), '') in ('authenticated', 'anon') then
-    new.via := case when public.muse_via_ref() is not null then 'muse' end;
+    v_ref := public.muse_via_ref();
+    new.via := case when v_ref is not null then 'muse' end;
+    -- ERRATA 78: a Muse booking checked once more right before its job is written; every person's job of a customer one
+    -- at a time with it (public.muse_book_guard, below)
+    perform public.muse_book_guard(new.customer_id, v_ref);
   end if;
   return new;
 end $$;
@@ -198,37 +203,143 @@ create or replace trigger settings_muse_guard before update of muse on public.se
 -- « Confirmer » takes its proposal (§8.2): one statement, so two taps or two devices get it once. A proposal of that person,
 -- proposed and not expired, or running and taken more than 2 minutes ago (each step is idempotent: a stuck claim may be
 -- taken again). Null: not taken (the function reads the row to say why: pending, done, expired, not_yours…).
--- ERRATA 72 (c): a booking card (a conversation's, chat_booking / auto_booking, or a question's, booking) is claimed one at
--- a time per customer (a number with no file: per number; an advisory lock until the claim's end: two cards confirmed at
--- the same instant on two phones go one after the other), and never once ANOTHER booking card of the same customer (a
--- number with no file: of that number) was confirmed after this one was made — unless both name a car and not the same
--- one, or one answer proposed both: an old window, a second phone or a cached card can never make a second job. It is set `refused` (`superseded`,
--- « Ce client vient d'être réservé par une carte plus récente. »). A card made after that booking (a second car) is taken
--- as any other.
+-- ERRATA 72 (c), 78, 79: a booking card (a conversation's, chat_booking / auto_booking, or a question's, booking) is
+-- claimed one at a time per customer (a number with no file: per number; an advisory lock until the claim's end: two
+-- cards confirmed at the same instant on two phones go one after the other), and never:
+--   * once ANOTHER booking card of the same customer (a number with no file: of that number) was confirmed after this one
+--     was made — `refused` (`superseded`, « Ce client vient d'être réservé par une carte plus récente. »); two cards of ONE
+--     answer are alternatives (« jeudi ou vendredi », ERRATA 79): `cancelled` (`sibling`, « … par l'autre carte »);
+--   * once the customer has an appointment in the jobs table (ERRATA 78: ANY source — the booking screen, the agenda, a
+--     phone call, another card, the pilot) that is the same car or names none: one made after the card → `cancelled`
+--     (`booked`, « Ce client a déjà été réservé (jeu. 17 déc., 8 h – 12 h) après cette carte. »); a coming one made before
+--     it → `refused` (`has_job`, « Marc a déjà un rendez-vous jeu. 17 déc., 8 h – 12 h. »). The appointment is kept in
+--     `result.appointment` (the card and the server's words say it).
+-- Only two DIFFERENT named cars may both book. An old window, a second phone, a cached card or a booking made elsewhere can
+-- never make a second job through Muse.
+
+-- the lock of a booking card's customer: his file, else the conversation's number (a chat) or the new customer's number
+-- (a question's « Nouveau client »); null = nobody to lock (an area's places, no one named yet)
+create or replace function public.muse_book_key(p_kind text, p_target jsonb, p_args jsonb) returns text
+language sql immutable set search_path = public as $$
+  select case when coalesce(p_target->>'customer_id', p_args->>'customer_id') is not null
+              then 'muse:book:' || coalesce(p_target->>'customer_id', p_args->>'customer_id')
+              when nullif(right(regexp_replace(coalesce(case when p_kind <> 'booking' then p_target->>'digits' end,
+                     p_args #>> '{new_customer,phone}', ''), '\D', '', 'g'), 10), '') is not null
+              then 'muse:book:n:' || right(regexp_replace(coalesce(case when p_kind <> 'booking' then p_target->>'digits' end,
+                     p_args #>> '{new_customer,phone}', ''), '\D', '', 'g'), 10) end
+$$;
+
+-- ERRATA 78: the customer's appointment that counts for a booking card, read from the jobs table (any source). A job of
+-- the customer (a number with no file: of the files with that number), not cancelled, not the one the card made itself:
+--   made AFTER the card, the same car or none named (either side)            → after, blocks (the card can no longer book);
+--   a coming appointment (booked, on the way, on site; today or later):
+--     the same car or none named                                              → blocks (« Réserver » is not offered);
+--     another named car                                                       → said on the card, the card still books.
+-- The most decisive first (blocking, made after, the nearest day). Its moment in minutes: the window, else the block's
+-- hours (`from`, `to`; null for « dans la journée »), the car's words for another car. Null = nothing to say.
+create or replace function public.muse_book_seen(p_id uuid) returns jsonb
+language plpgsql stable set search_path = public as $$
+declare a record; v_who uuid; v_num text; v jsonb;
+begin
+  select m.id, m.kind, m.target, m.args, m.created_at into a from public.muse_actions m where m.id = p_id;
+  if not found or a.kind not in ('booking', 'chat_booking', 'auto_booking') then return null; end if;
+  v_who := case when coalesce(a.target->>'customer_id', a.args->>'customer_id') ~* '^[0-9a-f-]{36}$'
+                then coalesce(a.target->>'customer_id', a.args->>'customer_id')::uuid end;
+  v_num := nullif(right(regexp_replace(coalesce(case when a.kind <> 'booking' then a.target->>'digits' end,
+             a.args #>> '{new_customer,phone}', ''), '\D', '', 'g'), 10), '');
+  if v_who is null and v_num is null then return null; end if;
+  select jsonb_build_object('job_id', j.id, 'day', j.day, 'block', j.block, 'win_start', j.win_start, 'win_end', j.win_end,
+           'flex', j.win_flex, 'from', j.f, 'to', j.t, 'after', j.aft, 'blocks', j.same,
+           'car', case when j.same or j.vehicle_id is null then null
+                       else (select jsonb_build_object('year', v.year, 'make', v.make, 'model', v.model) from public.vehicles v where v.id = j.vehicle_id) end)
+    into v
+    from (select x.id, x.day, x.block, x.win_start, x.win_end, x.win_flex, x.vehicle_id, x.created_at,
+                 (a.args->>'vehicle_id' is null or x.vehicle_id is null or x.vehicle_id::text = a.args->>'vehicle_id') as same,
+                 (x.created_at > a.created_at) as made_after,
+                 case when x.win_start is not null and x.win_end is not null and not x.win_flex then x.win_start
+                      else (select b.start_min from public.blocks_set() b where b.key = x.block) end as f,
+                 case when x.win_start is not null and x.win_end is not null and not x.win_flex then x.win_end
+                      else (select b.end_min from public.blocks_set() b where b.key = x.block) end as t,
+                 x.status in ('booked', 'en_route', 'on_site') and x.day >= public.local_today() as coming
+            from public.jobs x
+           where x.deleted_at is null and x.status <> 'cancelled'
+             and x.id::text is distinct from a.target->>'job_id'
+             and ((v_who is not null and x.customer_id = v_who)
+               or (v_who is null and x.customer_id in (select c.id from public.customers c where c.phone_digits = v_num and c.deleted_at is null)))
+         ) j0
+         cross join lateral (select j0.*, j0.made_after and j0.same as aft) j
+   where j.aft or j.coming
+   order by j.same desc, j.aft desc, j.day, j.created_at
+   limit 1;
+  return v;
+end $$;
+
+-- the card's appointment, and a live card (draft, proposed) ended once a job of its customer was made after it, the same
+-- car or none named: `cancelled` / `booked` (or `sibling` when the card that booked is of the same answer, `p_by`), the
+-- appointment in `result.appointment` — written once, so every later read, `lastMoments` and the claim agree. Asked by the
+-- card's own read, `lastMoments`, the thread, every answer that draws a booking card, and after a booking (actions.ts).
+create or replace function public.muse_book_check(p_id uuid, p_by uuid default null) returns jsonb
+language plpgsql volatile set search_path = public as $$
+declare v jsonb; v_q uuid; v_by uuid;
+begin
+  v := public.muse_book_seen(p_id);
+  if v is null or not coalesce((v->>'after')::boolean, false) then return v; end if;
+  select question_id into v_q from public.muse_actions where id = p_id;
+  if p_by is not null then select question_id into v_by from public.muse_actions where id = p_by; end if;
+  update public.muse_actions set status = 'cancelled', decided_at = now(),
+         error = case when v_by is not null and v_q = v_by then 'sibling' else 'booked' end,
+         result = coalesce(result, '{}'::jsonb) - 'changed' || jsonb_build_object('appointment', v)
+   where id = p_id and status in ('draft', 'proposed');
+  return v || jsonb_build_object('ended', found);
+end $$;
+
 create or replace function public.muse_claim(p_id uuid, p_staff uuid) returns jsonb
 language plpgsql volatile set search_path = public as $$
-declare a public.muse_actions; v jsonb; who text; num text;
+declare a public.muse_actions; v jsonb; who text; num text; k text; o record; seen jsonb;
 begin
   select * into a from public.muse_actions where id = p_id and staff_id = p_staff;
   if not found then return null; end if;
   if a.kind in ('booking', 'chat_booking', 'auto_booking') then
     who := coalesce(a.target->>'customer_id', a.args->>'customer_id');
     num := case when a.kind <> 'booking' then nullif(a.target->>'digits', '') end;
-    if who is not null or num is not null then
-      perform pg_advisory_xact_lock(hashtextextended('muse:book:' || coalesce(who, 'n:' || num), 0));
-      if exists (
-        select 1 from public.muse_actions o
-         where o.id <> a.id and o.kind in ('booking', 'chat_booking', 'auto_booking') and o.status in ('running', 'done')
-           and coalesce(o.claimed_at, o.decided_at, o.created_at) > a.created_at
-           and ((who is not null and coalesce(o.target->>'customer_id', o.args->>'customer_id') = who)
-             or (who is null and o.kind <> 'booking' and o.target->>'digits' = num))
-           and not (o.question_id is not null and o.question_id = a.question_id)
-           and not (a.args->>'vehicle_id' is not null and o.args->>'vehicle_id' is not null
-                    and a.args->>'vehicle_id' <> o.args->>'vehicle_id')) then
-        update public.muse_actions set status = 'refused', error = 'superseded', decided_at = now(),
-               result = jsonb_build_object('error', 'Ce client vient d’être réservé par une carte plus récente.')
-         where id = a.id and status = 'proposed' and expires_at > now();
+    k := public.muse_book_key(a.kind, a.target, a.args);
+    if k is not null then
+      perform pg_advisory_xact_lock(hashtextextended(k, 0));
+      select x.id, x.question_id into o from public.muse_actions x
+       where x.id <> a.id and x.kind in ('booking', 'chat_booking', 'auto_booking') and x.status in ('running', 'done')
+         and coalesce(x.claimed_at, x.decided_at, x.created_at) > a.created_at
+         and ((who is not null and coalesce(x.target->>'customer_id', x.args->>'customer_id') = who)
+           or (who is null and num is not null and x.kind <> 'booking' and x.target->>'digits' = num))
+         and not (a.args->>'vehicle_id' is not null and x.args->>'vehicle_id' is not null
+                  and a.args->>'vehicle_id' <> x.args->>'vehicle_id')
+       order by (x.question_id is not distinct from a.question_id and x.question_id is not null) desc
+       limit 1;
+      if found then
+        if o.question_id is not null and o.question_id = a.question_id then
+          update public.muse_actions set status = 'cancelled', error = 'sibling', decided_at = now()
+           where id = a.id and status = 'proposed' and expires_at > now();
+        else
+          update public.muse_actions set status = 'refused', error = 'superseded', decided_at = now(),
+                 result = jsonb_build_object('error', 'Ce client vient d’être réservé par une carte plus récente.')
+           where id = a.id and status = 'proposed' and expires_at > now();
+        end if;
         return null;
+      end if;
+      -- ERRATA 78: the real appointments (a stuck claim taken again skips it: its own job may be there already)
+      if a.status = 'proposed' and a.expires_at > now() then
+        seen := public.muse_book_seen(a.id);
+        if coalesce((seen->>'blocks')::boolean, false) then
+          if (seen->>'after')::boolean then
+            update public.muse_actions set status = 'cancelled', error = 'booked', decided_at = now(),
+                   result = coalesce(result, '{}'::jsonb) - 'changed' || jsonb_build_object('appointment', seen)
+             where id = a.id and status = 'proposed';
+          else
+            update public.muse_actions set status = 'refused', error = 'has_job', decided_at = now(),
+                   result = jsonb_build_object('appointment', seen)
+             where id = a.id and status = 'proposed';
+          end if;
+          return null;
+        end if;
       end if;
     end if;
   end if;
@@ -238,6 +349,33 @@ begin
        or (m.status = 'running' and m.claimed_at < now() - interval '2 minutes'))
   returning to_jsonb(m) into v;
   return v;
+end $$;
+
+-- ERRATA 78 (a), the last instant: a job a Muse booking card makes (its « Réserver »: `book_job` as the person, with
+-- Muse's headers) is checked once more right before it is written, under the claim's lock of that customer: a job of that
+-- customer made by anyone since the claim (the same car or none named) refuses it (`booked`), nothing is made. Every
+-- other job of a customer written by a person takes the same locks (his file's, his number's): one at a time with a Muse
+-- booking of that customer; nothing else changes for it. The server's own writes (a restore…) take none.
+create or replace function public.muse_book_guard(p_customer uuid, p_ref uuid) returns void
+language plpgsql volatile security definer set search_path = public as $$
+declare a record; k text; d text; seen jsonb;
+begin
+  if p_customer is null then return; end if;
+  if p_ref is not null then
+    select m.id, m.kind, m.target, m.args into a from public.muse_actions m where m.id = p_ref;
+    if found and a.kind in ('booking', 'chat_booking', 'auto_booking') then
+      k := public.muse_book_key(a.kind, a.target, a.args);
+      if k is not null then perform pg_advisory_xact_lock(hashtextextended(k, 0)); end if;
+      seen := public.muse_book_seen(a.id);
+      if coalesce((seen->>'blocks')::boolean, false) then
+        perform public.fail('booked', 'Ce client a déjà été réservé après cette carte.');
+      end if;
+      return;
+    end if;
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended('muse:book:' || p_customer::text, 0));
+  select c.phone_digits into d from public.customers c where c.id = p_customer;
+  if d is not null then perform pg_advisory_xact_lock(hashtextextended('muse:book:n:' || d, 0)); end if;
 end $$;
 
 -- One at a time (§13): the lease of a key for p_sec seconds (1 s to 1 day). Taken when nobody holds it, when its time is
@@ -278,9 +416,11 @@ begin
 end $$;
 
 revoke all on function public.muse_claim(uuid, uuid), public.muse_take(text, uuid, int), public.muse_free(text, uuid),
-  public.muse_request_status(uuid, text, text) from public, anon, authenticated;
+  public.muse_request_status(uuid, text, text), public.muse_book_key(text, jsonb, jsonb), public.muse_book_seen(uuid),
+  public.muse_book_check(uuid, uuid), public.muse_book_guard(uuid, uuid) from public, anon, authenticated;
 grant execute on function public.muse_claim(uuid, uuid), public.muse_take(text, uuid, int), public.muse_free(text, uuid),
-  public.muse_request_status(uuid, text, text) to service_role;
+  public.muse_request_status(uuid, text, text), public.muse_book_key(text, jsonb, jsonb), public.muse_book_seen(uuid),
+  public.muse_book_check(uuid, uuid) to service_role;
 
 -- ───────────────────────────── the admin (Hassan's account only, §22.1) ─────────────────────────────
 create or replace function public.muse_is_admin() returns boolean

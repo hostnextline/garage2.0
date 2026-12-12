@@ -27,6 +27,8 @@ export const museCards: typeof fr = {
     cancelled: 'Cancelled',
     replaced: 'Replaced by a newer card',
     booked: 'This customer was just booked by another card',
+    bookedAfter: 'This customer was already booked ({when}) after this card.',
+    sibling: 'This customer was just booked by the other card',
     expired: 'Expired: ask Muse again',
     continued: 'Continued in the app',
     shadow: 'Trial: nothing was done',
@@ -96,7 +98,13 @@ export const museCards: typeof fr = {
     orNew: 'Or a new customer:',
     pickCar: 'Which car?',
     problemIs: 'Problem: {text}',
-    notesIs: 'Notes: {text}'
+    notesIs: 'Notes: {text}',
+    hasAppt: '{name} already has an appointment {when}.',
+    hasApptCar: '{name} already has an appointment {when} ({car}).',
+    hasApptHint: 'For a second appointment for the same car, tap “Edit”.',
+    when: '{day}, {hours}',
+    allDay: 'during the day',
+    someone: 'This customer'
   },
   noTextWhy: {
     sms_off: 'the customer does not want texts',

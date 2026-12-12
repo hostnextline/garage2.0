@@ -26,8 +26,9 @@ import { confirmCard, cancelCard, undoCard, pickMoment, reviseCard, readCard, is
 import type { Card, CardAnswer, CardFields, CardPlace, CardRefusal, Choice, ConfirmDone, OrderCard } from '../cardTypes';
 import { phaseOf, modifyWay, actionable, type Local, type Phase } from './state';
 
-/* ERRATA 72 (d): a card that no longer waits is never shown with a live « Réserver ». The server ends a card when a newer
-   one of the same thing is made (`replaced`) or the customer is booked by another card (`booked`); a card still waiting
+/* ERRATA 72 (d), 78: a card that no longer waits is never shown with a live « Réserver ». The server ends a card when a
+   newer one of the same thing is made (`replaced`), the customer is booked by another card or anywhere else after it
+   (`booked`: the jobs table, read by the server at every read), or by the other card of its answer (`sibling`); a card still waiting
    on this phone reads its state again (`readCard`) when another card arrives on this phone, when the app comes back on
    screen, and every minute while it is on screen — then it is drawn greyed with why. */
 /** bumped by every card that arrives on this phone (a draft's, a question's, a follow-up) */
@@ -94,9 +95,11 @@ export function useCard(initial: Card, hooks: CardHooks) {
     try {
       const a = await readCard(cid);
       if (isRefusal(a) || !a?.card || held.current !== c || live.current.local.busy) return;
-      const was = c as { status?: string; ended?: unknown; changed?: unknown };
-      const now2 = a.card as { status?: string; ended?: unknown; changed?: unknown };
-      if (now2.status !== was.status || (now2.ended ?? null) !== (was.ended ?? null)) show(a.card);
+      const was = c as { status?: string; ended?: unknown; changed?: unknown; appointment?: unknown };
+      const now2 = a.card as { status?: string; ended?: unknown; changed?: unknown; appointment?: unknown };
+      // its state, why it ended, or the customer's appointment (ERRATA 78: booked elsewhere, or that appointment gone)
+      if (now2.status !== was.status || (now2.ended ?? null) !== (was.ended ?? null)
+        || JSON.stringify(now2.appointment ?? null) !== JSON.stringify(was.appointment ?? null)) show(a.card);
     } catch { /* no signal: read again later */ }
   };
   useEffect(() => {

@@ -15,10 +15,11 @@ import { asPerson, isAdmin, museSettings, roleOn } from './db.ts';
 import { mayPropose } from './taint.ts';
 import { opOf } from './ops.ts';
 import { marked, said, type Said, type SaidPart } from './scrub.ts';
+import { clock } from '../_shared/texts.ts';
 export type { Said } from './scrub.ts';
 import type {
-  Card, CardChoice, CardFields, CardPlace, CardStep, CardTaint, CardTarget, Choice, ConfirmBody, ProposalBase, ProposalKind,
-  ProposalStatus, ReviseBody
+  Card, CardAppointment, CardChoice, CardFields, CardPlace, CardStep, CardTaint, CardTarget, Choice, ConfirmBody, Ended,
+  ProposalBase, ProposalKind, ProposalStatus, ReviseBody
 } from './cards.ts';
 
 export { opOf };
@@ -214,17 +215,71 @@ export function baseOf(p: Proposal<any, any>): ProposalBase {
     refused: status === 'refused' ? { code: p.error ?? 'server', error: typeof r.error === 'string' ? r.error : '' } : null,
     steps: p.steps.map((s): CardStep => ({ step: s.step, ok: s.ok, code: s.code })),
     done: status === 'done' ? { href: hrefOf(p.target), undo: !!def?.undo && !!def.undo(p) } : null,
-    // ERRATA 72 (d): why a card no longer waits when a newer card ended it — « Remplacée par une carte plus récente »
-    // (`replaced`), « Ce client vient d’être réservé par une autre carte » (`booked`)
-    ended: status === 'cancelled' && (p.error === 'replaced' || p.error === 'booked') ? p.error : null
+    // ERRATA 72 (d), 78, 79: why a card no longer waits when a newer card or a booking ended it — « Remplacée par une
+    // carte plus récente » (`replaced`), « Ce client vient d’être réservé par une autre carte » or, with the booking card's
+    // appointment, « … a déjà été réservé (…) après cette carte » (`booked`), « … par l’autre carte » (`sibling`)
+    ended: status === 'cancelled' && ENDED.includes(p.error as Ended) ? p.error as Ended : null
   };
 }
+const ENDED: readonly Ended[] = ['replaced', 'booked', 'sibling'];
 /** the card of a stored proposal (its kind draws it) */
 export function cardOf(p: Proposal<any, any>): Card {
   const def = kindOf(p.kind);
   if (!def) throw new Error(`muse: no kind ${p.kind}`);
   return def.card(p);
 }
+
+/* ———————————— the real appointments (ERRATA 78) ———————————— */
+
+/** what `muse_book_check` / `muse_book_seen` (the migration) answer: the customer's appointment that counts for a booking
+    card, from the jobs table (any source), the very rule `muse_claim` applies under its lock */
+interface Seen {
+  job_id: string; day: string; block: string | null; win_start: number | null; win_end: number | null; flex: boolean;
+  from: number | null; to: number | null; car: CardAppointment['car']; after: boolean; blocks: boolean; ended?: boolean;
+}
+/** the appointment of a booking card as the card says it: kept in `result.appointment` (by the claim, by a booking that
+    ended the card, or attached by `withJobs` to a card still waiting) */
+export function appointmentOf(p: Pick<Proposal, 'result'>): CardAppointment | null {
+  const a = ((p.result ?? null) as { appointment?: Seen | null } | null)?.appointment ?? null;
+  if (!a || typeof a.day !== 'string') return null;
+  const car = a.car && typeof a.car === 'object' ? { year: a.car.year ?? null, make: String(a.car.make ?? ''), model: String(a.car.model ?? '') } : null;
+  return { day: a.day.slice(0, 10), from: a.from ?? null, to: a.to ?? null, car, after: a.after === true, blocks: a.blocks === true };
+}
+/** a booking card read against the real appointments (ERRATA 78 b, c): a card still waiting asks `muse_book_check` — a
+    job of its customer made after it (the same car or none named) ENDS it (`cancelled` / `booked`, written once: every
+    later read, lastMoments and the claim agree) and the row is read again; otherwise the customer's coming appointment, if
+    any, rides along (`result.appointment`, in memory only) so the card says it. Every other card: as it is */
+export async function withJobs<P extends Proposal<any, any>>(p: P): Promise<P> {
+  if (!BOOKINGS.includes(p.kind) || !(p.status === 'draft' || p.status === 'proposed') || isExpired(p)) return p;
+  const { data, error } = await adminDb().rpc('muse_book_check', { p_id: p.id });
+  if (error) throw error;
+  const seen = (data ?? null) as Seen | null;
+  if (seen?.ended) return ((await loadProposal(p.id)) ?? p) as P;
+  const kept = (p.result ?? {}) as Record<string, unknown>;
+  return { ...p, result: { ...kept, appointment: seen } } as P;
+}
+/** « jeu. 17 déc., 8 h – 12 h » (an appointment as the server's words say it) */
+export function whenOf(a: CardAppointment, lang: MuseLang): string {
+  const day = new Intl.DateTimeFormat(lang === 'en' ? 'en-CA' : 'fr-CA', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
+    .format(new Date(`${a.day}T12:00:00Z`));
+  const hours = a.from != null && a.to != null ? `${clock(a.from, lang)} – ${clock(a.to, lang)}` : lang === 'en' ? 'during the day' : 'dans la journée';
+  return `${day}, ${hours}`;
+}
+/** a car's words: « 2012 Ford Focus » */
+const carWords = (c: NonNullable<CardAppointment['car']>): string => [c.year, c.make, c.model].filter(Boolean).join(' ');
+/** the server's words of a booking card's appointment (ERRATA 78): the refusal of the claim and what the model reads */
+export function appointmentWords(a: CardAppointment, first: string, lang: MuseLang): string {
+  const when = whenOf(a, lang);
+  const who = first.trim();
+  if (a.after) return lang === 'en' ? `This customer was already booked (${when}) after this card.` : `Ce client a déjà été réservé (${when}) après cette carte.`;
+  const car = !a.blocks && a.car ? ` (${carWords(a.car)})` : '';
+  if (lang === 'en') return `${who || 'This customer'} already has an appointment ${when}${car}.`.replace(/\.\.$/, '.');
+  return `${who || 'Ce client'} a déjà un rendez-vous ${when}${car}.`;
+}
+/** « Ce client vient d’être réservé par l’autre carte. » (ERRATA 79) */
+const SIBLING: Record<MuseLang, string> = { fr: 'Ce client vient d’être réservé par l’autre carte.', en: 'This customer was just booked by the other card.' };
+/** the first name a booking card's words name (its preview's) */
+const firstOf = (p: Pick<Proposal, 'preview'>): string => String((p.preview as { first_name?: unknown } | null)?.first_name ?? '');
 
 /* ———————————— one live card for one thing (ERRATA 72) ———————————— */
 
@@ -297,26 +352,25 @@ export async function supersede(p: Live): Promise<number> {
   return ((data ?? []) as unknown[]).length;
 }
 /** a customer booked by a card (a conversation's or a question's): every live booking card of that customer (a number
-    with no file: of that number) made BEFORE it was confirmed — another person's, the pilot's moments, an old window's —
-    can no longer be confirmed (muse_claim refuses it: ERRATA 72 c) and says so (`booked`); a card for another named car,
-    or one the same answer proposed beside it, stays */
+    with no file: of that number) made BEFORE it — another person's, the pilot's moments, an old window's, the other card
+    of the same answer — is read against the jobs again (`muse_book_check`, ERRATA 78): the job just made ends it
+    (`booked`, with that appointment; `sibling` for the other card of the same answer, ERRATA 79) unless it names another
+    car; muse_claim would refuse it anyway (ERRATA 72 c) */
 async function bookedNow(p: Proposal): Promise<void> {
   if (!BOOKINGS.includes(p.kind)) return;
   const who = customerOf(p);
   const chat = CHAT_BOOKINGS.includes(p.kind);
-  let q = adminDb().from('muse_actions').select('id, kind, args, target, question_id, staff_id').in('kind', BOOKINGS as string[])
+  let q = adminDb().from('muse_actions').select('id').in('kind', BOOKINGS as string[])
     .in('status', ['draft', 'proposed']).neq('id', p.id).lt('created_at', p.claimed_at ?? new Date().toISOString());
   if (who && isUuidish(who)) q = q.or(`target->>customer_id.eq.${who},args->>customer_id.eq.${who}`);
   else if (chat && p.target.digits) q = q.eq('target->>digits', p.target.digits).is('target->>customer_id', null);
   else return;
   const { data, error } = await q.limit(100);
   if (error) throw error;
-  const ids = ((data ?? []) as Record<string, any>[]).map((r) => proposalOf(r))
-    .filter((r) => sameCar(p, r) && (!p.question_id || r.question_id !== p.question_id)).map((r) => r.id);
-  if (!ids.length) return;
-  const { error: e2 } = await adminDb().from('muse_actions').update({ status: 'cancelled', error: 'booked', decided_at: new Date().toISOString() })
-    .in('id', ids).in('status', ['draft', 'proposed']);
-  if (e2) throw e2;
+  for (const r of (data ?? []) as { id: string }[]) {
+    const { error: e2 } = await adminDb().rpc('muse_book_check', { p_id: r.id, p_by: p.id });
+    if (e2) throw e2;
+  }
 }
 
 /* ———————————— a tool proposes (§7.3, §10.4) ———————————— */
@@ -346,7 +400,12 @@ export function summaryOf(card: Card, s: Said | null = null): { summary: string;
     const when = card.moment.ask?.when ?? card.moment.day;
     // the moment's words stay free text, as before (only the name changes)
     const parts: SaidPart[] = [{ own: card.kind }, ...(who ? [{ own: ' · ' }, { name: who }] : []), ...(when ? [` · ${when}`] : [])];
-    return { summary: said(parts), warnings: card.offered === false ? ['Ce moment n’est plus libre.'] : [] };
+    // ERRATA 78 (c): the customer's appointment (its day and hours only: what the conversation's profile already says)
+    const a = card.appointment ?? null;
+    const appt = !a ? [] : a.after ? ['Ce client a déjà été réservé après cette carte : elle ne réserve plus.']
+      : a.blocks ? [`Ce client a déjà un rendez-vous ${whenOf(a, 'fr')} : cette carte ne peut pas le réserver une deuxième fois (« Modifier » ouvre l’écran de réservation).`]
+        : [`Ce client a déjà un rendez-vous ${whenOf(a, 'fr')}, pour une autre auto : la carte peut réserver.`];
+    return { summary: said(parts), warnings: [...(card.offered === false ? ['Ce moment n’est plus libre.'] : []), ...appt] };
   }
   const c = card as { title?: string; warnings?: { words: string }[] };
   return { summary: c.title ? marked(c.title, s) : card.type, warnings: (c.warnings ?? []).map((w) => marked(w.words, s)) };
@@ -369,7 +428,8 @@ export async function propose<A, P>(ctx: Ctx, def: KindDef<A, P>, args: A, targe
   // one live card for one thing (ERRATA 72): a card of an earlier question about the same thing is replaced
   if (p.status === 'proposed') await supersede(p as Proposal<any, any>);
   if (p.status === 'proposed' && !p.tainted && skips(def.kind, args, (await museSettings()).skip)) return await doneNow(p as Proposal<any, any>, ctx);
-  const card = def.card(p);
+  // a booking card says the customer's coming appointment (ERRATA 78 c)
+  const card = def.card(await withJobs(p as Proposal<any, any>));
   return { model: { ok: true, proposal_id: p.id, ...summaryOf(card, saidOf(p)) }, card };
 }
 
@@ -430,9 +490,14 @@ async function confirmChecks(p: Proposal, def: KindDef, c: Caller): Promise<void
 
 /** a confirm that could not take the proposal: why, from the row as it is now (§8.2.2); a refused one answers the
     refused step's own code again */
-function notClaimed(p: Proposal): Response {
+function notClaimed(p: Proposal, lang: MuseLang): Response {
   if (p.status === 'running') fail('pending', 'Déjà en cours sur ton autre appareil.', 409);
+  // ERRATA 78, 79: the customer booked elsewhere after the card, or by the other card of the same answer
+  const appt = appointmentOf(p);
+  if (p.status === 'cancelled' && p.error === 'booked' && appt) fail('booked', appointmentWords(appt, firstOf(p), lang), 409, { card: cardOf(p) });
+  if (p.status === 'cancelled' && p.error === 'sibling') fail('sibling', SIBLING[lang], 409, { card: cardOf(p) });
   if (p.status === 'cancelled') fail('cancelled', 'Cette proposition a été annulée.', 409, { card: cardOf(p) });
+  if (p.status === 'refused' && p.error === 'has_job' && appt) return json({ ok: false, code: 'has_job', error: appointmentWords(appt, firstOf(p), lang), card: cardOf(p) }, 409);
   if (p.status === 'refused') return json({ ok: false, code: p.error ?? 'server', error: String((p.result as { error?: string } | null)?.error ?? ''), card: cardOf(p) }, 409);
   if (p.status === 'draft') fail('bad_args', 'Choisis d’abord un moment.', 400);
   fail('expired', 'Cette proposition a expiré : redemande à Muse.', 410, { card: cardOf({ ...p, status: 'expired' }) });
@@ -526,7 +591,7 @@ async function confirm(b: Body, c: Caller, at: number): Promise<Response> {
     const now = (await loadProposal(p0.id))!;
     if (now.status === 'done') return doneAnswer(now);
     if (isExpired(now)) return expire(now);
-    return notClaimed(now);
+    return notClaimed(now, langOf(c));
   }
   let p = proposalOf(claimed as Record<string, any>);
   const lang = langOf(c);
@@ -601,9 +666,10 @@ async function pick(b: Body, c: Caller): Promise<Response> {
   const shown = await def.preview(got.args, x);
   const q: Proposal = { ...p, args: got.args, preview: shown.preview, basis: shown.basis, status: 'proposed', expires_at: later(TTL_S.proposed) };
   await saveRow(p.id, { args: q.args, preview: q.preview, basis: q.basis, status: 'proposed', expires_at: q.expires_at });
-  // a moment tapped makes a booking card: the other live cards of that booking are replaced (ERRATA 72 a)
+  // a moment tapped makes a booking card: the other live cards of that booking are replaced (ERRATA 72 a); it says the
+  // customer's coming appointment (ERRATA 78 c)
   await supersede(q);
-  return json({ ok: true, card: cardOf(q) });
+  return json({ ok: true, card: cardOf(await withJobs(q)) });
 }
 
 /** the place picked, a text's words, a summary, new-customer fields (§5.1): the same id, a new preview and basis */
@@ -619,7 +685,8 @@ async function revise(b: Body, c: Caller): Promise<Response> {
   const shown = await def.preview(args, x);
   const q: Proposal = { ...p, args, preview: shown.preview, basis: shown.basis, result: null, expires_at: later(TTL_S.proposed) };
   await saveRow(p.id, { args, preview: shown.preview, basis: shown.basis, result: null, expires_at: q.expires_at });
-  return json({ ok: true, card: cardOf(q) });
+  // a car picked on the card may change what its appointment means (another car: it books again; ERRATA 78 c)
+  return json({ ok: true, card: cardOf(await withJobs(q)) });
 }
 
 /** « Annuler » (§5.1): a draft or a proposal not confirmed ends `cancelled`; the card as it is now */
@@ -664,11 +731,12 @@ async function proposal(b: Body, c: Caller): Promise<Response> {
   return json({ ok: true, kind: p.kind, args: p.args });
 }
 
-/** `{action:'card', id}` (ERRATA 72 d): the card of this person's proposal as it is NOW (a card still waiting on a screen
-    asks it when the screen comes back, or a newer card was made): nothing written */
+/** `{action:'card', id}` (ERRATA 72 d, 78 b): the card of this person's proposal as it is NOW (a card still waiting on a
+    screen asks it when the screen comes back, or a newer card was made): a booking card read against the real
+    appointments (a job of its customer made after it ends it, `booked`; a coming one is said); nothing else written */
 async function card(b: Body, c: Caller): Promise<Response> {
   const p = await own(b, c);
-  return json({ ok: true, card: cardOf(p) });
+  return json({ ok: true, card: cardOf(await withJobs(p)) });
 }
 
 const BUTTONS: Record<string, (b: Body, c: Caller, at: number) => Promise<Response>> = { confirm, pick, revise, cancel, undo, proposal, card };

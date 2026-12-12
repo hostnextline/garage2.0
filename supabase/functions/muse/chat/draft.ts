@@ -11,7 +11,7 @@ import { sha256hex } from '../../_shared/tokens.ts';
 import type { ChatMessage } from '../../_shared/ghl.ts';
 import type { ActionRun, Body } from '../handler.ts';
 import type { Card, CardMoment, CardTaint, StopCard, WhoCard } from '../cards.ts';
-import { defineKind, kindOf, storeProposal, loadProposal, proposalOf, baseOf, cardOf, opOf, supersede, CHAT_BOOKINGS, type Owner, type Proposal, type Actor } from '../actions.ts';
+import { defineKind, kindOf, storeProposal, loadProposal, proposalOf, baseOf, cardOf, opOf, supersede, withJobs, appointmentOf, whenOf, CHAT_BOOKINGS, type Owner, type Proposal, type Actor } from '../actions.ts';
 import { bookingKind, type BookingArgs } from '../tools/act/booking.ts';
 import { museSettings, roleOn, type MuseSettings } from '../db.ts';
 import { gate } from '../tools/gates.ts';
@@ -214,7 +214,10 @@ export interface ChatState {
     ERRATA 72 (b): only this person's NEWEST row of the conversation can come back, and only while nothing of the
     conversation was booked after it was made (a card of it done or running: this person's, another's, the pilot's). A
     newer row of his — booked, put away, replaced, expired — means the older ones never come back: once the newest card is
-    booked, the « Merci » draft carries no card. */
+    booked, the « Merci » draft carries no card.
+    ERRATA 78 (b): the real appointments too — a job of this customer made after the row (the booking screen, the agenda,
+    a phone call, the pilot, another card; the same car or none named) ends it (`muse_book_check`: `booked`, written) and it
+    never comes back; a coming appointment rides along on the row (the card says it). */
 export async function lastMoments(staff: string, kind: ChatState['kind'], digits: string, customer: string | null): Promise<Proposal<any, any> | null> {
   let q = adminDb().from('muse_actions').select('*').in('kind', CHAT_BOOKINGS as string[]).eq('target->>digits', digits);
   q = customer ? q.eq('target->>customer_id', customer) : q.is('target->>customer_id', null);
@@ -228,7 +231,9 @@ export async function lastMoments(staff: string, kind: ChatState['kind'], digits
   if (!live) return null;
   const made = Date.parse(mine.created_at);
   const bookedSince = rows.some((r) => r.id !== mine.id && (r.status === 'done' || r.status === 'running') && Date.parse(r.claimed_at ?? r.decided_at ?? r.created_at) > made);
-  return bookedSince ? null : mine;
+  if (bookedSince) return null;
+  const now = await withJobs(mine);
+  return now.status === mine.status ? now : null;
 }
 /** the moments a row still offers to TAKE (numbered): a moments row's own, `preview.offers` */
 const takeable = (p: Proposal<any, any> | null): CardMoment[] => ((p?.preview as { offers?: CardMoment[] } | null)?.offers ?? []);
@@ -329,7 +334,11 @@ async function proposeTool(s: ChatState, a: Record<string, unknown>): Promise<{ 
   const c = a.car && typeof a.car === 'object' ? a.car as Record<string, unknown> : null;
   const r = await bookingOf(s, n, { vehicle: str(a.vehicle, 8), car: c ? { year: int(c.year), make: str(c.make, 40) ?? '', model: str(c.model, 40) ?? '' } : null });
   if (!r.ok) return { model: { ok: false, code: r.code, error: r.error } };
-  return { model: { ok: true, summary: s.profile.lang === 'en' ? 'The booking card is ready: the person confirms it, and the confirmation text goes with the booking.' : 'La carte de réservation est prête : la personne la confirme, et le texto de confirmation part avec la réservation.' } };
+  // ERRATA 78 (c): the customer already has an appointment (the same car or none named): the card says it and cannot book
+  const appt = appointmentOf(await withJobs(r.p));
+  const en = s.profile.lang === 'en';
+  const note = appt?.blocks ? { warning: en ? `This customer already has an appointment ${whenOf(appt, 'en')}: the card cannot book a second one.` : `Ce client a déjà un rendez-vous ${whenOf(appt, 'fr')} : la carte ne peut pas en réserver un deuxième.` } : {};
+  return { model: { ok: true, summary: en ? 'The booking card is ready: the person confirms it, and the confirmation text goes with the booking.' : 'La carte de réservation est prête : la personne la confirme, et le texto de confirmation part avec la réservation.', ...note } };
 }
 
 /* ———————————— the STOP card (§21.5, §10.4: made by code, never by the model) ———————————— */
@@ -408,11 +417,14 @@ async function replaceOlder(staff: string, digits: string, basis: string): Promi
   if (error) throw error;
   return ((data ?? []) as unknown[]).length > 0;
 }
-/** the card that goes with a stored draft: its moments or booking, while it still waits */
+/** the card that goes with a stored draft: its moments or booking, while it still waits (ERRATA 78 b: read against the
+    real appointments first — a job of the customer made after it ends it) */
 async function cardOfDraft(id: string | null): Promise<Card | null> {
   if (!id) return null;
-  const p = await loadProposal(id);
-  if (!p || (p.status !== 'draft' && p.status !== 'proposed') || Date.parse(p.expires_at) <= Date.now()) return null;
+  const p0 = await loadProposal(id);
+  if (!p0 || (p0.status !== 'draft' && p0.status !== 'proposed') || Date.parse(p0.expires_at) <= Date.now()) return null;
+  const p = await withJobs(p0);
+  if (p.status !== p0.status) return null;
   return cardOf(p);
 }
 const answerOf = (p: Proposal<ReplyArgs, null>, card: Card | null, replaced: boolean): DraftAnswer =>
@@ -508,7 +520,9 @@ async function drafted(me: Caller, muse: MuseSettings, chat: ChatCfg, t: { digit
     target: { ...(t.file ? { customer_id: t.file.id } : {}), digits: t.digits }
   });
   await endQuestion(qid, { ...usage, answer: filled.words, finish: talk.finish, outcome: 'draft' });
-  return answerOf(p, s.moments ? cardOf(s.moments) : null, replaced);
+  // the card read against the real appointments as it goes (ERRATA 78 c: the booking card says a coming appointment)
+  const moments = s.moments ? await withJobs(s.moments) : null;
+  return answerOf(p, moments && (moments.status === 'draft' || moments.status === 'proposed') ? cardOf(moments) : null, replaced);
 }
 
 /** no words came back: Meta's refusal in our codes (§5.1, §3.5), else « no reply found » */

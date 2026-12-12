@@ -10,7 +10,7 @@ import { t, lang } from '../../../lib/i18n';
 import { money } from '../../../lib/money';
 import { phoneDigits } from '../../../lib/text';
 import { customer as customerRow } from '../../../data/select';
-import { Button, Field, Input, PhoneInput, Pill } from '../../../ui';
+import { Banner, Button, Field, Input, PhoneInput, Pill } from '../../../ui';
 import type { BookingCard as BookingCardT, CardFields } from '../cardTypes';
 import { actionable, bookingMissing, choiceKey, isEnded } from './state';
 import { CardShell, StateLine, TaintLine, Actions } from './parts';
@@ -18,7 +18,7 @@ import { CustomerPicker } from '../../customers/CustomerPicker';
 import { CardMap } from './CardMap';
 import { SmsLine } from './SmsLine';
 import { PlaceField } from './PlaceField';
-import { momentWords, midLine, overlaps, SEP, frSpaces } from './words';
+import { momentWords, midLine, overlaps, SEP, frSpaces, appointmentWhen, oneDot } from './words';
 import type { CardFlow } from './useCard';
 
 export function BookingCardView(p: { flow: CardFlow }) {
@@ -36,6 +36,18 @@ export function BookingCardView(p: { flow: CardFlow }) {
   const file = c.customer ? customerRow(c.customer.id) : undefined;
   const addressShown = picked?.address || file?.address || '';
   const name = c.customer?.name || [nc?.first_name, nc?.last_name].filter(Boolean).join(' ');
+  // ERRATA 78: the customer's appointment (the jobs table, any source). The same car or none named: said above the
+  // buttons, no « Réserver » (« Modifier » opens the booking screen for a real second one); another named car: said, it
+  // still books; made after the card: the card ended (its state line says when)
+  const appt = c.appointment ?? null;
+  const blocked = !!appt && appt.blocks && !appt.after;
+  const first = (c.text.first_name || '').trim() || t('museCards.booking.someone');
+  const apptWords = appt ? oneDot(t(appt.blocks || !appt.car ? 'museCards.booking.hasAppt' : 'museCards.booking.hasApptCar',
+    { name: first, when: appointmentWhen(appt, l), car: appt.car ? carWords(appt.car) : '' })) : '';
+  const stateWords = f.phase === 'cancelled' && c.ended === 'booked' && appt?.after ? t('museCards.state.bookedAfter', { when: appointmentWhen(appt, l) })
+    : f.phase === 'refused' && c.refused?.code === 'has_job' && appt ? t('museCards.state.refused', { why: apptWords }) : undefined;
+  // « {prénom} recevra le texto de confirmation » never on a card that cannot book (ERRATA 78 c)
+  const promise = !blocked;
 
   const fields = (): CardFields | undefined => {
     if (!nc) return undefined;
@@ -122,19 +134,25 @@ export function BookingCardView(p: { flow: CardFlow }) {
       {c.problem && <p class="small" style={{ margin: 0 }}>{t('museCards.booking.problemIs', { text: c.problem })}</p>}
       {c.notes && <p class="small" style={{ margin: 0 }}>{t('museCards.booking.notesIs', { text: c.notes })}</p>}
       {/* the confirmation text */}
-      {!f.sms && (
+      {!f.sms && promise && (
         <p class="small" style={{ margin: 0 }} data-testid="muse-booking-text">
           {c.text.off ? t('museCards.booking.noText', { why: noTextWhy(c.text.off) }) : t('museCards.booking.text', { name: c.text.first_name })}
         </p>
       )}
       <TaintLine tainted={c.tainted} />
-      <StateLine phase={f.phase} card={c} local={f.local} />
+      {/* the appointment the customer already has, above the buttons (ERRATA 78 c) */}
+      {appt && !appt.after && live && (
+        blocked
+          ? <div class="stack" data-testid="muse-booking-appt" data-blocks="true"><Banner kind="warn">{apptWords}</Banner><p class="small muted" style={{ margin: 0 }}>{t('museCards.booking.hasApptHint')}</p></div>
+          : <p class="small" style={{ margin: 0 }} data-testid="muse-booking-appt" data-blocks="false">{apptWords}</p>
+      )}
+      <StateLine phase={f.phase} card={c} local={f.local} words={stateWords} />
       {f.sms && <SmsLine shown={f.sms} kind="booking" />}
       {tell && <p class="small muted" style={{ margin: 0 }}>{f.tellWords}</p>}
       {live && (
         <Actions>
-          <Button variant="primary" disabled={!!missing} onClick={() => book()} data-testid="muse-booking-book">{t('museCards.book')}</Button>
-          {c.choices.filter((x) => x.choice === 'force').map((x) => (
+          {!blocked && <Button variant="primary" disabled={!!missing} onClick={() => book()} data-testid="muse-booking-book">{t('museCards.book')}</Button>}
+          {!blocked && c.choices.filter((x) => x.choice === 'force').map((x) => (
             <Button key={x.choice} disabled={!!missing} onClick={() => book('force')} data-testid="muse-card-choice-force">{t(choiceKey(c.kind, x))}</Button>
           ))}
           <Button variant="ghost" onClick={modify} data-testid="muse-card-modify">{t('museCards.modify')}</Button>

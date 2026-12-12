@@ -4,7 +4,7 @@
 import { t } from '../../../lib/i18n';
 import { clock, duration } from '../../../lib/dates';
 import { blockOfKey } from '../../../data/select';
-import type { CardMoment } from '../cardTypes';
+import type { CardAppointment, CardMoment } from '../cardTypes';
 import type { Lang } from '../../../data/types';
 
 export interface MomentWords { day: string; hours: string; kind: string | null; road: string | null; best: boolean }
@@ -91,3 +91,13 @@ export function distinctMoments(list: readonly CardMoment[], max = FIRST_MOMENTS
   }
   return { first, rest: list.filter((m) => !first.includes(m)) };
 }
+
+/** an appointment the customer already has (ERRATA 78), mid-sentence and in one piece: « jeu. 17 déc., 8 h – 12 h » */
+export function appointmentWhen(a: Pick<CardAppointment, 'day' | 'from' | 'to'>, l: Lang): string {
+  const day = dayShort(a.day, l);
+  const hours = a.from != null && a.to != null ? t('museCards.moments.hours', { from: clock(a.from, l), to: clock(a.to, l) }, l) : t('museCards.booking.allDay', undefined, l);
+  // French writes the day small in a sentence (« a déjà un rendez-vous jeu. 17 déc. »); English keeps “Thu”
+  return unbroken(t('museCards.booking.when', { day: l === 'en' ? day : day.charAt(0).toLocaleLowerCase() + day.slice(1), hours }, l));
+}
+/** a sentence that ends on an abbreviation (“12 p.m.”) gets one final period, not two */
+export const oneDot = (s: string): string => s.replace(/\.\.$/, '.');

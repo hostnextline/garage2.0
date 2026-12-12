@@ -113,6 +113,11 @@ before(async () => {
   truck = randomUUID(); made.trucks.push(truck);
   await q(`insert into public.trucks (id, name, active, driver_id) values ($1, 'Camion chat', true, $2)`, [truck, meca.id]);
   for (let dow = 0; dow < 7; dow++) await q(`insert into public.truck_week (truck_id, dow, ranges) values ($1, $2, '[[480,1200]]') on conflict do nothing`, [truck, dow]);
+  // a second vehicle (round 13): this file books many Thursday mornings — one truck holds 8 jobs of 30 min, then
+  // « block_full » refused a card for a reason that is not the test's
+  const truck2 = randomUUID(); made.trucks.push(truck2);
+  await q(`insert into public.trucks (id, name, active) values ($1, 'Camion chat 2', true)`, [truck2]);
+  for (let dow = 0; dow < 7; dow++) await q(`insert into public.truck_week (truck_id, dow, ranges) values ($1, $2, '[[480,1200]]') on conflict do nothing`, [truck2, dow]);
   // the first of the price list (its reference « s1 » in the profile Muse is given)
   service = randomUUID(); made.services.push(service);
   await q(`insert into public.services (id, name_fr, name_en, category, price_cents, duration_min, taxable, active, sort) values ($1, 'Vidange chat', 'Chat oil change', 'entretien', 7999, 30, true, true, -1000)`, [service]);
@@ -360,15 +365,38 @@ test('ERRATA 72 (c): two people’s cards of one conversation confirmed at the S
   assert.equal(await jobCount(c.id), 1);
 });
 
-test('ERRATA 72 (c): a card made AFTER a booking (a second appointment) still books', async () => {
-  const { c, fri, d } = await thursdayCard('Fanny', 'Seconde');
+test('ERRATA 72 (c), 78 (c): a card made AFTER a booking says the appointment — for ANOTHER named car it still books (a second appointment); for the same car or none named it cannot (`has_job`)', async () => {
+  const { c, thu, fri, d } = await thursdayCard('Fanny', 'Seconde');
   assert.equal((await muse({ action: 'confirm', id: d.card.id, base: BASE }, owner.jwt)).ok, true);
+  const [civic] = await q(`select id from public.vehicles where customer_id = $1`, [c.id]);
+  const [rio] = await q(`insert into public.vehicles (customer_id, year, make, model) values ($1, 2018, 'Kia', 'Rio') returning id`, [c.id]);
   await reply(c.phone, 'Et une autre vidange vendredi pour l’auto de ma fille?');
   await queue({ tools: [{ name: 'moments', arguments: { services: ['s1'], day: fri } }] }, { tools: [{ name: 'propose_booking', arguments: { offer: 1 } }] }, { text: `Bien sûr Fanny, ${frLong(fri)}.` });
   const f = await draft(owner.jwt, { customer_id: c.id });
   assert.equal(f.card?.type, 'booking', JSON.stringify(f));
+  // two cars, none named: the card asks which one, and says Thursday's appointment (no car named: it blocks)
+  assert.equal(f.card.car, null);
+  assert.equal(f.card.cars?.length, 2);
+  assert.deepEqual([f.card.appointment?.day, f.card.appointment?.blocks, f.card.appointment?.after], [thu, true, false], JSON.stringify(f.card.appointment));
+  // the daughter's Kia picked on the card: another named car — said (the Civic's appointment), and it books
+  const r = await muse({ action: 'revise', id: f.card.id, patch: { vehicle_id: rio.id } }, owner.jwt);
+  assert.equal(r.ok, true, JSON.stringify(r).slice(0, 300));
+  assert.deepEqual([r.card.appointment?.day, r.card.appointment?.blocks], [thu, false], JSON.stringify(r.card.appointment));
+  assert.deepEqual(r.card.appointment?.car, { year: 2014, make: 'Honda', model: 'Civic' });
   const ok = await muse({ action: 'confirm', id: f.card.id, base: BASE }, owner.jwt);
-  assert.equal(ok.ok, true, JSON.stringify(ok));
+  assert.equal(ok.ok, true, JSON.stringify(ok).slice(0, 300));
+  assert.equal(await jobCount(c.id), 2);
+  // a third card for the Civic again (the model names it): it says Thursday's appointment and cannot book
+  await reply(c.phone, 'Et la Civic aussi samedi?');
+  const sat = (await q(`select ($1::date + 1)::text d`, [fri]))[0].d;
+  await queue({ tools: [{ name: 'moments', arguments: { services: ['s1'], day: sat } }] }, { tools: [{ name: 'propose_booking', arguments: { offer: 1, vehicle: 'v1' } }] }, { text: `Bien sûr Fanny, ${frLong(sat)}.` });
+  const g = await draft(owner.jwt, { customer_id: c.id });
+  assert.equal(g.card?.car?.vehicle_id, civic.id, JSON.stringify(g.card?.car));
+  assert.deepEqual([g.card.appointment?.day, g.card.appointment?.blocks], [thu, true]);
+  const no = await muse({ action: 'confirm', id: g.card.id, base: BASE }, owner.jwt);
+  assert.deepEqual([no.http, no.code], [409, 'has_job'], JSON.stringify(no).slice(0, 300));
+  assert.match(no.error, /^Fanny a déjà un rendez-vous jeu\. \d{1,2} [^,]+, \d{1,2} h – \d{1,2} h\.$/);
+  assert.equal(no.card?.status, 'refused');
   assert.equal(await jobCount(c.id), 2);
 });
 
@@ -467,4 +495,111 @@ test('ERRATA 72 hunt: a conversation’s card and a card of Muse’s panel for t
   assert.equal((await muse({ action: 'confirm', id: d.card.id, base: BASE }, owner.jwt)).http, 409);
   assert.equal((await muse({ action: 'confirm', id: o.card.id, base: BASE }, office.jwt)).http, 409);
   assert.equal(await jobCount(c.id), 1);
+});
+
+/* ———————————— ERRATA 78–79 (round 13): verify12's V12-7b, V12-10b and V12-14, as verify12 wrote them ————————————
+   verify12 found the class of ERRATA 72 still open: Muse's booking cards looked only at other Muse cards, never at the
+   appointments themselves. Its three tests are copied below UNCHANGED (their helpers too, the ones this file did not
+   have); verify12's own tests only logged what happened (« they log, they do not fail »): the lines after
+   « ERRATA 78 / 79 asserted » in each test are the outcome the errata ask, added so the test is red on 4b80e339. */
+const jobDays = async (cid) => (await q(`select day::text d, block, status from public.jobs where customer_id = $1 and deleted_at is null order by created_at`, [cid])).map((r) => `${r.d}/${r.block}/${r.status}`);
+const V = (...a) => console.log('V12', ...a);
+const confirmOf = (id, jwt, extra = {}) => muse({ action: 'confirm', id, base: BASE, ...extra }, jwt);
+const brief = (x) => ({ http: x.http, ok: x.ok ?? null, code: x.code ?? null, error: x.error ?? null, status: x.card?.status ?? x.status ?? null, ended: x.card?.ended ?? null });
+const proposeDay = (day, words) => queue({ tools: [{ name: 'moments', arguments: { services: ['s1'], day } }] }, { tools: [{ name: 'propose_booking', arguments: { offer: 1 } }] }, { text: words });
+async function custWithCar(first, last) {
+  const c = await customer(first, last);
+  await q(`insert into public.vehicles (customer_id, year, make, model) values ($1, 2014, 'Honda', 'Civic')`, [c.id]);
+  return c;
+}
+async function firstCard(c, first, day, jwt = owner.jwt) {
+  await reply(c.phone, 'Bonjour, une vidange jeudi?');
+  await proposeDay(day, `Bonjour ${first}, je vous propose le ${frLong(day)}.`);
+  const d = await draft(jwt, { customer_id: c.id });
+  assert.equal(d.card?.type, 'booking', JSON.stringify(d).slice(0, 600));
+  return d;
+}
+
+test('V12-7b the card waits; ANOTHER person books the customer in the app’s own booking screen (a phone call, not « Modifier ») → the customer says « Oui parfait » / « Merci » → does the card come back live, can it make a second job?', async () => {
+  const thu = await nextDow(4);
+  const c = await custWithCar('Gil', 'Horsmuse');
+  const t = await firstCard(c, 'Gil', thu);
+  const bj = await rpc(office.jwt, 'book_job', { p_op: randomUUID(), p_job: { customer_id: c.id, day: thu, block: 'am', duration_min: 30, truck_id: truck }, p_items: [] });
+  V('V12-7b booked by the office in the app', bj.ok, JSON.stringify(await jobDays(c.id)), 'card row', JSON.stringify(await rowOf(t.card.id)));
+  await reply(c.phone, 'Merci, à jeudi!');
+  await queue({ text: 'Avec plaisir Gil, à jeudi.' });
+  const m = await draft(owner.jwt, { customer_id: c.id });
+  const seen = await cardNow(t.card.id, owner.jwt);
+  V('V12-7b « Merci » draft card', m.card ? JSON.stringify({ same: m.card.id === t.card.id, status: m.card.status, ended: m.card.ended ?? null }) : null, 'card read', JSON.stringify({ st: seen.card?.status, ended: seen.card?.ended ?? null }));
+  const tap = await confirmOf(t.card.id, owner.jwt);
+  V('V12-7b « Réserver » on the card', JSON.stringify(brief(tap)), 'jobs', JSON.stringify(await jobDays(c.id)));
+  // ERRATA 78 asserted: (b) the « Merci » draft carries no card, the card's own read says `booked` (greyed, no « Réserver »),
+  // with the appointment that ended it; (a) the claim refuses it with the appointment's words; ONE job
+  assert.equal(m.card ?? null, null, `the card came back with the « Merci » draft: ${JSON.stringify(m.card)?.slice(0, 300)}`);
+  assert.deepEqual([seen.card?.status, seen.card?.ended], ['cancelled', 'booked'], JSON.stringify(seen.card)?.slice(0, 400));
+  assert.equal(seen.card?.appointment?.day, thu, JSON.stringify(seen.card?.appointment));
+  assert.equal(seen.card?.appointment?.after, true);
+  assert.equal(tap.http, 409, JSON.stringify(brief(tap)));
+  assert.equal(tap.code, 'booked');
+  assert.match(tap.error ?? '', /^Ce client a déjà été réservé \(jeu\. \d{1,2} [^,)]+, \d{1,2} h – \d{1,2} h\) après cette carte\.$/, tap.error);
+  assert.equal(await jobCount(c.id), 1, `a second job for one customer: ${JSON.stringify(await jobDays(c.id))}`);
+});
+
+test('V12-14 ONE answer of Muse’s panel with two booking cards for the same customer (no car named, or the same car): « jeudi ou vendredi » — can both book?', async () => {
+  const thu = await nextDow(4);
+  const fri = (await q(`select ($1::date + 1)::text d`, [thu]))[0].d;
+  for (const named of [false, true]) {
+    const c = await customer(named ? 'Hana' : 'Igor', 'Deuxoptions');
+    const [v] = await q(`insert into public.vehicles (customer_id, year, make, model) values ($1, 2015, 'Mazda', '3') returning id`, [c.id]);
+    const car = named ? { vehicle_id: v.id } : {};
+    await clearLog();
+    await queue({ tools: [
+      { name: 'propose_booking', arguments: { customer_id: c.id, ...car, services: [{ service_id: service, qty: 1 }], moment: { day: thu, block: 'am' } } },
+      { name: 'propose_booking', arguments: { customer_id: c.id, ...car, services: [{ service_id: service, qty: 1 }], moment: { day: fri, block: 'am' } } }
+    ] }, { text: 'Deux possibilités : jeudi ou vendredi.' });
+    const two = await ask(`réserve ${c.first} jeudi ou vendredi`, owner.jwt);
+    const st = await Promise.all(two.cards.map((x) => rowOf(x.id)));
+    const outs = [];
+    for (const x of two.cards) outs.push(brief(await confirmOf(x.id, owner.jwt)));
+    V(`V12-14 ${named ? 'same car named' : 'no car named'}: cards`, two.cards.length, JSON.stringify(st.map((r) => r.status)), 'confirms', JSON.stringify(outs), 'jobs', JSON.stringify(await jobDays(c.id)));
+    // ERRATA 79 asserted: two cards of one answer for one customer with the same car or none are alternatives: both
+    // wait, the first books, the other greys « Ce client vient d'être réservé par l'autre carte » (`sibling`); ONE job
+    assert.equal(two.cards.length, 2);
+    assert.deepEqual(st.map((r) => r.status), ['proposed', 'proposed'], 'both wait (alternatives)');
+    assert.equal(outs[0].ok, true, JSON.stringify(outs));
+    assert.equal(outs[1].http, 409, JSON.stringify(outs));
+    assert.equal(outs[1].ended, 'sibling', JSON.stringify(outs));
+    assert.equal((await cardNow(two.cards[1].id, owner.jwt)).card?.ended, 'sibling');
+    assert.equal(await jobCount(c.id), 1, `${named ? 'same car' : 'no car'}: ${JSON.stringify(await jobDays(c.id))}`);
+  }
+});
+
+test('V12-10b after the booking the customer says « Merci! »; « Refaire » on that draft and the model (wrongly) proposes the same Thursday again → a NEW card made after the booking: what does it show, can it book a second job?', async () => {
+  const thu = await nextDow(4);
+  const c = await custWithCar('Cleo', 'Refaire');
+  const t = await firstCard(c, 'Cleo', thu);
+  assert.equal((await confirmOf(t.card.id, owner.jwt)).ok, true);
+  await reply(c.phone, 'Merci!');
+  await queue({ text: 'Avec plaisir Cleo, à jeudi.' });
+  const m = await draft(owner.jwt, { customer_id: c.id });
+  assert.equal(m.card ?? null, null);
+  await clearLog();
+  await proposeDay(thu, `Bonjour Cleo, je vous propose le ${frLong(thu)}.`);
+  const again = await draft(owner.jwt, { customer_id: c.id, again: true });
+  const said = (await toolAnswers()).map((x) => JSON.stringify(x).slice(0, 200));
+  V('V12-10b « Refaire » on « Merci »: tools said', JSON.stringify(said), 'card', again.card ? JSON.stringify({ type: again.card.type, status: again.card.status, keys: Object.keys(again.card).join(',') }).slice(0, 400) : null);
+  let x = null;
+  if (again.card?.type === 'booking' && again.card.status === 'proposed') x = await confirmOf(again.card.id, owner.jwt);
+  V('V12-10b its « Réserver »', x ? JSON.stringify(brief(x)) : '(no live card)', 'jobs', JSON.stringify(await jobDays(c.id)));
+  // ERRATA 78 (c) asserted: the new card says Cleo already has that appointment (the same car: not bookable); the tap is
+  // refused by the claim with the same words; ONE job
+  assert.equal(again.card?.type, 'booking', JSON.stringify(again).slice(0, 300));
+  assert.equal(again.card.appointment?.day, thu, JSON.stringify(again.card.appointment));
+  assert.equal(again.card.appointment?.blocks, true);
+  assert.equal(again.card.appointment?.after, false);
+  assert.notEqual(x?.ok, true, `a second job: ${JSON.stringify(x && brief(x))}`);
+  assert.equal(x?.http, 409, JSON.stringify(x && brief(x)));
+  assert.equal(x?.code, 'has_job');
+  assert.match(x?.error ?? '', /^Cleo a déjà un rendez-vous jeu\. \d{1,2} [^,]+, \d{1,2} h – \d{1,2} h\.$/, x?.error);
+  assert.equal(await jobCount(c.id), 1, JSON.stringify(await jobDays(c.id)));
 });

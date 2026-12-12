@@ -220,7 +220,7 @@ test('muse_claim: only that person\'s proposal, proposed and not expired; a clai
   assert.equal(await claim(uuid(), owner), null, 'no such proposal');
 }));
 
-test('ERRATA 72 (c): two booking cards of one conversation claimed at the same instant (two real connections) → one taken, the other `refused` (`superseded`); a card made after a booking, another named car, the same answer\'s card and another customer are taken', async () => {
+test('ERRATA 72 (c), 79: two booking cards of one conversation claimed at the same instant (two real connections) → one taken, the other `refused` (`superseded`); a card made after a booking, another named car and another customer are taken; the same answer\'s card only for another named car', async () => {
   const staff = uuid(), other = uuid(), cust = uuid();
   const setup = await pool.connect();
   const ids = [];
@@ -267,12 +267,17 @@ test('ERRATA 72 (c): two booking cards of one conversation claimed at the same i
     const panel = await card({ kind: 'booking', target: { customer_id: cust }, at: new Date(Date.now() - 60000).toISOString() });
     assert.equal(await claim(panel), null);
     assert.equal((await setup.query(`select error from public.muse_actions where id = $1`, [panel])).rows[0].error, 'superseded');
-    // made before, but by the same answer as the one booked: taken (one answer proposing two on purpose)
+    // made before, by the same answer as the one booked, the same car or none named: refused — two cards of one answer
+    // are alternatives (« jeudi ou vendredi », ERRATA 79): `cancelled` / `sibling` (« … par l’autre carte »)
     const q = uuid();
     await setup.query(`insert into public.muse_questions (id, staff_id, question) values ($1, $2, 'deux')`, [q, staff]);
     await setup.query(`update public.muse_actions set question_id = $2 where id = $1`, [mine, q]);
     const twin = await card({ kind: 'booking', target: { customer_id: cust }, question: q, at: new Date(Date.now() - 60000).toISOString() });
-    assert.equal((await putAway(await claim(twin))).status, 'running', 'the same answer');
+    assert.equal(await claim(twin), null, 'the same answer, no car named');
+    assert.deepEqual(Object.values((await setup.query(`select status, error from public.muse_actions where id = $1`, [twin])).rows[0]), ['cancelled', 'sibling']);
+    // … but for another named car of his, the same answer's card books (two cars, ERRATA 79)
+    const twinCar = await card({ kind: 'booking', args: { customer_id: cust, vehicle_id: uuid() }, target: { customer_id: cust }, question: q, at: new Date(Date.now() - 60000).toISOString() });
+    assert.equal((await putAway(await claim(twinCar))).status, 'running', 'the same answer, another named car');
     // another customer, and a move: as before
     const cust2 = uuid();
     await setup.query(`insert into public.customers (id, first_name, last_name, phone) values ($1, 'Autre', 'Muse', '514 555-0173')`, [cust2]);
@@ -284,6 +289,145 @@ test('ERRATA 72 (c): two booking cards of one conversation claimed at the same i
     await setup.query(`delete from public.customers where first_name in ('Course', 'Autre') and last_name = 'Muse'`);
     await setup.query(`delete from public.staff where id = any($1)`, [[staff, other]]);
     await setup.query(`delete from auth.users where id = any($1)`, [[staff, other]]);
+    setup.release();
+  }
+});
+
+// ERRATA 78 (round 13): a booking card checks the REAL appointments (the jobs table, any source), not only other cards
+test('ERRATA 78: muse_book_seen / muse_book_check / muse_claim read the jobs table — a job made after the card ends it (`booked`); a coming one of the same car (or none named) refuses it (`has_job`); another named car is said and books; a cancelled job, another customer: nothing', () => tx(async (h) => {
+  const owner = await h.person('Hassan Jeha', ['owner']);
+  const mech = await h.person('Saleh Mécano', ['mechanic']);
+  const day = await futureDay(h);
+  const dow = await h.val(`select extract(dow from $1::date)::int`, [day]);
+  await h.truck('Camion de Saleh', mech, { [dow]: DAY });
+  const jean = await h.customer('Jean', ...HERE, { last: 'Tremblay', phone: '5145550178' });
+  const [civic, rio] = [uuid(), uuid()];
+  await h.q(`insert into public.vehicles (id, customer_id, year, make, model) values ($1, $3, 2014, 'Honda', 'Civic'), ($2, $3, 2018, 'Kia', 'Rio')`, [civic, rio, jean]);
+  /** a booking card of this person made `ago` minutes ago (the transaction's now() is the jobs' time) */
+  const card = async (o = {}) => {
+    const id = uuid();
+    await h.as(null);
+    await h.q(`insert into public.muse_actions (id, staff_id, kind, args, target, status, created_at, expires_at)
+      values ($1, $2, $3, $4, $5, 'proposed', now() - make_interval(mins => $6), now() + interval '1 hour')`,
+      [id, owner, o.kind ?? 'chat_booking', JSON.stringify(o.args ?? { customer_id: jean, ...(o.car ? { vehicle_id: o.car } : {}) }),
+        JSON.stringify(o.target ?? { customer_id: jean, digits: '5145550178' }), o.ago ?? 10]);
+    return id;
+  };
+  const seen = (id) => h.val(`select public.muse_book_seen($1)`, [id]);
+  const row = (id) => h.one(`select status, error, result from public.muse_actions where id = $1`, [id]);
+  const claim = (id) => h.val(`select public.muse_claim($1, $2)`, [id, owner]);
+  const civicCard = await card({ car: civic }), rioCard = await card({ car: rio }), noCar = await card();
+  for (const id of [civicCard, rioCard, noCar]) assert.equal(await seen(id), null, 'no appointment yet');
+  // the office (here the owner, in the app's own booking screen: no Muse headers) books Jean's Civic that morning
+  await asWith(h, owner, {});
+  const job = (await h.rpc('book_job', { p_op: uuid(), p_job: { customer_id: jean, vehicle_id: civic, day, block: 'am', duration_min: 30 }, p_items: [] })).job_id;
+  await h.as(null);
+  assert.equal(await h.val(`select via from public.jobs where id = $1`, [job]), null, 'the app’s own booking: not « avec Muse », not refused');
+  // made after the Civic card and the no-car card: they can no longer book (the appointment's day and hours said)
+  const s1 = await seen(civicCard);
+  assert.deepEqual({ ...s1, job_id: undefined, car: s1.car }, { job_id: undefined, day, block: 'am', win_start: null, win_end: null, flex: false, from: 480, to: 720, after: true, blocks: true, car: null });
+  assert.deepEqual([(await seen(noCar)).after, (await seen(noCar)).blocks], [true, true], 'no car named: the same thing');
+  // the Kia's card: another named car — said (with the Civic's words), never ended, the claim takes it
+  const s2 = await seen(rioCard);
+  assert.deepEqual([s2.after, s2.blocks, s2.car], [false, false, { year: 2014, make: 'Honda', model: 'Civic' }]);
+  // the card's own read: ended, written once (`cancelled` / `booked`, the appointment kept)
+  const c1 = await h.val(`select public.muse_book_check($1)`, [civicCard]);
+  assert.equal(c1.ended, true);
+  const r1 = await row(civicCard);
+  assert.deepEqual([r1.status, r1.error, r1.result.appointment.day, r1.result.appointment.after], ['cancelled', 'booked', day, true]);
+  assert.equal((await h.val(`select public.muse_book_check($1)`, [civicCard])).ended, false, 'once');
+  // the claim (the authority): the no-car card made before the job → `cancelled` / `booked`, nothing taken
+  assert.equal(await claim(noCar), null);
+  const r2 = await row(noCar);
+  assert.deepEqual([r2.status, r2.error, r2.result.appointment.blocks], ['cancelled', 'booked', true]);
+  assert.equal((await claim(rioCard)).status, 'running', 'another named car books');
+  // a card made AFTER the appointment (the model proposed the same day again), the same car: refused `has_job`
+  const later = await card({ car: civic, ago: -1 });
+  const s3 = await seen(later);
+  assert.deepEqual([s3.after, s3.blocks], [false, true], 'a coming appointment made before the card');
+  assert.equal(await claim(later), null);
+  const r3 = await row(later);
+  assert.deepEqual([r3.status, r3.error, r3.result.appointment.day, r3.result.appointment.after], ['refused', 'has_job', day, false]);
+  // the job cancelled: it counts no more; a card of another customer never sees it
+  await h.q(`update public.jobs set status = 'cancelled' where id = $1`, [job]);
+  assert.equal(await seen(await card({ car: civic, ago: -1 })), null, 'a cancelled appointment');
+  await h.q(`update public.jobs set status = 'booked' where id = $1`, [job]);
+  const marc = await h.customer('Marc', ...HERE, { last: 'Roy', phone: '5145550179' });
+  assert.equal(await seen(await card({ args: { customer_id: marc }, target: { customer_id: marc, digits: '5145550179' } })), null, 'another customer');
+  // a number with no file (a chat's « Nouveau client »): the files of that number — Jean's
+  const unknown = await card({ args: {}, target: { digits: '5145550178' } });
+  assert.deepEqual([(await seen(unknown)).after, (await seen(unknown)).blocks], [true, true], 'the same number');
+  // a question's « Nouveau client » with that number (the panel's `booking`)
+  const panelNew = await card({ kind: 'booking', args: { new_customer: { first_name: 'Jean', phone: '5145550178' } }, target: {} });
+  assert.equal((await seen(panelNew)).blocks, true);
+  // a card is never read against the job it made itself (its target's job)
+  await h.q(`update public.muse_actions set status = 'done', target = target || jsonb_build_object('job_id', $2::text) where id = $1`, [rioCard, job]);
+  assert.equal(await seen(rioCard), null, 'its own job');
+}));
+
+test('ERRATA 78 (a), the last instant: the app books the customer WHILE a Muse booking is between its claim and its job (two real connections) → the Muse job is refused (`booked`), ONE job; the app’s own booking never waits on nothing else', async () => {
+  const staff = uuid(), cust = uuid(), truck = uuid(), card = uuid();
+  const setup = await pool.connect();
+  const day = (await setup.query(`select d::date::text d from generate_series(public.local_today() + 2, public.local_today() + 14, interval '1 day') d where extract(dow from d) = 4 limit 1`)).rows[0].d;
+  const asOwner = async (c, hd) => {
+    await c.query(`select set_config('request.jwt.claims', $1, true), set_config('request.jwt.claim.sub', $2, true), set_config('request.headers', $3, true)`,
+      [JSON.stringify({ sub: staff, role: 'authenticated' }), staff, JSON.stringify(hd)]);
+    await c.query('set local role authenticated');
+  };
+  try {
+    await setup.query(`insert into auth.users (id, instance_id, aud, role, email, encrypted_password, email_confirmed_at, created_at, updated_at, raw_app_meta_data, raw_user_meta_data)
+      values ($1, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', $2, '', now(), now(), now(), '{}', '{}')`, [staff, `${staff.slice(0, 8)}@test.local`]);
+    await setup.query(`insert into public.staff (id, full_name, short_name, roles, rights, email) values ($1, 'Instant Muse', 'Instant', '{owner}', '{}', $2)`, [staff, `${staff.slice(0, 8)}@test.local`]);
+    await setup.query(`insert into public.trucks (id, name, active, sort) values ($1, 'Camion instant', true, 0)`, [truck]);
+    await setup.query(`insert into public.truck_week (truck_id, dow, ranges) values ($1, 4, '[[480,1200]]')`, [truck]);
+    await setup.query(`insert into public.customers (id, first_name, last_name, phone, lat, lng, address) values ($1, 'Instant', 'Muse', '514 555-0177', 45.515, -73.64, '1 rue Test')`, [cust]);
+    // the card claimed a moment ago (running), its « Réserver » now on its way to book_job
+    await setup.query(`insert into public.muse_actions (id, staff_id, kind, args, target, status, created_at, claimed_at, expires_at)
+      values ($1, $2, 'chat_booking', $3, $4, 'running', now() - interval '10 minutes', now(), now() + interval '1 hour')`,
+      [card, staff, JSON.stringify({ customer_id: cust }), JSON.stringify({ customer_id: cust, digits: '5145550177' })]);
+    const a = await pool.connect(), b = await pool.connect();
+    try {
+      await a.query('begin'); await b.query('begin');
+      await asOwner(a, {});
+      const appJob = (await a.query(`select public.book_job(p_op => $1, p_job => $2, p_items => '[]') r`, [uuid(), JSON.stringify({ customer_id: cust, day, block: 'am', duration_min: 30 })])).rows[0].r.job_id;
+      await asOwner(b, { 'x-his-via': 'muse', 'x-his-muse-action': card });
+      const muse = b.query(`select public.book_job(p_op => $1, p_job => $2, p_items => '[]') r`, [uuid(), JSON.stringify({ customer_id: cust, day, block: 'pm', duration_min: 30 })])
+        .then((r) => ({ ok: r.rows[0].r }), (e) => ({ e }));
+      await new Promise((r) => setTimeout(r, 200));
+      await a.query('commit');
+      const got = await muse;
+      await b.query(got.e ? 'rollback' : 'commit');
+      assert.ok(got.e, `the Muse job was made: ${JSON.stringify(got.ok)}`);
+      assert.equal(code(got.e), 'booked', got.e.message);
+      assert.ok(appJob);
+    } finally { a.release(); b.release(); }
+    assert.equal((await setup.query(`select count(*)::int n from public.jobs where customer_id = $1 and deleted_at is null`, [cust])).rows[0].n, 1, 'one job');
+    // the same Muse booking with no other job of the customer: made (the guard only refuses a second one)
+    const cust2 = uuid(), card2 = uuid();
+    await setup.query(`insert into public.customers (id, first_name, last_name, phone, lat, lng, address) values ($1, 'Seul', 'Muse', '514 555-0176', 45.515, -73.64, '1 rue Test')`, [cust2]);
+    await setup.query(`insert into public.muse_actions (id, staff_id, kind, args, target, status, created_at, claimed_at, expires_at)
+      values ($1, $2, 'chat_booking', $3, $4, 'running', now() - interval '10 minutes', now(), now() + interval '1 hour')`,
+      [card2, staff, JSON.stringify({ customer_id: cust2 }), JSON.stringify({ customer_id: cust2, digits: '5145550176' })]);
+    const c = await pool.connect();
+    try {
+      await c.query('begin'); await asOwner(c, { 'x-his-via': 'muse', 'x-his-muse-action': card2 });
+      const r = (await c.query(`select public.book_job(p_op => $1, p_job => $2, p_items => '[]') r`, [uuid(), JSON.stringify({ customer_id: cust2, day, block: 'pm', duration_min: 30 })])).rows[0].r;
+      await c.query('commit');
+      assert.ok(r.job_id);
+      assert.equal((await setup.query(`select via from public.jobs where id = $1`, [r.job_id])).rows[0].via, 'muse');
+    } finally { c.release(); }
+  } finally {
+    const jobs = (await setup.query(`select id from public.jobs where customer_id in (select id from public.customers where last_name = 'Muse' and first_name in ('Instant', 'Seul'))`)).rows.map((r) => r.id);
+    await setup.query(`delete from public.activity where entity_id = any($1)`, [jobs]);
+    await setup.query(`delete from public.job_items where job_id = any($1)`, [jobs]);
+    await setup.query(`delete from public.jobs where id = any($1)`, [jobs]);
+    await setup.query(`delete from public.op_log where by = $1`, [staff]);
+    await setup.query(`delete from public.muse_actions where staff_id = $1`, [staff]);
+    await setup.query(`delete from public.customers where last_name = 'Muse' and first_name in ('Instant', 'Seul')`);
+    await setup.query(`delete from public.truck_week where truck_id = $1`, [truck]);
+    await setup.query(`delete from public.trucks where id = $1`, [truck]);
+    await setup.query(`delete from public.staff where id = $1`, [staff]);
+    await setup.query(`delete from auth.users where id = $1`, [staff]);
     setup.release();
   }
 });
@@ -316,7 +460,9 @@ test('muse_take / muse_free: one at a time; the holder renews and frees; another
 }));
 
 test('errata 6: muse_claim, muse_take, muse_free, muse_request_status are the server\'s only: the app and the public key are refused', () => tx(async (h) => {
-  const forms = ['public.muse_claim(uuid, uuid)', 'public.muse_take(text, uuid, integer)', 'public.muse_free(text, uuid)', 'public.muse_request_status(uuid, text, text)'];
+  const forms = ['public.muse_claim(uuid, uuid)', 'public.muse_take(text, uuid, integer)', 'public.muse_free(text, uuid)', 'public.muse_request_status(uuid, text, text)',
+    // ERRATA 78: the real appointments' rule, the server's own too
+    'public.muse_book_key(text, jsonb, jsonb)', 'public.muse_book_seen(uuid)', 'public.muse_book_check(uuid, uuid)'];
   for (const f of forms) {
     for (const role of ['anon', 'authenticated']) assert.equal(await h.val(`select has_function_privilege($1, $2, 'execute')`, [role, f]), false, `${role} ${f}`);
     assert.equal(await h.val(`select has_function_privilege('service_role', $1, 'execute')`, [f]), true, `service_role ${f}`);
@@ -327,6 +473,8 @@ test('errata 6: muse_claim, muse_take, muse_free, muse_request_status are the se
   assert.equal(code(await h.fails(() => h.q(`select public.muse_claim($1, $1)`, [owner]))), '42501');
   assert.equal(code(await h.fails(() => h.q(`select public.muse_free('q:x', $1)`, [owner]))), '42501');
   assert.equal(code(await h.fails(() => h.q(`select public.muse_request_status($1, 'faite', 'x')`, [uuid()]))), '42501');
+  assert.equal(code(await h.fails(() => h.q(`select public.muse_book_check($1)`, [uuid()]))), '42501');
+  assert.equal(code(await h.fails(() => h.q(`select public.muse_book_guard($1, null)`, [uuid()]))), '42501', 'the guard: only through the trigger');
   await h.c.query('reset role');
   await h.c.query('set local role anon');
   assert.equal(code(await h.fails(() => h.q(`select public.muse_take('q:x', $1, 60)`, [owner]))), '42501');
@@ -496,7 +644,8 @@ const UNDO_31 = `
   drop function if exists public.muse_via_ref(), public.activity_via(), public.jobs_via(), public.settings_muse_guard(), public.muse_claim(uuid, uuid),
     public.muse_take(text, uuid, integer), public.muse_free(text, uuid), public.muse_request_status(uuid, text, text), public.muse_is_admin(),
     public.muse_health_backups(), public.muse_health_cron(), public.muse_health_recon(), public.muse_health_migrations(),
-    public.muse_area_point(text, text), public.muse_in_area(double precision, double precision);`;
+    public.muse_area_point(text, text), public.muse_in_area(double precision, double precision), public.muse_book_key(text, jsonb, jsonb),
+    public.muse_book_seen(uuid), public.muse_book_check(uuid, uuid), public.muse_book_guard(uuid, uuid);`;
 
 test('the try (ops/live/partie31/essai-partie31.sql) on this copy, Part 31 taken off first and the download replaced by the file: « ESSAI OK : muse », nothing kept; its refusals', () => tx(async (h) => {
   const OPS = new URL('../../ops/live/partie31/', import.meta.url);

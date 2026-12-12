@@ -27,16 +27,17 @@ export const refusalWords = (r: { code: string; error: string } | null): string 
 
 /** the state line (§3.4): « En attente de ta confirmation » → « J'applique… » → « Fait ✓ » | « Refusé : … » | « Ça a
     changé depuis : … » | « Déjà en cours sur ton autre appareil » | « Annulé » | « Expirée : redemande à Muse » */
-export function StateLine(p: { phase: Phase; card: Pick<ProposalBase, 'changed' | 'refused' | 'steps'> & { ended?: ProposalBase['ended'] }; local: Local }) {
+export function StateLine(p: { phase: Phase; card: Pick<ProposalBase, 'changed' | 'refused' | 'steps'> & { ended?: ProposalBase['ended'] }; local: Local; words?: string }) {
   const { phase, card } = p;
-  const words =
-    phase === 'waiting' ? t('museCards.state.waiting')
+  // a card's own words for its state (a booking ended by an appointment made elsewhere, ERRATA 78) win
+  const words = p.words ? p.words
+    : phase === 'waiting' ? t('museCards.state.waiting')
       : phase === 'changed' ? t('museCards.state.changed', { what: card.changed || '' })
         : phase === 'running' ? t('museCards.state.running')
           : phase === 'pending' ? t('museCards.state.pending')
             : phase === 'done' ? t('museCards.state.done')
               : phase === 'refused' ? t('museCards.state.refused', { why: refusalWords(card.refused) })
-                : phase === 'cancelled' ? t(card.ended === 'replaced' ? 'museCards.state.replaced' : card.ended === 'booked' ? 'museCards.state.booked' : 'museCards.state.cancelled')
+                : phase === 'cancelled' ? t(card.ended === 'replaced' ? 'museCards.state.replaced' : card.ended === 'booked' ? 'museCards.state.booked' : card.ended === 'sibling' ? 'museCards.state.sibling' : 'museCards.state.cancelled')
                   : phase === 'expired' ? t('museCards.state.expired')
                     : phase === 'continued' ? t('museCards.state.continued')
                       : phase === 'shadow' ? t('museCards.state.shadow') : '';
