@@ -1036,6 +1036,10 @@ const KEPT = /([-])/g;
    Round 8 (ERRATA 43, 44): « reste N » is money only in a text holding a money word; a unit word and ONE letter hides the
    letter (« app B »); `priceWin`'s closed contexts (a range of days, an hour said in words, a 24-hour time beside a word of
    time, a part's code, a price asked), each under the veto.
+   Round 9 (ERRATA 47 R2, 48): the words that name a civic hide the number after them (`CIVIC_WORDS`); « apartment /
+   apartamento / departamento / apto / apartman » are units; a bare day, a range of days or « N qui » before a house word
+   (`HOUSE`, within 6 words) is where someone lives; after « au / à / chez / sur / at » (`placeBefore`) no service's price and
+   no price asked; « dólares / reais / pesos » are money; a lone text « número / c'est / it's / at » + N hides N.
    A word list made to keep a NAME (the deny list) never keeps a number. The card's address box (words.ts) is not this
    layer: it reads the card's own words from the person's raw texts (§12). */
 
@@ -1405,6 +1409,10 @@ function nearName(words: readonly string[]): boolean {
    off / corner of / across from / next to » (P5) and « la rue c'est / ma rue est / the street is » (P4); a town that is
    also a street of the region after « sur / su / on », or before a direction (P6: « sur Sherbrooke », « Sherbrooke est »;
    with a type it was (a) already).
+   Round 9 (ERRATA 47–49, the last privacy round): (a) also a numbered street (« la 4e avenue », R3); (f) reads up to 12 words
+   for a marked small number that ends the text (R1, `numberAfterName`), but a name right after a person word (« client,
+   rappeler, call… », a title) is a person's for those marked readings; (g) allows polite words (G1: « Fleury svp »); a
+   landmark is never a mention (`LANDMARKS`; « near the park »: `landmarkWord`).
    A deny-list name (make, model, brand, colour, common word: `DENY`) becomes « [rue] » only under (a), (b), or (c) and (f)
    written with a capital (« sur Wagner », « Wagner #12 »; never « sur wagner », « 12 golf »). A name right after a title
    (« Mme Fleury », « M. Garnier ») is a person's. A person's name field (`names`: a customer's or a member's name) reads
