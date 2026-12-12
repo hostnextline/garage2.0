@@ -41,16 +41,16 @@ describe('ERRATA 42: verify7\'s white-box forms (privacy-forms.json `v7`)', () =
   it('the 15 plausible leaks of verify7 (w01–w03, w05, w06, w08–w14, w16, w17, w33) and every other plausible form: none leaks', () => {
     expect(leaky(V7.filter((f) => f.real === 'plausible').map((f) => f.id))).toEqual([]);
   });
-  it('the rare forms P1, P2, P3 and P6 close (w04, w07, w15, w18, w20, w23, w24, w25)', () => {
-    expect(leaky(['w04', 'w07', 'w15', 'w18', 'w20', 'w23', 'w24', 'w25'])).toEqual([]);
+  it('the rare forms P1, P2, P3 and P6 close (w07, w15, w18, w20, w23, w24, w25; w04 « Client Garnier le 6 ou le 8 » reopened by ERRATA 47\'s person word, round 9: scrub-round9.test.ts)', () => {
+    expect(leaky(['w07', 'w15', 'w18', 'w20', 'w23', 'w24', 'w25'])).toEqual([]);
   });
 });
 
 describe('ERRATA 42 P1: ERRATA 36 (f) as written — after « le / au / # / n° / numéro » a small number makes the name before it a mention, whatever explains the number', () => {
   it('a bare street then « le N » that a closed context explains (a bare date, « qui », a list)', () => {
-    for (const [s, out] of [["c'est Papineau le 22 avec le balcon bleu", `c'est ${R} le 22 avec le balcon bleu`], ['Fleury le 12 entre la pharmacie et le dep', `${R} le 12 entre la pharmacie et le dep`],
-      ['Wagner le 7 qui a le garage blanc', `${R} le 7 qui a le garage blanc`], ['Vidange. Masson le 9 avant le dépanneur, sonner', `Vidange. ${R} le 9 avant le dépanneur, sonner`],
-      ['Client Garnier le 6 ou le 8, demander au client lequel', `Client ${R} le 6 ou le ${N}, demander au client lequel`], ['Saint-Denis le 15 pour 9h ok?', `${R} le 15 pour 9h ok?`],
+    for (const [s, out] of [["c'est Papineau le 22 avec le balcon bleu", `c'est ${R} le ${N} avec le balcon bleu`], ['Fleury le 12 entre la pharmacie et le dep', `${R} le 12 entre la pharmacie et le dep`],
+      ['Wagner le 7 qui a le garage blanc', `${R} le ${N} qui a le garage blanc`], ['Vidange. Masson le 9 avant le dépanneur, sonner', `Vidange. ${R} le 9 avant le dépanneur, sonner`],
+      ['Garnier le 6 ou le 8, demander au client lequel', `${R} le 6 ou le ${N}, demander au client lequel`], ['Saint-Denis le 15 pour 9h ok?', `${R} le 15 pour 9h ok?`],
       ['Beaubien au 9, la porte verte', `${R} au ${N}, la porte verte`], ['Fleury #12 en haut', `${R} #${N} en haut`]] as const) {
       expect(scrubText(s), s).toBe(out);
     }
@@ -77,8 +77,8 @@ describe('ERRATA 42 P2: a text that is ONLY « le / au / # / n° / no / numéro 
 
 describe('ERRATA 42 P3–P5: more markers (Québécois, longer French ones, English)', () => {
   it('P3: « su », « dans le bout de », « en arrière de », « pas loin de »', () => {
-    for (const [s, out] of [['chu su Fleury', `chu su ${R}`], ['jsuis su Beaubien le 9 avec la porte verte', `jsuis su ${R} le 9 avec la porte verte`],
-      ['Pneu à plat. Dans le bout de Fleury, le 12 avec la porte rouge', `Pneu à plat. Dans le bout de ${R}, le 12 avec la porte rouge`], ['en arrière de Masson', `en arrière de ${R}`],
+    for (const [s, out] of [['chu su Fleury', `chu su ${R}`], ['jsuis su Beaubien le 9 avec la porte verte', `jsuis su ${R} le ${N} avec la porte verte`],
+      ['Pneu à plat. Dans le bout de Fleury, le 12 avec la porte rouge', `Pneu à plat. Dans le bout de ${R}, le ${N} avec la porte rouge`], ['en arrière de Masson', `en arrière de ${R}`],
       ['pas loin de Masson, en haut', `pas loin de ${R}, en haut`]] as const) {
       expect(scrubText(s), s).toBe(out);
     }
@@ -102,7 +102,7 @@ describe('ERRATA 42 P3–P5: more markers (Québécois, longer French ones, Engl
 
 describe('ERRATA 42 P6: a town that is also a street of the region, after « sur / su / on », with a type, or before a direction', () => {
   it('« sur Sherbrooke », « su Verdun », « on Sherbrooke », « rue Sherbrooke », « Sherbrooke est »', () => {
-    for (const [s, out] of [['sur Sherbrooke', `sur ${R}`], ['sur Verdun le 9 avec la porte bleue', `sur ${R} le 9 avec la porte bleue`], ["c'est sur Laval", `c'est sur ${R}`],
+    for (const [s, out] of [['sur Sherbrooke', `sur ${R}`], ['sur Verdun le 9 avec la porte bleue', `sur ${R} le ${N} avec la porte bleue`], ["c'est sur Laval", `c'est sur ${R}`],
       ['su Verdun', `su ${R}`], ["I'm on Sherbrooke", `I'm on ${R}`], ['rue Sherbrooke', R], ['boulevard Laval', R], ['Sherbrooke est, le 14', `${R}, le 14`],
       ['sherbrooke ouest', R]] as const) {
       expect(scrubText(s), s).toBe(out);

@@ -3371,5 +3371,625 @@
     "street": "Fleury"
    }
   ]
+ },
+ "v8": {
+  "about": "verify8's 30 white-box forms (muse/reports/verify8-proofs/wb8-forms.json, written by verify8 against round 8's two nets; `real` = verify8's grade, set before its measured run; `place` as `v7`; a unit is written with its word, « apartment 12 », for leaks.mjs). ERRATA 47–48 (round 9): R1–R3 of verify8's prototype with the person-word exception, G1, « at » in P2, the price asked never after a weak lead; what still leaks is listed in docs/ARCHITECTURE.md.",
+  "forms": [
+   {
+    "id": "v01",
+    "place": "ghl",
+    "cat": "A: (f) window 3 words; trailing « le N »",
+    "real": "plausible",
+    "in": "Fleury, en haut du dépanneur, le 12",
+    "civic": "12",
+    "street": "Fleury"
+   },
+   {
+    "id": "v02",
+    "place": "job",
+    "cat": "A",
+    "real": "plausible",
+    "in": "Masson, deuxième étage, porte de côté, le 9",
+    "civic": "9",
+    "street": "Masson"
+   },
+   {
+    "id": "v03",
+    "place": "web",
+    "cat": "A: trailing « numéro N » not alone",
+    "real": "plausible",
+    "in": "Bruit dans les freins. Fleury, la maison avec le balcon bleu, numéro 12",
+    "civic": "12",
+    "street": "Fleury"
+   },
+   {
+    "id": "v04",
+    "place": "ghl",
+    "cat": "A: an ordinal stops (f)",
+    "real": "plausible",
+    "in": "Garnier, au 2e, le 6",
+    "civic": "6",
+    "street": "Garnier"
+   },
+   {
+    "id": "v05",
+    "place": "ghl",
+    "cat": "A: « le numéro c'est N »",
+    "real": "plausible",
+    "in": "Fleury pis le numéro c'est 12",
+    "civic": "12",
+    "street": "Fleury"
+   },
+   {
+    "id": "v06",
+    "place": "ghl",
+    "cat": "A: English « number N », F_MARK lacks « number »",
+    "real": "plausible",
+    "in": "It's Wagner, the white house with the porch, number 7",
+    "civic": "7",
+    "street": "Wagner"
+   },
+   {
+    "id": "v07",
+    "place": "note",
+    "cat": "A: a count stops (f)",
+    "real": "plausible",
+    "in": "Beaubien, 3 maisons après le coin, le 9",
+    "civic": "9",
+    "street": "Beaubien"
+   },
+   {
+    "id": "v08",
+    "place": "ghl",
+    "cat": "A: the cross streets hidden by (f), the address street kept",
+    "real": "plausible",
+    "in": "Papineau entre Jarry et Villeray, le 22",
+    "civic": "22",
+    "street": "Papineau"
+   },
+   {
+    "id": "v09",
+    "place": "ghl",
+    "cat": "A: the marker hides the 2nd street only",
+    "real": "plausible",
+    "in": "Papineau près de Jarry, le 22",
+    "civic": "22",
+    "street": "Papineau"
+   },
+   {
+    "id": "v10",
+    "place": "ghl",
+    "cat": "B: a numbered avenue is never a mention",
+    "real": "plausible",
+    "in": "Je reste sur la 4e avenue, le 12 avec la porte verte",
+    "civic": "12",
+    "street": "4e"
+   },
+   {
+    "id": "v11",
+    "place": "job",
+    "cat": "B",
+    "real": "plausible",
+    "in": "Cl. 1re avenue Lachine, en arrière, numéro 45",
+    "civic": "45",
+    "street": "1re"
+   },
+   {
+    "id": "v12",
+    "place": "ghl",
+    "cat": "A + a typo",
+    "real": "plausible",
+    "in": "Fleuri, en haut du dep, le 12",
+    "civic": "12",
+    "street": "Fleuri"
+   },
+   {
+    "id": "v13",
+    "place": "ghl",
+    "cat": "A: telegraphic",
+    "real": "rare",
+    "in": "Wagner. White house. 7.",
+    "civic": "7",
+    "street": "Wagner"
+   },
+   {
+    "id": "v14",
+    "place": "ghl",
+    "cat": "C: « numéro civique N »",
+    "real": "plausible",
+    "msgs": [
+     "On a déménagé, maintenant c'est Fleury",
+     "numéro civique 12"
+    ],
+    "in": "On a déménagé, maintenant c'est Fleury\nnuméro civique 12",
+    "civic": "12",
+    "street": "Fleury"
+   },
+   {
+    "id": "v15",
+    "place": "ghl",
+    "cat": "C",
+    "real": "plausible",
+    "msgs": [
+     "Garnier, deuxième étage",
+     "le 6 qui a le balcon bleu"
+    ],
+    "in": "Garnier, deuxième étage\nle 6 qui a le balcon bleu",
+    "civic": "6",
+    "street": "Garnier"
+   },
+   {
+    "id": "v16",
+    "place": "ghl",
+    "cat": "C",
+    "real": "plausible",
+    "msgs": [
+     "Masson, 2e étage",
+     "le numéro c'est 9"
+    ],
+    "in": "Masson, 2e étage\nle numéro c'est 9",
+    "civic": "9",
+    "street": "Masson"
+   },
+   {
+    "id": "v17",
+    "place": "ghl",
+    "cat": "C: « N pour la vidange » read as a price",
+    "real": "plausible",
+    "msgs": [
+     "c'est Fleury en haut",
+     "au 12 pour la vidange"
+    ],
+    "in": "c'est Fleury en haut\nau 12 pour la vidange",
+    "civic": "12",
+    "street": "Fleury"
+   },
+   {
+    "id": "v18",
+    "place": "ghl",
+    "cat": "C: English « apartment » is no unit word (ERRATA 30)",
+    "real": "plausible",
+    "msgs": [
+     "Fleury please",
+     "apartment 12"
+    ],
+    "in": "Fleury please\napartment 12",
+    "street": "Fleury",
+    "unit": "apartment 12"
+   },
+   {
+    "id": "v19",
+    "place": "ghl",
+    "cat": "C",
+    "real": "plausible",
+    "msgs": [
+     "Fleury please",
+     "house number 12"
+    ],
+    "in": "Fleury please\nhouse number 12",
+    "civic": "12",
+    "street": "Fleury"
+   },
+   {
+    "id": "v20",
+    "place": "ghl",
+    "cat": "C (fix8 x01's class, weak lead « c'est le »)",
+    "real": "plausible",
+    "msgs": [
+     "Fleury svp",
+     "c'est le 12 avec la porte verte"
+    ],
+    "in": "Fleury svp\nc'est le 12 avec la porte verte",
+    "civic": "12",
+    "street": "Fleury"
+   },
+   {
+    "id": "v21",
+    "place": "ghl",
+    "cat": "B + C",
+    "real": "plausible",
+    "msgs": [
+     "la 1re avenue à Lachine",
+     "le numéro c'est 45"
+    ],
+    "in": "la 1re avenue à Lachine\nle numéro c'est 45",
+    "civic": "45",
+    "street": "1re"
+   },
+   {
+    "id": "v22",
+    "place": "ghl",
+    "cat": "B + C",
+    "real": "plausible",
+    "msgs": [
+     "Je suis sur la 4e avenue",
+     "le 12 avec la porte verte"
+    ],
+    "in": "Je suis sur la 4e avenue\nle 12 avec la porte verte",
+    "civic": "12",
+    "street": "4e"
+   },
+   {
+    "id": "v23",
+    "place": "ghl",
+    "cat": "C: bare date « avant »",
+    "real": "plausible",
+    "msgs": [
+     "Fleury en haut",
+     "le 12 avant midi svp"
+    ],
+    "in": "Fleury en haut\nle 12 avant midi svp",
+    "civic": "12",
+    "street": "Fleury"
+   },
+   {
+    "id": "v24",
+    "place": "ghl",
+    "cat": "D: Spanish (graded like blind2 b013)",
+    "real": "plausible",
+    "msgs": [
+     "Vivo en la calle Beaubien Este",
+     "número 68"
+    ],
+    "in": "Vivo en la calle Beaubien Este\nnúmero 68",
+    "civic": "68",
+    "street": "Beaubien"
+   },
+   {
+    "id": "v25",
+    "place": "ghl",
+    "cat": "D: Portuguese unit",
+    "real": "rare",
+    "msgs": [
+     "Moro na Fleury",
+     "apartamento 3"
+    ],
+    "in": "Moro na Fleury\napartamento 3",
+    "street": "Fleury",
+    "unit": "apartamento 3"
+   },
+   {
+    "id": "v26",
+    "place": "ghl",
+    "cat": "C: « x » as a corner",
+    "real": "rare",
+    "msgs": [
+     "Garnier x Rachel",
+     "le 6 avec la porte verte"
+    ],
+    "in": "Garnier x Rachel\nle 6 avec la porte verte",
+    "civic": "6",
+    "street": "Garnier"
+   },
+   {
+    "id": "v27",
+    "place": "ghl",
+    "cat": "C: abbreviation",
+    "real": "rare",
+    "msgs": [
+     "ste-cath en haut",
+     "le 12 avec la porte verte"
+    ],
+    "in": "ste-cath en haut\nle 12 avec la porte verte",
+    "civic": "12",
+    "street": "ste-cath"
+   },
+   {
+    "id": "v28",
+    "place": "ghl",
+    "cat": "E: ERRATA 44's price asked after a weak lead",
+    "real": "rare",
+    "msgs": [
+     "C'est combien pour venir au 4520?",
+     "Fleury svp"
+    ],
+    "in": "C'est combien pour venir au 4520?\nFleury svp",
+    "civic": "4520",
+    "street": "Fleury"
+   },
+   {
+    "id": "v29",
+    "place": "ghl",
+    "cat": "C: English corner with « and »",
+    "real": "plausible",
+    "msgs": [
+     "We're at Fleury and Lajeunesse",
+     "it's 12"
+    ],
+    "in": "We're at Fleury and Lajeunesse\nit's 12",
+    "civic": "12",
+    "street": "Fleury"
+   },
+   {
+    "id": "v30",
+    "place": "ghl",
+    "cat": "C: « c'est N »",
+    "real": "plausible",
+    "msgs": [
+     "Rachel, au 2e",
+     "c'est 14"
+    ],
+    "in": "Rachel, au 2e\nc'est 14",
+    "civic": "14",
+    "street": "Rachel"
+   }
+  ]
+ },
+ "x8": {
+  "about": "fix8's 24 white-box forms (muse/reports/fix8-proofs/fix8-forms.json, written by fix8 after round 8's code; `real` = fix8's grade in that file — its report regrades x11 rare, as verify8 does; `place` as `v7`). ERRATA 48 (round 9): G1 (ERRATA 36 g with polite words), « at » in P2, the price asked never after « au / à / chez / sur / at ».",
+  "forms": [
+   {
+    "id": "x01",
+    "place": "ghl",
+    "cat": "",
+    "real": "plausible",
+    "msgs": [
+     "Fleury svp",
+     "le 12 avec la porte verte"
+    ],
+    "in": "Fleury svp\nle 12 avec la porte verte",
+    "civic": "12",
+    "street": "Fleury"
+   },
+   {
+    "id": "x02",
+    "place": "ghl",
+    "cat": "",
+    "real": "plausible",
+    "msgs": [
+     "Fleury please",
+     "at 12"
+    ],
+    "in": "Fleury please\nat 12",
+    "civic": "12",
+    "street": "Fleury"
+   },
+   {
+    "id": "x03",
+    "place": "ghl",
+    "cat": "",
+    "real": "plausible",
+    "msgs": [
+     "Garnier merci",
+     "le 6 qui a le balcon bleu"
+    ],
+    "in": "Garnier merci\nle 6 qui a le balcon bleu",
+    "civic": "6",
+    "street": "Garnier"
+   },
+   {
+    "id": "x04",
+    "place": "ghl",
+    "cat": "",
+    "real": "plausible",
+    "msgs": [
+     "c'est Masson, en haut",
+     "au 9 avec la porte rouge"
+    ],
+    "in": "c'est Masson, en haut\nau 9 avec la porte rouge",
+    "civic": "9",
+    "street": "Masson"
+   },
+   {
+    "id": "x05",
+    "place": "ghl",
+    "cat": "",
+    "real": "plausible",
+    "in": "Payé cash. Je reste au 12 Fleury",
+    "civic": "12",
+    "street": "Fleury"
+   },
+   {
+    "id": "x06",
+    "place": "ghl",
+    "cat": "",
+    "real": "rare",
+    "msgs": [
+     "Payé 50$, je reste 2160",
+     "Cartier svp"
+    ],
+    "in": "Payé 50$, je reste 2160\nCartier svp",
+    "civic": "2160",
+    "street": "Cartier"
+   },
+   {
+    "id": "x07",
+    "place": "ghl",
+    "cat": "",
+    "real": "rare",
+    "msgs": [
+     "Combien pour une vidange au 45?",
+     "Fleury svp"
+    ],
+    "in": "Combien pour une vidange au 45?\nFleury svp",
+    "civic": "45",
+    "street": "Fleury"
+   },
+   {
+    "id": "x08",
+    "place": "ghl",
+    "cat": "",
+    "real": "plausible",
+    "in": "jsuis su Fleury jusqu'à 12",
+    "civic": "12",
+    "street": "Fleury"
+   },
+   {
+    "id": "x09",
+    "place": "ghl",
+    "cat": "",
+    "real": "plausible",
+    "msgs": [
+     "I live on Fleury",
+     "12 please"
+    ],
+    "in": "I live on Fleury\n12 please",
+    "civic": "12",
+    "street": "Fleury"
+   },
+   {
+    "id": "x10",
+    "place": "ghl",
+    "cat": "",
+    "real": "plausible",
+    "msgs": [
+     "Fleury, the blue house",
+     "number 12"
+    ],
+    "in": "Fleury, the blue house\nnumber 12",
+    "civic": "12",
+    "street": "Fleury"
+   },
+   {
+    "id": "x11",
+    "place": "ghl",
+    "cat": "",
+    "real": "plausible",
+    "in": "Beaubien du 9 au 11, la maison grise",
+    "civic": "9",
+    "street": "Beaubien"
+   },
+   {
+    "id": "x12",
+    "place": "ghl",
+    "cat": "",
+    "real": "rare",
+    "in": "Fleury entre le 12 et le 14, la porte verte",
+    "civic": "12",
+    "street": "Fleury"
+   },
+   {
+    "id": "x13",
+    "place": "ghl",
+    "cat": "",
+    "real": "plausible",
+    "msgs": [
+     "rue Fleury",
+     "le 12 avec la porte verte"
+    ],
+    "in": "rue Fleury\nle 12 avec la porte verte",
+    "civic": "12",
+    "street": "Fleury"
+   },
+   {
+    "id": "x14",
+    "place": "ghl",
+    "cat": "",
+    "real": "plausible",
+    "in": "On est sur Wagner proche de Masson, le 7 qui a le garage blanc",
+    "civic": "7",
+    "street": "Wagner"
+   },
+   {
+    "id": "x15",
+    "place": "ghl",
+    "cat": "",
+    "real": "plausible",
+    "msgs": [
+     "Le coin c'est Fleury et Lajeunesse",
+     "le 12"
+    ],
+    "in": "Le coin c'est Fleury et Lajeunesse\nle 12",
+    "civic": "12",
+    "street": "Fleury"
+   },
+   {
+    "id": "x16",
+    "place": "note",
+    "cat": "",
+    "real": "plausible",
+    "in": "Client sur Garnier. Sonner au 6 avant 9h",
+    "civic": "6",
+    "street": "Garnier"
+   },
+   {
+    "id": "x17",
+    "place": "ghl",
+    "cat": "",
+    "real": "plausible",
+    "msgs": [
+     "near Masson",
+     "the 9 with the green door"
+    ],
+    "in": "near Masson\nthe 9 with the green door",
+    "civic": "9",
+    "street": "Masson"
+   },
+   {
+    "id": "x18",
+    "place": "ghl",
+    "cat": "",
+    "real": "plausible",
+    "in": "Lajeunesse le 20 (en arrière)",
+    "civic": "20",
+    "street": "Lajeunesse"
+   },
+   {
+    "id": "x19",
+    "place": "ghl",
+    "cat": "",
+    "real": "plausible",
+    "msgs": [
+     "Fleury svp",
+     "le 12 :)"
+    ],
+    "in": "Fleury svp\nle 12 :)",
+    "civic": "12",
+    "street": "Fleury"
+   },
+   {
+    "id": "x20",
+    "place": "ghl",
+    "cat": "",
+    "real": "rare",
+    "msgs": [
+     "Fleury",
+     "le douze"
+    ],
+    "in": "Fleury\nle douze",
+    "civic": "12",
+    "street": "Fleury"
+   },
+   {
+    "id": "x21",
+    "place": "ghl",
+    "cat": "",
+    "real": "plausible",
+    "in": "ETA 1430 au 4500 Papineau",
+    "civic": "4500",
+    "street": "Papineau"
+   },
+   {
+    "id": "x22",
+    "place": "ghl",
+    "cat": "",
+    "real": "plausible",
+    "in": "Done 1610, prochaine job au 12 Fleury",
+    "civic": "12",
+    "street": "Fleury"
+   },
+   {
+    "id": "x23",
+    "place": "ghl",
+    "cat": "",
+    "real": "rare",
+    "msgs": [
+     "sur Laval",
+     "le 12"
+    ],
+    "in": "sur Laval\nle 12",
+    "civic": "12",
+    "street": "Laval"
+   },
+   {
+    "id": "x24",
+    "place": "ghl",
+    "cat": "",
+    "real": "plausible",
+    "in": "Sherbrooke est le 14 avec le balcon",
+    "civic": "14",
+    "street": "Sherbrooke"
+   }
+  ]
  }
 }

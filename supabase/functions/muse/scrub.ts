@@ -1071,8 +1071,10 @@ const COUNTED_PLURAL = set('jobs clients clientes rendez-vous rdv factures soumi
 const PART_BRANDS = set('napa ngk bosch denso motorcraft acdelco mopar monroe moog raybestos akebono wix fram purolator champion autolite dayco gates');
 /** a 24-hour time (« 1430 ») follows these (ERRATA 34: « vers / à / avant / après / entre / dès »; « à » with its accent) */
 const TIME_BEFORE = set('vers avant apres entre des');
-/** the units before a number, always hidden (ERRATA 30), and what may stand between (« no / n° / nº / numéro / num ») */
-const UNIT_BEFORE = set('app appt apt appart appartement logement log unite unit suite local bureau porte condo chambre');
+/** the units before a number, always hidden (ERRATA 30), and what may stand between (« no / n° / nº / numéro / num »);
+    round 9 (ERRATA 47 R2): « apartment », and the Spanish, Portuguese and Turkish words (« apartamento », « departamento »,
+    « apto », « apartman ») */
+const UNIT_BEFORE = set('app appt apt appart appartement logement log unite unit suite local bureau porte condo chambre apartment apartamento departamento apto apartman apatman');
 const UNIT_NO = set('no n numero num');
 /** a document's noun (ERRATA 21: facture, soumission, estimation, commande, dossier, PO, réf; « bon » only in « bon de commande
     / bon de travail / bon no / bon n° / bon # »: ERRATA 29, « bon » alone is SMS for « ok ») */
@@ -1113,6 +1115,16 @@ const JOIN = set('et ou and or');
 const WEEKDAYS = set('lundi mardi mercredi jeudi vendredi samedi dimanche monday tuesday wednesday thursday friday saturday sunday mon tue wed thu fri sat sun');
 /** a number that is referred to as a thing (« c'est le 3 qui est brisé »: ERRATA 20's weak-lead exception) */
 const THING_AFTER = set('qui que qu dont');
+/** ERRATA 47 R2 (round 9): the words of a house — a bare day or « N qui » that one follows within 6 words is where someone
+    lives, never a date nor a thing (« le 12 avec la porte verte », « le 6 qui a le balcon bleu », « the 9 with the green
+    door ») */
+const HOUSE = set('porte portes balcon balcons maison garage entree escalier escaliers galerie sonnette duplex triplex bloc batisse immeuble cour ' +
+  'door house porch balcony stairs building gate');
+const houseAfter = (x: Text, n: Num) => x.T.slice(n.last + 1, n.last + 7).some((t) => HOUSE.has(t.w));
+/** ERRATA 47 R2: the words that name a civic number right before it (« numéro civique 12 », « civique : 8 », « le numéro c'est
+    9 », « mon numéro est 45 », « house number 12 », « street number 7 », « the number is 22 »): that number is the civic,
+    hidden whatever follows (read in the folded text) */
+const CIVIC_WORDS = /(?:^|[^\p{L}])(?:numero civique|no civique|civique|civic number|house number|street number|(?:le|mon) numero (?:c'? ?est|est)|(?:the|my) number is)[ \t:]*$/u;
 
 /** a number as the backstop reads it: its tokens, its span, its digits (thousands joined), whether it is a decimal, its
     glued letters, round thousands */
@@ -1418,6 +1430,10 @@ const TOWN_MARKERS = set('sur su sul on');
 const townStreet = (x: Text, k: number): boolean => !!x.T[k] && TOWNS.has(x.T[k].w) && gap(x, k) !== 'join' && !inMask(x, k) && matchIn(REGION, x, k) === k;
 /** a person's title: the name after it is a person's (« Mme Fleury le 14 ») */
 const TITLES = set('m mme mmes mlle mr mrs ms monsieur madame mademoiselle messieurs dr docteur docteure me');
+/** ERRATA 47 (round 9): the words right before a person's name — a name after one is a person's, never a street for (f)
+    (« Client Fleury, revenir le 14 », « Rappeler Martin le 12 pour la vidange », « call Wagner at 12 »); the titles
+    (`TITLES`: M., Mme, Mlle, monsieur, madame, Mr, Mrs, Ms, Dr) are person words for every rule already */
+const PERSON_WORDS = set('client cliente rappeler appeler texter contacter call text technicien tech');
 /** before a small number after a name (ERRATA 36 f) */
 const F_MARK = set('no n numero num le au');
 /** net 2's deny list beyond `DENY` (ERRATA 36: « common word »): the places of a town that are streets of the region too
@@ -1435,6 +1451,11 @@ const NUMBER_NOUNS: ReadonlySet<string> = new Set([...SPEC_LEADS, ...DOC_LEADS, 
   ...MILEAGE, ...set('groupe ligne niveau zone classe chapitre article etape option numero page quai porte local etage')]);
 /** the types that never make a mention: nobody lives on a highway's number (« autoroute 40 », « hwy 401 ») */
 const NO_MENTION_TYPES = set('autoroute autoroutes highway hwy');
+/** an ordinal written with its number (« 2e », « 1re », « 3rd », « 6th »): a floor, a street's name (R3), never a civic */
+const ORDINAL = /^\d{1,2}(?:e|re|er|eme|ieme|nd|rd|th|st)$/;
+/** the types after an ordinal that make it a numbered street (ERRATA 47 R3: « 4e avenue », « 10e Rue », « 4e rang », « 6th
+    avenue »; never « 2e étage ») */
+const NUMBERED_STREET = set('avenue av ave rue rang boulevard boul street st');
 /** how a text is read by net 2: `names` = a person's name field (only (a), (c), (d), (e)) */
 export interface ScrubAs { numbers?: boolean; names?: boolean }
 /** a street mention's place in the folded text, and why (the price measures read it) */
@@ -1449,6 +1470,12 @@ function inMask(x: Text, k: number): boolean {
 function afterTitle(x: Text, k: number): boolean {
   const p = k - 1;
   return p >= 0 && TITLES.has(x.T[p].w) && /^\.?[ \t]+$/.test(raw(x, p)) && (x.T[p].up || x.T[p].w.length > 3);
+}
+/** the token at k is a person's name after a person word or a title (ERRATA 47: « Client Fleury », « rappeler Martin »,
+    « Mme Fleury »), or the surname right after such a first name (« Rappeler Julie Tremblay le 12 »: a capital, a space) */
+function afterPersonWord(x: Text, k: number): boolean {
+  const word = (q: number) => q >= 0 && ((PERSON_WORDS.has(x.T[q].w) && /^[ \t]*:?[ \t]+$/.test(raw(x, q))) || afterTitle(x, q + 1));
+  return word(k - 1) || (k > 1 && x.T[k].up && x.T[k - 1].up && /^[ \t]+$/.test(raw(x, k - 1)) && word(k - 2));
 }
 /** a name of the region's list, a street on file or a near-match at token k (past « de / du / des / d' / de la / l' »), as
     net 2 may hide it: never a town, never a type alone; `deny` its kind when it is ONE word of the deny list */
@@ -1487,6 +1514,9 @@ function typedMention(x: Text, k: number): { start: number; end: number } | null
       return e > n.s ? { start: k + 1, end: e } : null;
     }
   }
+  // ERRATA 47 R3 (round 9): a numbered street (« la 4e avenue », « 1re Avenue », « 10e Rue », « 4e rang », « 6th avenue »):
+  // the ordinal is its name (its civic before it made it « [adresse] » already)
+  if (ORDINAL.test(t.w) && gap(x, k) === 'space' && NUMBERED_STREET.has(x.T[k + 1]?.w ?? '')) return { start: k, end: endOf(x, withDirection(x, k + 1)) };
   // « 55 Elm Street », « Oak Drive »: names then an English type (a loose one after capitalised names)
   if (nameTok(t) && !inMask(x, k) && gap(x, k) === 'space' && EN_TYPE.has(x.T[k + 1]?.w ?? '') && gap(x, k + 1) !== 'join' && (!EN_LOOSE.has(x.T[k + 1].w) || t.cap) && t.up && !COMMON.has(t.w)) {
     const e = gap(x, k + 1) === 'space' && isDirection(x, k + 2) ? k + 2 : k + 1;
@@ -1503,23 +1533,45 @@ function looseSmall(x: Text, j: number, marked: boolean): boolean {
   const why = explained(x, n);
   return !why || (marked && why === 'count');
 }
+/** the small number at token j is MARKED for (f): right after « # / no / n° / numéro / le / au » (ERRATA 36 f), or « number /
+    civique / c'est / it's » (ERRATA 47 R1) — one word at least between the name ending at token e and the mark */
+function markedAt(x: Text, j: number, e: number): boolean {
+  if (/#[ \t]*$/.test(x.f.slice(x.T[j - 1].e, x.T[j].s))) return true;
+  if (j <= e + 1) return false;
+  const pw = x.T[j - 1].w, ppw = j - 2 > e ? x.T[j - 2].w : '';
+  return F_MARK.has(pw) || pw === 'number' || pw === 'civique' || (pw === 'est' && ppw === 'c') || (pw === 's' && ppw === 'it');
+}
 /** (f): after the name ending at token e, within 3 words, « # / no / n° / numéro / le / au » and a small number, or a small
-    number nothing explains */
-function numberAfterName(x: Text, e: number, markedOnly = false): boolean {
-  for (let j = e + 1, w = 0; j < x.T.length && w <= 3; j++, w++) {
+    number nothing explains; beyond 3 words and up to 12 (ERRATA 47 R1, round 9), a MARKED small number that ENDS the text
+    (nothing but signs or emoji after it: « Fleury, en haut du dépanneur, le 12 », « Garnier, au 2e, le 6 », « Beaubien, 3
+    maisons après le coin, le 9 »; never « Martin a appelé, il confirme le 12 pour les pneus »). An ordinal, a count, a
+    « fois » and the scrub's own words (« [adresse] ») do not stop the reading; a date does (« fermé le 1er juillet, ouvert
+    le 2 décembre »), and any other number. `person`: the name is right after a person word (ERRATA 47's exception) */
+function numberAfterName(x: Text, e: number, markedOnly = false, person = false): boolean {
+  for (let j = e + 1, w = 0; j < x.T.length && w <= 12; j++, w++) {
+    if (inMask(x, j)) continue;
     const t = x.T[j];
-    if (/^\d/.test(t.w)) {
-      const marked = (j > e + 1 && F_MARK.has(x.T[j - 1].w)) || /#[ \t]*$/.test(x.f.slice(x.T[j - 1].e, t.s));
-      // ERRATA 42 P1 — (f) as written: after « le / au / # / n° / numéro » a number of 1 or 2 digits makes the name a mention
-      // WHATEVER explains the number (« c'est Papineau le 22 avec le balcon bleu », « Wagner le 7 qui a… »), but a month
-      // after it (« Fleury le 12 décembre »: a date); a surname that is a street before « le N » goes too (accepted)
-      if (marked && /^\d{1,2}$/.test(t.w)) {
-        const nx = gap(x, j) === 'space' ? x.T[j + 1] : undefined;
-        if (!(nx && MONTHS.has(nx.w))) return true;
-      }
-      return (marked || !markedOnly) && looseSmall(x, j, marked);
+    if (!/^\d/.test(t.w)) continue;
+    const marked = markedAt(x, j, e);
+    // a person's name (ERRATA 47's exception, for P1 and R1): only (f)'s first reading, an unmarked small number nothing
+    // explains within 3 words (« Client Fleury 12 »)
+    if (person) return w <= 3 && !marked && !markedOnly && looseSmall(x, j, false);
+    // ERRATA 42 P1 — (f) as written: after « le / au / # / n° / numéro » a number of 1 or 2 digits makes the name a mention
+    // WHATEVER explains the number (« c'est Papineau le 22 avec le balcon bleu », « Wagner le 7 qui a… »), but a month
+    // after it (« Fleury le 12 décembre »: a date); a surname that is a street before « le N » goes too (accepted, but a
+    // name right after a person's word: ERRATA 47, `afterPersonWord`)
+    if (marked && /^\d{1,2}$/.test(t.w) && (w <= 3 || /^[^\p{L}\p{N}]*$/u.test(x.o.slice(t.e)))) {
+      const nx = gap(x, j) === 'space' ? x.T[j + 1] : undefined;
+      if (!(nx && MONTHS.has(nx.w))) return true;
     }
-    if (inMask(x, j)) return false;
+    if (w <= 3 && (marked || !markedOnly) && looseSmall(x, j, marked)) return true;
+    // (a date stops the reading; an ordinal, a count or a « fois » does not: « au 2e », « 3 maisons », « 2 fois »)
+    if (gap(x, j) === 'space' && MONTHS.has(x.T[j + 1]?.w ?? '')) return false;
+    if (ORDINAL.test(t.w)) continue;
+    const { n } = numAt(x, j);
+    const why = n ? explained(x, n) : null;
+    if (n && (why === 'count' || why === 'ordinal' || why === 'fois')) { j = n.last; continue; }
+    return false;
   }
   return false;
 }
@@ -1617,7 +1669,9 @@ function mentionsIn(x: Text, as: ScrubAs = {}, hiddenCivics: readonly Street[] =
     // (a deny-list name — « Wagner, le 12 :) », « Wagner #12 » — only with « # / no / n° / numéro / le / au » before the number:
     // « Michelin Defender, 4 posés » is a brand)
     // (and a French word — a first name, « Marc 4 » — only with them too)
-    if (numberAfterName(x, e, !!s.deny || (!!one && FRENCH.has(one)))) { add(k, e, 'number'); k = e; continue; }
+    // (ERRATA 47, round 9: a name right after a person word — « Client Fleury, revenir le 14 », « Rappeler Martin le 12 » — is
+    // a person's for P1 and R1; only a small number nothing explains, unmarked, right after it still makes it a street)
+    if (numberAfterName(x, e, !!s.deny || (!!one && FRENCH.has(one)), afterPersonWord(x, k))) { add(k, e, 'number'); k = e; continue; }
     // (g) a text that is only a name
     if (!s.deny && onlyName(x, s, e)) { add(k, e, 'alone'); k = e; continue; }
   }
@@ -1758,7 +1812,8 @@ function explained(x: Text, n: Num): string | null {
   // rotation 39 », « pose 120 ») or « pour le / la / l' » and the service right after (« 95 pour l'inspection »); « budget
   // (environ) 800 »
   if (p >= 0 && (SERVICE_WORDS.has(pw) || (pw === 'environ' && p > 0 && PRICE_WORDS.has(x.T[p - 1].w)))) return 'price';
-  if (servicePriceAfter(x, n)) return 'price';
+  // (never right after « au / at / chez / sur / à »: « au 12 pour la vidange » is where, ERRATA 47 R2)
+  if (servicePriceAfter(x, n) && !placeBefore(x, p)) return 'price';
   // ERRATA 38: « il reste 40 », « il me reste 120 », « reste 40 à payer » (« reste » alone is « lives »: a lead); ERRATA 43:
   // « reste 120 » in a text that holds a money word (« Payé 450 en cash, reste 120 »)
   if (p >= 0 && RESTE.has(pw) && (x.T[p - 1]?.w === 'il' || (IL_PRON.has(x.T[p - 1]?.w ?? '') && x.T[p - 2]?.w === 'il') || payAfter(x, n) || moneyText(x))) return 'price';
@@ -1824,7 +1879,8 @@ function explained(x: Text, n: Num): string | null {
   if (a === 'fois' || a === 'x' || (p >= 0 && pw === 'x' && /^[ ]+$/.test(raw(x, p)))) return 'fois';
   // a time's minutes (« 10 h 30 », « 9h 15 »)
   if (p >= 0 && /^[ ]+$/.test(raw(x, p)) && (pw === 'h' || /^\d{1,2}h$/.test(pw)) && Number(n.value) <= 59) return 'time';
-  if (dateAround(x, n) || bareDate(x, n)) return 'date';
+  // (a bare day before a house word is where someone lives: ERRATA 47 R2, « le 12 avec la porte verte »)
+  if (dateAround(x, n) || (bareDate(x, n) && !houseAfter(x, n))) return 'date';
   if (countAfter(x, n) || countMore(x, n)) return 'count';
   // an object's own number (« pont 2 », « clé numéro 7 », « bobine 2 », « casier 4 »: round 7)
   if (p >= 0 && (THING_NUMBERED.has(pw) || (UNIT_NO.has(pw) && p > 0 && THING_NUMBERED.has(x.T[p - 1].w)))) return 'thing';
@@ -1832,7 +1888,7 @@ function explained(x: Text, n: Num): string | null {
   if ((p >= 0 && (HIGHWAY_LEADS.has(pw) || pw === 'la')) || (DIRECTION.has(a) && a !== 'est' && a !== 'e' && a !== 's' && a !== 'n' && a !== 'o' && a !== 'w')) return 'highway';
   if (listPartner(x, n) >= 0 || (p >= 0 && /^[ ]+$/.test(raw(x, p)) && PLURAL_DET.has(pw))) return 'list';
   if (p >= 0 && /^[ ]+$/.test(raw(x, p)) && VEHICLE_WORDS.has(pw)) return 'vehicle';
-  if (gap(x, n.last) === 'space' && THING_AFTER.has(x.T[n.last + 1]?.w ?? '')) return 'thing';
+  if (gap(x, n.last) === 'space' && THING_AFTER.has(x.T[n.last + 1]?.w ?? '') && !houseAfter(x, n)) return 'thing';
   return null;
 }
 /** ERRATA 44: the words of time a 24-hour time stands beside (« done 1610 », « ETA 1430 », « arrivé 0815 », « job finie
@@ -1867,8 +1923,9 @@ function priceWin(x: Text, n: Num, p: number, pw: string): string | null {
   const v = Number(n.value), bef = x.f.slice(Math.max(0, n.start - 24), n.start), rest = x.f.slice(n.end, n.end + 24);
   const day = (s: string) => Number(s) >= 1 && Number(s) <= 31;
   const hour12 = (s: string) => /^\d{1,2}$/.test(s) && Number(s) >= 1 && Number(s) <= 12;
-  // a date range of days: « du 22 au 29 », « entre le 12 et le 15 » (both numbers)
-  if (n.digits <= 2 && day(n.value)) {
+  // a date range of days: « du 22 au 29 », « entre le 12 et le 15 » (both numbers); a house word after it makes it where
+  // someone lives, as for a bare day (ERRATA 47 R2: « Beaubien du 9 au 11, la maison grise »)
+  if (n.digits <= 2 && day(n.value) && !houseAfter(x, n)) {
     let m = /^[ \t]+au[ \t]+(\d{1,2})(?![\p{L}\p{N}])/u.exec(rest);
     if (m && day(m[1]) && /(?:^|[^\p{L}\p{N}])du[ \t]+$/u.test(bef)) return 'date';
     m = /(?:^|[^\p{L}\p{N}])du[ \t]+(\d{1,2})[ \t]+au[ \t]+$/u.exec(bef);
@@ -1910,6 +1967,9 @@ function priceWin(x: Text, n: Num, p: number, pw: string): string | null {
 }
 /** the shop's services: a price said right after one (« Alignement 129 », « pose 120 ») or « pour » one after it (round 7) */
 const SERVICE_WORDS = set('alignement rotation inspection vidange diagnostic diag pose balancement installation montage changement remplacement main-d-oeuvre mo');
+/** the token p before a number is « au / à / chez / sur / at »: the number is a place's (round 9: ERRATA 47 R2, « au 12 pour la
+    vidange » is no price; ERRATA 48, « C'est combien pour venir au 4520? » is no price asked) */
+const placeBefore = (x: Text, p: number) => p >= 0 && (['au', 'chez', 'sur', 'at'].includes(x.T[p].w) || accentedA(x, p));
 /** « 95 pour l'inspection », « 129 pour l'alignement », « 2 pour 24 $ » is the money's: a service (or a sign of money) after « pour (le / la / l') » */
 function servicePriceAfter(x: Text, n: Num): boolean {
   if (gap(x, n.last) !== 'space' || x.T[n.last + 1]?.w !== 'pour') return false;
@@ -2062,6 +2122,8 @@ function hiddenWhy(x: Text, n: Num, mentioned: boolean): string {
   const nearWhy = near ? `street:${near.typed ? 'typed' : near.onFile ? 'file' : near.near ? 'near' : near.deny ? 'deny' : 'region'}` : '';
   if (n.digits > 5) return nearWhy;
   if (unitBefore(x, n)) return 'unit';
+  // ERRATA 47 R2 (round 9): the words that name a civic (« numéro civique 12 », « le numéro c'est 9 », « house number 12 »)
+  if (CIVIC_WORDS.test(x.f.slice(Math.max(0, n.start - 40), n.start))) return 'lead';
   const pg = n.i > 0 ? x.f.slice(x.T[n.i - 1].e, n.start) : '';
   if (n.i > 0 && /^[\s:–-]*$/.test(pg) && leadBefore(x, n.i).strong) {
     const at = /^[ :]+$/.test(pg) && /^(?:au|at|chez|adresse|address|addr)$/.test(x.T[n.i - 1].w);
@@ -2084,9 +2146,9 @@ function hiddenWhy(x: Text, n: Num, mentioned: boolean): string {
   if (n.digits >= 3) return !why ? 'deny' : why === 'time24' && (mentioned || streetWithin(x, n.last, 3)) ? 'time-street' : '';
   // ERRATA 42 P2: a text that is ONLY « le / au / # / n° / no / numéro / number » and a number of 1 or 2 digits (or that
   // number alone; signs and emoji allowed) → « [n°] », whatever explains it: the second text of a thread (« Fleury svp » /
-  // « le 12 »); never an ordinal (« le 1er »)
+  // « le 12 »); never an ordinal (« le 1er »); round 9 (ERRATA 47 R2): « número », « c'est », « it's » too (« c'est 14 »)
   if (n.last === n.i && !n.decimal && (!n.tail || /^[a-d]$/.test(n.tail)) && /^[^\p{L}\p{N}]*$/u.test(x.o.slice(n.end))
-    && /^[^\p{L}\p{N}]*(?:(?:le|au|no|n°|numero|numéro|number|num)[^\p{L}\p{N}]*)?$/iu.test(x.o.slice(0, n.start))) return 'lead';
+    && /^[^\p{L}\p{N}]*(?:(?:le|au|no|n°|numero|numéro|número|number|num|c[’']? ?est|it[’']?s)[^\p{L}\p{N}]*)?$/iu.test(x.o.slice(0, n.start))) return 'lead';
   if (!why && !!x.T[n.last + 1] && /^\p{L}/u.test(x.T[n.last + 1].w)) return 'word';
   // ERRATA 18, 20: a weak lead (« au », « at », « chez nous », « c'est le ») before a number of 1 or 2 digits nothing explains
   // and nothing follows on its line (« sur avalon⏎au 12 », « c'est le 7 ») → « [n°] »
@@ -2159,8 +2221,9 @@ export function normalise(s: string): string {
     // ERRATA 37 (U): a unit word glued to its number is two words (« app3 » → « app 3 », « unité3 », « apt2 », « log4 »)
     .replace(GLUED_UNIT_WORD, '$1 ');
 }
-/** a unit word glued to the number after it (ERRATA 37 U; the closed list of ERRATA 30, with « condo » and « chambre ») */
-const GLUED_UNIT_WORD = /(?<![\p{L}\p{N}])(app|appt|apt|appart|appartement|logement|log|unit[eé]|unit|suite|local|bureau|porte|condo|chambre)(?=[0-9])/giu;
+/** a unit word glued to the number after it (ERRATA 37 U; the closed list of ERRATA 30, with « condo » and « chambre »;
+    ERRATA 47 R2's words) */
+const GLUED_UNIT_WORD = /(?<![\p{L}\p{N}])(app|appt|apt|appart|appartement|apartment|apartamento|departamento|apto|apartman|apatman|logement|log|unit[eé]|unit|suite|local|bureau|porte|condo|chambre)(?=[0-9])/giu;
 
 /** a string with every number, e-mail, street address (`addressSpans`: the generic forms, the streets of our own files
     and of the region, with their unit), postal code, position, link and token replaced by its word, then (the fourth and
