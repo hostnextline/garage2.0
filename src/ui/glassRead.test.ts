@@ -3,7 +3,14 @@
    pink behind Marc's message, « Mets le changement d'huile… » behind the menu, « Muse pour l'équipe » behind the top bar).
    They now use `.glass-read`: the SAME glass (blur, sheen, edge, shadow) over a more opaque tint, `--glass-read`, in every
    theme, light and dark; WCAG AA (4.5:1) for body text (`--ink`, `--ink-2`) on that tint whatever lies behind it (black or
-   white, the extremes). */
+   white, the extremes).
+   ERRATA-v2 66 (round 11, verify10's pixel measures and the second shoot): at 94–96 % a big title of the page still read
+   crisp behind « Marc Roy » (≈ 1.3–1.4:1), between the ⋯ menu's items in dark, behind the top bar, and behind the app's
+   sheets (86 %: « La carte de Muse », « Sur la carte », « Texter Jean ? »): Chromium leaves a band of a wide blur's pane
+   unblurred (measured in the app: 40 px and 20 px leave the title sharp, 12–16 px blur it). The reading glass is now 99 %
+   in every theme with a 16 px blur, and the app's sheets take it (measured in the app, the window: worst ghost pixel 1.12:1
+   → 1.04:1 at 98 %, ≈ 1.03:1 at 99 %; 98 % still let « Marc Roy » show faintly behind « La carte de Muse » in light). The
+   look stays glass: the sheen, the edge, the shadow, a blur. */
 import { describe, it, expect } from 'vitest';
 
 // the test runner empties CSS imports (even ?raw): the files are read from the disk
@@ -44,12 +51,12 @@ const lightInk = all.find((b) => b.sel.startsWith(':root,'))!.vars;
 const darkInk = all.find((b) => b.sel.includes("[data-mode='dark']") && b.vars['--ink'])!.vars;
 
 describe('ERRATA 56: a more opaque glass for the surfaces that carry words over the page', () => {
-  it('every theme that sets its glass sets `--glass-read` too, at least 0.94 opaque (0.90 still let a 60 px title ghost through on the after pictures)', () => {
+  it('every theme that sets its glass sets `--glass-read` too, at least 0.99 opaque (ERRATA 66: 0.94–0.96 still let a 60 px title read crisp behind the words in Chromium, 0.98 a faint ghost)', () => {
     expect(themed.length).toBeGreaterThanOrEqual(8);
     for (const b of themed) {
       const v = b.vars['--glass-read'];
       expect(v, `${b.sel}: --glass-read`).toBeTruthy();
-      expect(color(v)[3], `${b.sel}: ${v}`).toBeGreaterThanOrEqual(0.94);
+      expect(color(v)[3], `${b.sel}: ${v}`).toBeGreaterThanOrEqual(0.99);
     }
   });
   it('« less transparency » (the setting, or the phone\'s): `--glass-read` is solid, like the other glass', () => {
@@ -78,9 +85,17 @@ describe('ERRATA 56: a more opaque glass for the surfaces that carry words over 
     // a red button behind must not blush through: less saturation than the strong glass's 170 %
     const own = [...base.matchAll(/\.glass-read\s*\{([^}]*)\}/g)].map((m) => m[1]).find((r) => r.includes('var(--glass-read)')) ?? '';
     expect(Number(/backdrop-filter:\s*blur\(\d+px\) saturate\((\d+)%\)/.exec(own)?.[1])).toBeLessThanOrEqual(130);
+    // ERRATA 66: a blur of 16 px at most (Chromium leaves the edge band of a wider blur sharp: the page's words read there)
+    expect(Number(/backdrop-filter:\s*blur\((\d+)px\)/.exec(own)?.[1])).toBeLessThanOrEqual(16);
     expect(base).toMatch(/\.glass,\s*\.glass-strong,\s*\.glass-read\s*\{/);
     expect(base).toMatch(/\[data-glass='off'\][^{]*\.glass-read/);
     expect(base).toMatch(/prefers-reduced-transparency[\s\S]*\.glass-read/);
+  });
+  it('ERRATA 66: the app\'s sheets (« La carte de Muse », « Sur la carte », « Texter … ? », every Sheet) carry words over the page: they take the reading glass too', () => {
+    expect(read('ui/Sheet.tsx')).toMatch(/class=\{`sheet glass-read/);
+    const sheet = [...read('ui/styles/components.css').matchAll(/(?:^|\n)\.sheet\s*\{([^}]*)\}/g)].map((m) => m[1]).join('\n');
+    expect(sheet).toMatch(/background:[^;]*var\(--glass-read\)/);
+    expect(sheet).not.toMatch(/86%/);
   });
   it('Muse\'s panel, the conversation window, the menu and the two bars use it', () => {
     expect(read('features/muse/MusePanel.tsx')).toMatch(/muse-panel glass-read/);

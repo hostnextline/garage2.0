@@ -90,7 +90,7 @@ function SheetOpen(p: SheetProps) {
         pressedOnBack.current = false;
         if (both && dismissableRef.current) p.onClose();
       }}>
-      <div ref={box} class={`sheet glass-strong${p.wide ? ' sheet-wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={`${id}-t`} tabIndex={-1}
+      <div ref={box} class={`sheet glass-read${p.wide ? ' sheet-wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={`${id}-t`} tabIndex={-1}
         data-tour={p['data-tour']} data-testid={p['data-testid']}>
         <span class="sheet-grip" aria-hidden="true" />
         <div class="sheet-head">

@@ -93,13 +93,15 @@ img, svg { display: block; max-width: 100%; }
   -webkit-backdrop-filter: blur(32px) saturate(170%);
   backdrop-filter: blur(32px) saturate(170%);
 }
-/* a pane that carries words over the page (Muse's panel, the conversation window, the menu, the bars: ERRATA 56): the same
-   glass — blur, sheen, edge, shadow — over a denser tint, so the page's text never shows through behind its words */
+/* a pane that carries words over the page (Muse's panel, the conversation window, the menu, the bars, the sheets: ERRATA 56,
+   66): the same glass — blur, sheen, edge, shadow — over a dense tint (99 %), so the page's text never shows through behind
+   its words. The blur stays at 16 px: in Chromium a wider one leaves a band of the pane unblurred, where a big title of the
+   page read sharp behind « Marc Roy » (measured in the app: 40 and 20 px sharp, 12 and 16 px blurred) */
 .glass-read {
   background: linear-gradient(158deg, var(--glass-sheen), transparent 42%), var(--glass-read);
-  /* a wider blur and less saturation than the strong glass: a red button behind no longer blushes through the words */
-  -webkit-backdrop-filter: blur(40px) saturate(120%);
-  backdrop-filter: blur(40px) saturate(120%);
+  /* less saturation than the strong glass: a red button behind no longer blushes through the words */
+  -webkit-backdrop-filter: blur(16px) saturate(120%);
+  backdrop-filter: blur(16px) saturate(120%);
 }
 /* A thin pane (a bar, a pill) blurs less: in Chrome (Android), a blur wider than about a fifth of the pane's height
    lets what passes behind it show sharp again (the blur folds back at the edges). Measured on the bars of the app. */

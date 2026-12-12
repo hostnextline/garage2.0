@@ -58,7 +58,7 @@
   --glass-strong: rgba(250, 251, 252, 0.74);
   /* the glass of a surface that carries words OVER the page (Muse's panel, the conversation window, the menu, the bars):
      the same pane, a denser tint, so the page's text never shows through behind its words (ERRATA 56) */
-  --glass-read: rgba(250, 251, 252, 0.96);
+  --glass-read: rgba(250, 251, 252, 0.99);
   /* the new / moved stop on a map and its chip (ERRATA 60): dark on a light map, light on a dark one */
   --new-stop: #111827; --new-stop-ink: #FFFFFF;
   --glass-edge: rgba(255, 255, 255, 0.62);
@@ -98,7 +98,7 @@
   --bg-mark: rgba(255, 255, 255, 0.035);
   --glass: rgba(18, 20, 24, 0.46);
   --glass-strong: rgba(22, 24, 29, 0.74);
-  --glass-read: rgba(22, 24, 29, 0.95);
+  --glass-read: rgba(22, 24, 29, 0.99);
   --new-stop: #F2F3F5; --new-stop-ink: #111827;
   --glass-edge: rgba(255, 255, 255, 0.09);
   --glass-hi: rgba(255, 255, 255, 0.15);
@@ -130,7 +130,7 @@
   color-scheme: light;
   --bg: #DCDFE3;
   --bg-glow-1: rgba(255, 255, 255, 0.9); --bg-glow-2: rgba(160, 166, 174, 0.35); --bg-glow-3: rgba(211, 0, 14, 0.05);
-  --glass: rgba(250, 251, 252, 0.58); --glass-strong: rgba(252, 253, 253, 0.86); --glass-read: rgba(252, 253, 253, 0.96); --glass-edge: rgba(255, 255, 255, 0.95);
+  --glass: rgba(250, 251, 252, 0.58); --glass-strong: rgba(252, 253, 253, 0.86); --glass-read: rgba(252, 253, 253, 0.99); --glass-edge: rgba(255, 255, 255, 0.95);
   --glass-line: rgba(30, 34, 40, 0.08);
   --glass-shadow: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 14px 34px -16px rgba(40, 46, 54, 0.35);
   --solid: #FBFBFC; --sunken: rgba(30, 34, 40, 0.05);
@@ -144,7 +144,7 @@
   color-scheme: dark;
   --bg: #050505;
   --bg-glow-1: rgba(201, 164, 92, 0.24); --bg-glow-2: rgba(255, 236, 196, 0.06); --bg-glow-3: rgba(201, 164, 92, 0.10);
-  --glass: rgba(20, 18, 14, 0.60); --glass-strong: rgba(26, 23, 18, 0.88); --glass-read: rgba(26, 23, 18, 0.96); --glass-edge: rgba(232, 205, 150, 0.18);
+  --glass: rgba(20, 18, 14, 0.60); --glass-strong: rgba(26, 23, 18, 0.88); --glass-read: rgba(26, 23, 18, 0.99); --glass-edge: rgba(232, 205, 150, 0.18);
   --glass-line: rgba(232, 205, 150, 0.09);
   --glass-shadow: 0 1px 0 rgba(255, 230, 180, 0.06) inset, 0 18px 40px -18px rgba(0, 0, 0, 0.9);
   --solid: #16140F; --sunken: rgba(232, 205, 150, 0.06);
@@ -160,7 +160,7 @@
   color-scheme: dark;
   --bg: #03110D;
   --bg-glow-1: rgba(32, 160, 120, 0.26); --bg-glow-2: rgba(212, 175, 99, 0.10); --bg-glow-3: rgba(32, 160, 120, 0.10);
-  --glass: rgba(10, 32, 26, 0.58); --glass-strong: rgba(12, 38, 31, 0.88); --glass-read: rgba(12, 38, 31, 0.96); --glass-edge: rgba(180, 235, 215, 0.14);
+  --glass: rgba(10, 32, 26, 0.58); --glass-strong: rgba(12, 38, 31, 0.88); --glass-read: rgba(12, 38, 31, 0.99); --glass-edge: rgba(180, 235, 215, 0.14);
   --glass-line: rgba(180, 235, 215, 0.08);
   --glass-shadow: 0 1px 0 rgba(200, 255, 230, 0.05) inset, 0 18px 40px -18px rgba(0, 0, 0, 0.9);
   --solid: #0B201A; --sunken: rgba(180, 235, 215, 0.06);
@@ -176,7 +176,7 @@
   color-scheme: dark;
   --bg: #020814;
   --bg-glow-1: rgba(46, 110, 220, 0.30); --bg-glow-2: rgba(196, 200, 205, 0.10); --bg-glow-3: rgba(46, 110, 220, 0.12);
-  --glass: rgba(10, 20, 40, 0.58); --glass-strong: rgba(12, 24, 48, 0.88); --glass-read: rgba(12, 24, 48, 0.96); --glass-edge: rgba(190, 210, 255, 0.15);
+  --glass: rgba(10, 20, 40, 0.58); --glass-strong: rgba(12, 24, 48, 0.88); --glass-read: rgba(12, 24, 48, 0.99); --glass-edge: rgba(190, 210, 255, 0.15);
   --glass-line: rgba(190, 210, 255, 0.08);
   --glass-shadow: 0 1px 0 rgba(210, 225, 255, 0.05) inset, 0 18px 40px -18px rgba(0, 0, 0, 0.9);
   --solid: #0B1630; --sunken: rgba(190, 210, 255, 0.06);
@@ -191,7 +191,7 @@
   color-scheme: dark;
   --bg: #0E0306;
   --bg-glow-1: rgba(160, 24, 52, 0.34); --bg-glow-2: rgba(212, 175, 99, 0.08); --bg-glow-3: rgba(160, 24, 52, 0.12);
-  --glass: rgba(34, 10, 16, 0.58); --glass-strong: rgba(40, 12, 19, 0.88); --glass-read: rgba(40, 12, 19, 0.96); --glass-edge: rgba(255, 200, 210, 0.13);
+  --glass: rgba(34, 10, 16, 0.58); --glass-strong: rgba(40, 12, 19, 0.88); --glass-read: rgba(40, 12, 19, 0.99); --glass-edge: rgba(255, 200, 210, 0.13);
   --glass-line: rgba(255, 200, 210, 0.08);
   --glass-shadow: 0 1px 0 rgba(255, 220, 228, 0.05) inset, 0 18px 40px -18px rgba(0, 0, 0, 0.9);
   --solid: #230A10; --sunken: rgba(255, 200, 210, 0.06);
@@ -211,7 +211,7 @@
   --bg-glow-1: transparent; --bg-glow-2: transparent; --bg-glow-3: transparent; --bg-streak: transparent; --bg-mark: transparent;
   --glass: rgba(255, 255, 255, 0.3);
   --glass-strong: rgba(255, 255, 255, 0.55);
-  --glass-read: rgba(248, 249, 251, 0.95);
+  --glass-read: rgba(248, 249, 251, 0.99);
   --glass-edge: rgba(255, 255, 255, 0.72);
   --glass-hi: rgba(255, 255, 255, 0.95);
   --glass-lo: rgba(16, 20, 24, 0.06);
@@ -227,7 +227,7 @@
   --bg-glow-1: transparent; --bg-glow-2: transparent; --bg-glow-3: transparent; --bg-streak: transparent; --bg-mark: transparent;
   --glass: rgba(12, 13, 17, 0.24);
   --glass-strong: rgba(14, 15, 19, 0.5);
-  --glass-read: rgba(16, 17, 21, 0.94);
+  --glass-read: rgba(16, 17, 21, 0.99);
   --glass-edge: rgba(255, 255, 255, 0.14);
   --glass-hi: rgba(255, 255, 255, 0.24);
   --glass-lo: rgba(0, 0, 0, 0.3);
