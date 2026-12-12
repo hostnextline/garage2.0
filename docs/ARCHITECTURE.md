@@ -514,7 +514,15 @@ kinds only; `--raw <csv>` rebuilds from a saved answer; it never writes a cut li
 the WHOLE answer, every line must be « highway <TAB> name », fewer than 15 000 names or fewer than the file holds →
 nothing written, `ops/tests/rues.test.mjs`), folded like a text (no type, no « de / du », no direction, « st » = « saint »;
 a word that is a type AND the street's own name stays: « avenue du Parc » → « parc », « Park Avenue » → « park »),
-loaded once per instance by `region.ts` (imported first by `handler.ts`: about 19 ms, the first scrub about 6 ms); a
+loaded once per instance by `region.ts` (imported first by `handler.ts`: about 19 ms, the first scrub about 6 ms) — and
+the everyday words (ERRATA 39, round 7): `data/vocabulary.ts`, the 50 000 most frequent words of French and of English from
+hermitdave/FrequencyWords (https://github.com/hermitdave/FrequencyWords, 2018 content from OpenSubtitles 2018, files
+`content/2018/fr/fr_50k.txt` and `content/2018/en/en_50k.txt`; content licence CC BY-SA 4.0, © Hermit Dave and the
+contributors; the folded list derived from it is shared under the same licence), folded like a text (46 610 French and
+48 491 English words), built by `node ops/generateurs/vocabulaire/build.mjs --raw <folder>` from the two saved files, each
+checked against its sha256 first (fr `f81f7c57…`, en `5351ff40…`), never a cut list (fewer than 45 000 words a language →
+nothing written, `ops/tests/vocabulaire.test.mjs`); such a word (or its feminine or plural) is never a near-match of a
+street, and a street name ON FILE that is one becomes « [rue] » only after a word that says a street (below); a
 listed name of several words is matched WHOLE whatever its first word (« notre dame », « le corbusier », « grand
 boulevard »); a SINGLE word that is also a make, a model, a tire brand, a unit, a month, a day, a number word, a shop word
 or a countable noun (scrub.ts `DENY`, `COUNTED`, `bareRefused`) counts only with its type or after a lead (« j'habite

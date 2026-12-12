@@ -7,6 +7,9 @@
 // Owner: E1. One import, plain data (the closed lists of the cars' numbers, ERRATA 29): the app's unit tests read this file.
 // @ts-ignore TS5097: Deno needs the « .ts » ending, the app's type check does not take it
 import { MODEL_NUMBERS, MAKE_MODELS, BRAND_LINES } from './data/car-models.ts';
+// @ts-ignore TS5097: the same (ERRATA 39: the 50 000 most frequent French and English words, hermitdave/FrequencyWords 2018,
+// CC BY-SA 4.0, built by ops/generateurs/vocabulaire/build.mjs)
+import { VOCABULARY_FR, VOCABULARY_EN } from './data/vocabulary.ts';
 
 /** keys dropped at ANY depth of a `model` part whatever their value (§7.0 second guard; no result uses these names for
     anything else): a stock item's unit of measure must be sent under another name (`measure`) */
@@ -1288,19 +1291,30 @@ const EVERYDAY = set(
   'date dates fuite fuites flotte flottes taille tailles rangee rangees trou trous bidon bidons visa recall stock delai delais priorite ' +
   'gauche droite droit milieu fond devant derriere dessus dessous interieur exterieur bruit bruits voyant voyants moteur moteurs ' +
   'transmission essieu suspension direction alignement diagnostic diag garantie chose choses journee aujourd ' +
+  // the car's parts the 50 000 words miss (ERRATA 39, measured on verify6's near6.out: « Pièce 18-2271 cardan »)
+  'cardan cardans biellette biellettes hayon hayons rotule rotules moyeu moyeux corrode corrodee corrodes etrier silencieux catalyseur ' +
   'est elle il ils sont have has had was were will would could should does did done about after before again your what which who ' +
   'where why how there their them then than been being into over under also only just very');
 const VOCABULARY: ReadonlySet<string> = new Set([...EVERYDAY, ...STOP, ...NOT_STREET, ...FIRST_NOT, ...DE_NOT, ...CARS, ...SHOP, ...COLORS, ...TOWNS,
   ...SAID, ...COUNTED, ...DONE, ...ADJ, ...LINK, ...DIRECTION, ...UNITS, ...CURRENCY, ...MONEY_DE, ...PRICE_WORDS, ...DOC_NOUNS, ...TRIMS,
   ...MODELS_MORE, ...MORE_MODELS, ...WEEKDAYS, ...MILEAGE, ...VEHICLE_WORDS, ...LEADS, ...SPEC_LEADS, ...HIGHWAY_LEADS, ...UNIT_BEFORE,
   ...PART_WORDS, ...PART_BRANDS, ...PRICE_AFTER, ...THING_AFTER, ...JOIN]);
+/** ERRATA 39: the 50 000 most frequent words of French and of English (data/vocabulary.ts, folded as `fold` reads them) */
+const FRENCH: ReadonlySet<string> = new Set(VOCABULARY_FR.split('\n').filter(Boolean));
+const ENGLISH: ReadonlySet<string> = new Set(VOCABULARY_EN.split('\n').filter(Boolean));
+/** a word of the language (folded): one of the 50 000 most frequent French or English words, or one of the scrub's own
+    lists — never a near-match of a street (ERRATA 39; an exact street still counts) */
+const inLists = (w: string): boolean => FRENCH.has(w) || ENGLISH.has(w) || VOCABULARY.has(w);
+/** … or the feminine or the plural of one (« stationnée », « rouillées » — the list holds « stationné », « rouillé »: measured
+    on verify6's near6.out) */
+export const everyday = (w: string): boolean => inLists(w) || (w.length >= 5 && ((/[esx]$/.test(w) && inLists(w.slice(0, -1))) || (/es$/.test(w) && inLists(w.slice(0, -2)))));
 /** the word (a run of joined tokens; « saint / st » with the next word) at k is a near-match of a street of the region or of
     our files (ERRATA 27b): squeezed, at most one edit from a name, the longer of the two of 5 letters or more (« cartie »,
     « belechasse », « viaux », « sommerled », « normanvile »), and no word of the scrub's own vocabulary */
 function nearStreet(x: Text, k: number): boolean {
   let e = runEnd(x, k);
   const words = x.T.slice(k, e + 1).map((t) => t.w);
-  if (VOCABULARY.has(runText(x, k, e)) || VOCABULARY.has(words[0])) return false;
+  if (everyday(runText(x, k, e)) || everyday(words[0])) return false;
   if (/^(?:saint|sainte|st|ste)$/.test(words[0]) && words.length === 1 && gap(x, e) === 'space' && x.T[e + 1] && /^\p{L}/u.test(x.T[e + 1].w)) {
     e = runEnd(x, e + 1);
     words.push(...x.T.slice(k + 1, e + 1).map((t) => t.w));

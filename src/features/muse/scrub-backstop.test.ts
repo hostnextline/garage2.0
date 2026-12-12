@@ -453,6 +453,24 @@ describe('ERRATA 27: a number of 1 or 2 digits a word follows; the near-matches,
   });
 });
 
+describe('ERRATA 39 (round 7): the near-match guard is a real vocabulary — the 50 000 most frequent French and English words', () => {
+  it('verify6\'s 36 everyday words read as a street one letter off (near6.out) no longer hide a number a closed context explains', () => {
+    const words = 'souvent signée signé poulie pompe bobine cardan biellette sabot cabine capot coffre hayon patron ruelle condo stationné stationnée parti commencé inspecter aligné arrivage original rouille rouillé corrodé craqué cassé crevé peinture neige glace moyen étroit arrière'.split(' ');
+    expect(words).toHaveLength(36);
+    const hit = words.filter((w) => [`facture 1234 ${w}`, `payé 120 ${w}`, `vers 1430 ${w}`].some((t) => scrubText(t) !== t));
+    expect(hit).toEqual([]);
+    for (const s of ['Facture 1234 signée par le client', 'Pièce 18-2271 poulie de tendeur', 'NGK 6619 bobine à changer', 'Commande 5521 capot à peindre',
+      'Payé 450 rouille sur le cadre', 'vers 1430 stationné devant']) expect(scrubText(s), s).toBe(s);
+  });
+  it('an exact street still counts, and the lead\'s near-matches (no word of either list) still veto', () => {
+    expect(scrubText('facture 1234 fleury')).toBe(`facture ${N} fleury`);
+    expect(scrubText('payé 120 rouge')).toBe(`payé ${N} rouge`);
+    for (const [s, out] of [['facture 3300 cartie', `facture ${N} cartie`], ['Soumission 4500 belechasse', `Soumission ${N} belechasse`], ['facture 2020 normanvile', `facture ${N} normanvile`]] as const) {
+      expect(scrubText(s), s).toBe(out);
+    }
+  });
+});
+
 describe('ERRATA 29: the contexts are closed lists — « bon », the model numbers of each make (data/car-models.ts)', () => {
   it('« bon » explains a number only in « bon de commande / bon de travail / bon no / bon n° / bon # »', () => {
     for (const s of ['Bon de travail 4512 : freins', 'bon de commande 2210 envoyé', 'bon no 4512 envoyé', 'bon n° 4512', 'bon #4512']) expect(scrubText(s), s).toBe(s);
