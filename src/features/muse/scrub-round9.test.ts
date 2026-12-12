@@ -137,3 +137,37 @@ describe('ERRATA 47: a name right after a person word is a person\'s, never a st
     }
   });
 });
+
+describe('ERRATA 48: fix8\'s plausible forms and G1, « at » in P2, the price asked never after a weak lead, currency words', () => {
+  it('fix8\'s x01–x03 (plausible), x06, x07 (rare) and verify8\'s v28 (rare): none leaks', () => {
+    expect(leakyIds(['x01', 'x02', 'x03', 'x06', 'x07', 'v28'])).toEqual([]);
+  });
+  it('every plausible form of fix8 (x01–x24 graded plausible in its file): none leaks', () => {
+    expect(leakyIds(ids(FX.x8.forms, 'plausible'))).toEqual([]);
+  });
+  it('G1: ERRATA 36 (g) also when the name has only polite words beside it (svp, stp, merci, please, thanks, thx, pls, plz)', () => {
+    for (const [s, out] of [['Fleury svp', `${R} svp`], ['Garnier merci', `${R} merci`], ['Fleury please', `${R} please`], ['Cartier stp !', `${R} stp !`],
+      ['merci, Masson', `merci, ${R}`], ['Thanks! Masson', `Thanks! ${R}`], ['Fleury pls', `${R} pls`], ['Fleury plz 🙏', `${R} plz 🙏`], ['thx Fleury', `thx ${R}`]] as const) {
+      expect(scrubText(s), s).toBe(out);
+    }
+    // more words than that: no (g) (« Fleury en haut svp » is no text of only a name)
+    for (const s of ['Fleury en haut svp', 'merci beaucoup pour hier']) expect(scrubText(s), s).not.toContain(R);
+  });
+  it('« at » joins P2\'s list: a text that is only « at 12 » hides it; an English hour with more words keeps it', () => {
+    for (const [s, out] of [['at 12', `at ${N}`], ['At 7 :)', `At ${N} :)`]] as const) expect(scrubText(s), s).toBe(out);
+    for (const s of ['see you at 7', 'can you come at 10?', 'at 7 pm']) expect(scrubText(s), s).toBe(s);
+  });
+  it('ERRATA 44\'s price asked never applies right after « au / à / chez / sur / at »', () => {
+    for (const [s, out] of [['C\'est combien pour venir au 4520?', `C'est combien pour venir au ${N}?`], ['Combien pour une vidange au 45?', `Combien pour une vidange au ${N}?`],
+      ['how much to come at 4520?', `how much to come at ${N}?`], ['combien chez 2160?', `combien chez ${N}?`], ['combien pour venir à 4520?', `combien pour venir à ${N}?`]] as const) {
+      expect(scrubText(s), s).toBe(out);
+    }
+    for (const s of ["C'est combien? 250? 300?", 'Le prix, 120 ? ou 140 ?', 'how much? 80?', 'combien pour 4 pneus, 600?']) expect(scrubText(s), s).toBe(s);
+  });
+  it('« dólares / dolares / reais / pesos » are money, never a street', () => {
+    for (const s of ['¿80 o 100 dólares?', 'son 100 dolares', 'custa 200 reais', '500 pesos']) {
+      expect(scrubText(s), s).not.toContain(R);
+      expect(scrubText(s), s).toMatch(/(?:100|200|500) (?:dólares|dolares|reais|pesos)/);
+    }
+  });
+});

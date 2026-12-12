@@ -1040,7 +1040,9 @@ const KEPT = /([-])/g;
    layer: it reads the card's own words from the person's raw texts (§12). */
 
 /** a currency after a number (« 1250 $ », « 800 dollars », « 40 piasses », « 350 tx ») */
-const CURRENCY = set('dollars dollar piasses piasse piastres piastre balles bucks cad usd cennes tx taxes tax');
+const CURRENCY = set('dollars dollar piasses piasse piastres piastre balles bucks cad usd cennes tx taxes tax ' +
+  // ERRATA 48 (round 9): Spanish and Portuguese money words (« ¿80 o 100 dólares? »), never a street
+  'dolares reais pesos');
 /** after « de » right after a number, money (« 150 de pièces », « 120 de main-d'oeuvre », « 300 de rabais », « 100 de plus ») */
 const MONEY_DE = set('pieces piece main rabais reduction plus moins depot acompte pourboire taxes taxe frais credit travail labour labor');
 /** a unit after a number (ERRATA 21's list, and what the shop measures: hp, psi, Ah, N·m, kg, mm, cm, ml, gal, hours,
@@ -1575,12 +1577,15 @@ function numberAfterName(x: Text, e: number, markedOnly = false, person = false)
   }
   return false;
 }
-/** the text holds only this name (with at most a street type, a direction, « c'est », signs or emoji): (g) */
+/** the polite words a name may have beside it in a text that is only that name (ERRATA 48 G1, round 9: « Fleury svp »,
+    « Garnier merci », « Fleury please ») */
+const POLITE = set('svp stp merci please thanks thx pls plz');
+/** the text holds only this name (with at most a street type, a direction, « c'est », polite words, signs or emoji): (g) */
 function onlyName(x: Text, s: Street, end: number): boolean {
   for (let j = 0; j < x.T.length; j++) {
     if (j >= s.k && j <= end) continue;
     const w = x.T[j].w;
-    if (!(FR_TYPE.has(w) || EN_TYPE.has(w) || DIRECTION.has(w) || (w === 'c' && x.T[j + 1]?.w === 'est') || (w === 'est' && x.T[j - 1]?.w === 'c'))) return false;
+    if (!(FR_TYPE.has(w) || EN_TYPE.has(w) || DIRECTION.has(w) || POLITE.has(w) || (w === 'c' && x.T[j + 1]?.w === 'est') || (w === 'est' && x.T[j - 1]?.w === 'c'))) return false;
   }
   return true;
 }
@@ -1961,8 +1966,9 @@ function priceWin(x: Text, n: Num, p: number, pw: string): string | null {
   if (raw(x, n.last) === '-' && x.T[n.last + 1] && /\p{L}/u.test(x.T[n.last + 1].w) && (x.T[n.last + 1].w.length >= 2 || gap(x, n.last + 1) === 'join')) {
     return streetAfter(x, runEnd(x, n.last), n.digits) ? null : 'code';
   }
-  // a price asked: 2–4 digits then « ? » in a text that asks a price
-  if (n.digits >= 2 && n.digits <= 4 && /^[ \t]*\?/.test(rest) && priceAsked(x)) return 'price';
+  // a price asked: 2–4 digits then « ? » in a text that asks a price, never right after « au / à / chez / sur / at » (ERRATA
+  // 48, round 9: « C'est combien pour venir au 4520? » is where)
+  if (n.digits >= 2 && n.digits <= 4 && /^[ \t]*\?/.test(rest) && priceAsked(x) && !placeBefore(x, p)) return 'price';
   return null;
 }
 /** the shop's services: a price said right after one (« Alignement 129 », « pose 120 ») or « pour » one after it (round 7) */
@@ -2146,9 +2152,10 @@ function hiddenWhy(x: Text, n: Num, mentioned: boolean): string {
   if (n.digits >= 3) return !why ? 'deny' : why === 'time24' && (mentioned || streetWithin(x, n.last, 3)) ? 'time-street' : '';
   // ERRATA 42 P2: a text that is ONLY « le / au / # / n° / no / numéro / number » and a number of 1 or 2 digits (or that
   // number alone; signs and emoji allowed) → « [n°] », whatever explains it: the second text of a thread (« Fleury svp » /
-  // « le 12 »); never an ordinal (« le 1er »); round 9 (ERRATA 47 R2): « número », « c'est », « it's » too (« c'est 14 »)
+  // « le 12 »); never an ordinal (« le 1er »); round 9: « número », « c'est », « it's » (ERRATA 47 R2: « c'est 14 ») and
+  // « at » (ERRATA 48: « Fleury please » / « at 12 ») too
   if (n.last === n.i && !n.decimal && (!n.tail || /^[a-d]$/.test(n.tail)) && /^[^\p{L}\p{N}]*$/u.test(x.o.slice(n.end))
-    && /^[^\p{L}\p{N}]*(?:(?:le|au|no|n°|numero|numéro|número|number|num|c[’']? ?est|it[’']?s)[^\p{L}\p{N}]*)?$/iu.test(x.o.slice(0, n.start))) return 'lead';
+    && /^[^\p{L}\p{N}]*(?:(?:le|au|at|no|n°|numero|numéro|número|number|num|c[’']? ?est|it[’']?s)[^\p{L}\p{N}]*)?$/iu.test(x.o.slice(0, n.start))) return 'lead';
   if (!why && !!x.T[n.last + 1] && /^\p{L}/u.test(x.T[n.last + 1].w)) return 'word';
   // ERRATA 18, 20: a weak lead (« au », « at », « chez nous », « c'est le ») before a number of 1 or 2 digits nothing explains
   // and nothing follows on its line (« sur avalon⏎au 12 », « c'est le 7 ») → « [n°] »
