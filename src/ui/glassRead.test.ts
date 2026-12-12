@@ -45,7 +45,9 @@ const lum = ([r, g, b]: RGBA) => {
 const over = ([r, g, b, a]: RGBA, [R, G, B]: RGBA): RGBA => [r * a + R * (1 - a), g * a + G * (1 - a), b * a + B * (1 - a), 1];
 const contrast = (x: RGBA, y: RGBA) => { const [p, q] = [lum(x), lum(y)].sort((s, t) => t - s); return (p + 0.05) / (q + 0.05); };
 
-const all = blocks(tokens);
+// ERRATA 73: each theme's tint takes the ONE level token (`--glass-read-level`): read with its value
+const level = /--glass-read-level\s*:\s*([\d.]+)\s*;/.exec(tokens)?.[1] ?? '';
+const all = blocks(tokens.replace(/var\(--glass-read-level\)/g, level));
 const themed = all.filter((b) => b.vars['--glass-strong'] && b.vars['--glass-strong'] !== 'var(--solid)');
 const lightInk = all.find((b) => b.sel.startsWith(':root,'))!.vars;
 const darkInk = all.find((b) => b.sel.includes("[data-mode='dark']") && b.vars['--ink'])!.vars;
