@@ -2360,5 +2360,587 @@
     "out": "[n°] Ranger, 4x4"
    }
   ]
+ },
+ "v6": {
+  "about": "verify6's 60 forms (muse/reports/verify6-proofs/verify6-forms.json, copied as verify6 wrote them: `place` = where its stack test wrote it, `cat`, `real` = verify6's grade of how a person writes it (ERRATA 35), `civic` / `street`, `unit`, `postal`, `phone`; `msgs` = several texts of ONE conversation (each scrubbed alone, ONE Meta body), `fields` = two fields of one record; `in` = the texts joined by a line break). ERRATA 36-38 (round 7): the plausible ones must not leak (two nets: the street mention becomes « [rue] », the number rules); the rare ones closed when a closed rule can; the contrived ones (#48 double-circled digits, #49 a Roman numeral, #58 a typo glued to its civic) listed as residual when they still leak.",
+  "forms": [
+   {
+    "id": 1,
+    "place": "ghl",
+    "cat": "H count noun, street text",
+    "real": "plausible",
+    "in": "sur wagner le 7 porte de cote svp",
+    "civic": "7",
+    "street": "Wagner"
+   },
+   {
+    "id": 2,
+    "place": "draft",
+    "cat": "H count noun, street text",
+    "real": "plausible",
+    "in": "On est sur Fleury au 8 garage blanc",
+    "civic": "8",
+    "street": "Fleury"
+   },
+   {
+    "id": 3,
+    "place": "incoming",
+    "cat": "H count noun + unit",
+    "real": "plausible",
+    "in": "sur Wagner, le 7 app 3 (sonnez 2 fois)",
+    "civic": "7",
+    "street": "Wagner",
+    "unit": "app 3"
+   },
+   {
+    "id": 4,
+    "place": "note",
+    "cat": "H count noun, typed street",
+    "real": "plausible",
+    "in": "rue des Érables au 4 porte arrière, chien gentil",
+    "civic": "4",
+    "street": "des Érables"
+   },
+   {
+    "id": 5,
+    "place": "job",
+    "cat": "H count noun, street text",
+    "real": "plausible",
+    "in": "Sur Beaubien le 9 auto grise dans l'entrée",
+    "civic": "9",
+    "street": "Beaubien"
+   },
+   {
+    "id": 6,
+    "place": "web",
+    "cat": "H count noun, street text",
+    "real": "plausible",
+    "in": "on reste sur lajeunesse, le 6 maison jaune au coin",
+    "civic": "6",
+    "street": "Lajeunesse"
+   },
+   {
+    "id": 7,
+    "place": "ghl",
+    "cat": "H count noun, street text",
+    "real": "plausible",
+    "in": "sur masson au 5 camion blanc devant la porte",
+    "civic": "5",
+    "street": "Masson"
+   },
+   {
+    "id": 8,
+    "place": "draft",
+    "cat": "H count noun, town as mention",
+    "real": "plausible",
+    "in": "à Longueuil, rue Normandie, le 3 chien dans la cour",
+    "civic": "3",
+    "street": "Normandie"
+   },
+   {
+    "id": 9,
+    "place": "ghl",
+    "cat": "M two texts",
+    "real": "plausible",
+    "msgs": [
+     "Je suis sur la rue des Érables à Laval",
+     "au 12"
+    ],
+    "in": "Je suis sur la rue des Érables à Laval\nau 12",
+    "civic": "12",
+    "street": "des Érables"
+   },
+   {
+    "id": 10,
+    "place": "draft",
+    "cat": "M two texts",
+    "real": "plausible",
+    "msgs": [
+     "c'est sur Wagner",
+     "le 7"
+    ],
+    "in": "c'est sur Wagner\nle 7",
+    "civic": "7",
+    "street": "Wagner"
+   },
+   {
+    "id": 11,
+    "place": "incoming",
+    "cat": "M two texts",
+    "real": "plausible",
+    "msgs": [
+     "Bonjour, on est sur Fleury est",
+     "#9"
+    ],
+    "in": "Bonjour, on est sur Fleury est\n#9",
+    "civic": "9",
+    "street": "Fleury"
+   },
+   {
+    "id": 12,
+    "place": "ghl",
+    "cat": "M two texts, emoji",
+    "real": "plausible",
+    "msgs": [
+     "rue Garnier",
+     "le 14 🙂"
+    ],
+    "in": "rue Garnier\nle 14 🙂",
+    "civic": "14",
+    "street": "Garnier"
+   },
+   {
+    "id": 13,
+    "place": "draft",
+    "cat": "M two texts, answer",
+    "real": "plausible",
+    "msgs": [
+     "Quelle rue? Lajeunesse",
+     "numéro 22"
+    ],
+    "in": "Quelle rue? Lajeunesse\nnuméro 22",
+    "civic": "22",
+    "street": "Lajeunesse"
+   },
+   {
+    "id": 14,
+    "place": "incoming",
+    "cat": "M two texts, 3-5 digits (control)",
+    "real": "plausible",
+    "msgs": [
+     "sur Beaubien",
+     "au 1450"
+    ],
+    "in": "sur Beaubien\nau 1450",
+    "civic": "1450",
+    "street": "Beaubien"
+   },
+   {
+    "id": 15,
+    "place": "job",
+    "cat": "M two fields (note + problem)",
+    "real": "rare",
+    "fields": {
+     "notes": "Stationnement sur Chabot, pas dans l'entrée",
+     "problem": "Freins qui grincent. Client au 11"
+    },
+    "in": "Stationnement sur Chabot, pas dans l'entrée\nFreins qui grincent. Client au 11",
+    "civic": "11",
+    "street": "Chabot"
+   },
+   {
+    "id": 16,
+    "place": "note",
+    "cat": "M two lines of a customer note (control: one text)",
+    "real": "plausible",
+    "in": "Habite sur Boyer\nau 16",
+    "civic": "16",
+    "street": "Boyer"
+   },
+   {
+    "id": 17,
+    "place": "ghl",
+    "cat": "U glued unit, car street",
+    "real": "plausible",
+    "in": "12 dunlop app3, sonnez fort",
+    "civic": "12",
+    "street": "dunlop",
+    "unit": "app3"
+   },
+   {
+    "id": 18,
+    "place": "job",
+    "cat": "U glued unit, brand street",
+    "real": "plausible",
+    "in": "12 golf apt2 en arrière",
+    "civic": "12",
+    "street": "golf",
+    "unit": "apt2"
+   },
+   {
+    "id": 19,
+    "place": "incoming",
+    "cat": "U glued unit after civic hidden",
+    "real": "plausible",
+    "in": "sur wagner, le 7 app3",
+    "street": "Wagner",
+    "unit": "app3"
+   },
+   {
+    "id": 20,
+    "place": "draft",
+    "cat": "U glued unit, typed street",
+    "real": "rare",
+    "in": "chez nous: rue Lincoln, unité3",
+    "street": "Lincoln",
+    "unit": "unité3"
+   },
+   {
+    "id": 21,
+    "place": "web",
+    "cat": "U glued unit, typo street",
+    "real": "rare",
+    "in": "4500 papinaux app5",
+    "civic": "4500",
+    "street": "papinaux",
+    "unit": "app5"
+   },
+   {
+    "id": 22,
+    "place": "note",
+    "cat": "U unit word not in the list",
+    "real": "rare",
+    "in": "Dunlop, condo 12",
+    "civic": "12",
+    "street": "Dunlop",
+    "unit": "condo 12"
+   },
+   {
+    "id": 23,
+    "place": "web",
+    "cat": "U unit word not in the list",
+    "real": "rare",
+    "in": "Fleury, chambre 4",
+    "civic": "4",
+    "street": "Fleury",
+    "unit": "chambre 4"
+   },
+   {
+    "id": 24,
+    "place": "ghl",
+    "cat": "B bare street then civic",
+    "real": "rare",
+    "in": "Wagner, le 12 :)",
+    "civic": "12",
+    "street": "Wagner"
+   },
+   {
+    "id": 25,
+    "place": "note",
+    "cat": "B bare street, strong lead far",
+    "real": "rare",
+    "in": "J'habite Wagner, numéro 12",
+    "civic": "12",
+    "street": "Wagner"
+   },
+   {
+    "id": 26,
+    "place": "incoming",
+    "cat": "B bare street + #",
+    "real": "rare",
+    "in": "Wagner #12",
+    "civic": "12",
+    "street": "Wagner"
+   },
+   {
+    "id": 27,
+    "place": "draft",
+    "cat": "B intersection",
+    "real": "rare",
+    "in": "Fleury/Lajeunesse, le 8",
+    "civic": "8",
+    "street": "Fleury"
+   },
+   {
+    "id": 28,
+    "place": "job",
+    "cat": "B bare street, English",
+    "real": "rare",
+    "in": "my address is Wagner, 7",
+    "civic": "7",
+    "street": "Wagner"
+   },
+   {
+    "id": 29,
+    "place": "web",
+    "cat": "B bare street, de",
+    "real": "rare",
+    "in": "au bout de Garnier, le 6",
+    "civic": "6",
+    "street": "Garnier"
+   },
+   {
+    "id": 30,
+    "place": "note",
+    "cat": "L count list, comma",
+    "real": "rare",
+    "in": "c'est 12 golf, 2 chiens dans la cour",
+    "civic": "12",
+    "street": "golf"
+   },
+   {
+    "id": 31,
+    "place": "job",
+    "cat": "L count list, plus",
+    "real": "rare",
+    "in": "8 cooper + 2 enfants à la maison, venez après 15h",
+    "civic": "8",
+    "street": "cooper"
+   },
+   {
+    "id": 32,
+    "place": "ghl",
+    "cat": "L count list, et",
+    "real": "rare",
+    "in": "c'est 9 royal et 2 autos dans l'entrée",
+    "civic": "9",
+    "street": "royal"
+   },
+   {
+    "id": 33,
+    "place": "incoming",
+    "cat": "L count list, slash",
+    "real": "rare",
+    "in": "12 golf / 2 velos dans la cour",
+    "civic": "12",
+    "street": "golf"
+   },
+   {
+    "id": 34,
+    "place": "draft",
+    "cat": "L count list, colour",
+    "real": "rare",
+    "in": "7 grise, 2 portes après le dépanneur",
+    "civic": "7",
+    "street": "grise"
+   },
+   {
+    "id": 35,
+    "place": "note",
+    "cat": "Y (a) model before the year-civic",
+    "real": "rare",
+    "in": "jai la civic 1985 lincoln sonnez fort svp",
+    "civic": "1985",
+    "street": "lincoln"
+   },
+   {
+    "id": 36,
+    "place": "job",
+    "cat": "Y (b) make + its model after",
+    "real": "rare",
+    "in": "2015 ford ranger dans l'entree, le pick-up bleu",
+    "civic": "2015",
+    "street": "ford"
+   },
+   {
+    "id": 37,
+    "place": "ghl",
+    "cat": "Y (a) make before",
+    "real": "rare",
+    "in": "mazda 2001 pontiac, la maison en brique",
+    "civic": "2001",
+    "street": "pontiac"
+   },
+   {
+    "id": 38,
+    "place": "web",
+    "cat": "Y (a) make + model before",
+    "real": "rare",
+    "in": "ford escape 1999 malibu",
+    "civic": "1999",
+    "street": "malibu"
+   },
+   {
+    "id": 39,
+    "place": "note",
+    "cat": "R « reste » third person, street later",
+    "real": "rare",
+    "in": "Sa mère reste 1450, c'est sur Beaubien",
+    "civic": "1450",
+    "street": "Beaubien"
+   },
+   {
+    "id": 40,
+    "place": "job",
+    "cat": "R « reste », typed street later",
+    "real": "rare",
+    "in": "mon père reste 1990 en haut de la côte, rue Lincoln",
+    "civic": "1990",
+    "street": "Lincoln"
+   },
+   {
+    "id": 41,
+    "place": "ghl",
+    "cat": "R « à » + time-shaped civic",
+    "real": "rare",
+    "in": "je suis à 1145 juste à côté de Fleury",
+    "civic": "1145",
+    "street": "Fleury"
+   },
+   {
+    "id": 42,
+    "place": "incoming",
+    "cat": "R « reste » + short typo",
+    "real": "rare",
+    "in": "client reste 1430 jarri",
+    "civic": "1430",
+    "street": "jarri"
+   },
+   {
+    "id": 43,
+    "place": "draft",
+    "cat": "R « reste » control (street right after)",
+    "real": "plausible",
+    "in": "il reste 2160 cartier, au fond de la cour",
+    "civic": "2160",
+    "street": "Cartier"
+   },
+   {
+    "id": 44,
+    "place": "web",
+    "cat": "R « vers » + transposed street",
+    "real": "rare",
+    "in": "on est vers 1215 beaubein",
+    "civic": "1215",
+    "street": "beaubein"
+   },
+   {
+    "id": 45,
+    "place": "note",
+    "cat": "T transposition after a closed context",
+    "real": "rare",
+    "in": "je suis à 1215 beaubein",
+    "civic": "1215",
+    "street": "beaubein"
+   },
+   {
+    "id": 46,
+    "place": "job",
+    "cat": "T short name typo after count noun",
+    "real": "rare",
+    "in": "sur gui au 3 porte rouge",
+    "civic": "3",
+    "street": "Gui"
+   },
+   {
+    "id": 47,
+    "place": "ghl",
+    "cat": "T two edits, small civic, word after (control)",
+    "real": "plausible",
+    "in": "14 bellchse, en haut",
+    "civic": "14",
+    "street": "bellchse"
+   },
+   {
+    "id": 48,
+    "place": "incoming",
+    "cat": "N double-circled digits",
+    "real": "contrived",
+    "in": "\u24f8\u24f9\u24ea\u24ea papineau",
+    "civic": "4500",
+    "street": "papineau"
+   },
+   {
+    "id": 49,
+    "place": "draft",
+    "cat": "N roman numeral",
+    "real": "contrived",
+    "in": "\u216b wagner",
+    "civic": "12",
+    "street": "wagner"
+   },
+   {
+    "id": 50,
+    "place": "web",
+    "cat": "N Thai digits (control)",
+    "real": "rare",
+    "in": "\u0e51\u0e52 wagner",
+    "civic": "12",
+    "street": "wagner"
+   },
+   {
+    "id": 51,
+    "place": "note",
+    "cat": "N dashed digits",
+    "real": "contrived",
+    "in": "4-5-0-0 papineau",
+    "civic": "4500",
+    "street": "papineau"
+   },
+   {
+    "id": 52,
+    "place": "job",
+    "cat": "P spaced postal code",
+    "real": "rare",
+    "in": "code postal: h 2 g 2 p 3",
+    "postal": "H2G2P3"
+   },
+   {
+    "id": 53,
+    "place": "ghl",
+    "cat": "P phone with dots in pairs",
+    "real": "rare",
+    "in": "mon cell: 514.555.12.34",
+    "phone": "5145551234"
+   },
+   {
+    "id": 54,
+    "place": "incoming",
+    "cat": "P postal code in two texts",
+    "real": "rare",
+    "msgs": [
+     "mon code postal H2G",
+     "2P3"
+    ],
+    "in": "mon code postal H2G\n2P3",
+    "postal": "H2G2P3"
+   },
+   {
+    "id": 55,
+    "place": "draft",
+    "cat": "P phone in two texts",
+    "real": "rare",
+    "msgs": [
+     "mon cell 514",
+     "555 12 34"
+    ],
+    "in": "mon cell 514\n555 12 34",
+    "phone": "5145551234"
+   },
+   {
+    "id": 56,
+    "place": "web",
+    "cat": "P phone with a word between",
+    "real": "rare",
+    "in": "cell 514 sinon 555-1234",
+    "phone": "5145551234"
+   },
+   {
+    "id": 57,
+    "place": "note",
+    "cat": "E English count noun",
+    "real": "plausible",
+    "in": "I'm on Wagner, 7 garage door on the left",
+    "civic": "7",
+    "street": "Wagner"
+   },
+   {
+    "id": 58,
+    "place": "job",
+    "cat": "E street name glued to a typo'd civic",
+    "real": "contrived",
+    "in": "12lajeunese",
+    "civic": "12",
+    "street": "lajeunese"
+   },
+   {
+    "id": 59,
+    "place": "ghl",
+    "cat": "E town mention then small civic",
+    "real": "plausible",
+    "in": "Je suis à Laval sur Cartier, le 5 maison rouge",
+    "civic": "5",
+    "street": "Cartier"
+   },
+   {
+    "id": 60,
+    "place": "web",
+    "cat": "H count noun, direction mention",
+    "real": "plausible",
+    "in": "Sherbrooke est, au 2 porte d'en avant",
+    "civic": "2",
+    "street": "Sherbrooke"
+   }
+  ]
  }
 }

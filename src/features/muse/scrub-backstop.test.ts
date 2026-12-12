@@ -17,7 +17,7 @@ import { addressWords } from '../../../supabase/functions/muse/words';
 // @ts-ignore: plain JavaScript shared with the stack's tests (no types)
 import { leakOf } from '../../../tests/fixtures/leaks.mjs';
 
-const A = '[adresse]', N = '[n°]';
+const A = '[adresse]', N = '[n°]', R = '[rue]';
 type Form = { in: string; leak: string[]; why?: string };
 const leakIs = leakOf as (f: Form, out: string) => { leak: boolean; why: string[]; nameOnly: boolean; names: string[] };
 const v2 = (scrubQc as { cases: { why: string; in: string; out: string; leak?: string[] }[] }).cases
@@ -271,8 +271,8 @@ describe('ERRATA 21: the backstop, the fourth and last layer — default-deny fo
   });
   it('1–2 digits: « [n°] » when a street follows (a type, a listed street; after one letter or « sur / dans »), even after a time or in a list of counts', () => {
     for (const [s, out] of [['rdv 10h 45 bellechasse', `rdv 10h ${N} bellechasse`], ['demain 2 jobs: 12 greene et 45 victoria', `demain 2 jobs: ${N} greene et ${N} victoria`],
-      ['Mazda 3 45 querbes', `Mazda 3 ${N} querbes`], ['On a 2 Tremblay et 1 Gagnon demain', `On a ${N} Tremblay et ${N} Gagnon demain`],
-      ['au 12 sur cartier', `au ${N} sur cartier`], ['sortie 76 Laval', `sortie ${N} Laval`]] as const) expect(scrubText(s), s).toBe(out);
+      ['Mazda 3 45 querbes', `Mazda 3 ${N} ${R}`], ['On a 2 Tremblay et 1 Gagnon demain', `On a ${N} Tremblay et ${N} Gagnon demain`],
+      ['au 12 sur cartier', `au ${N} sur ${R}`], ['sortie 76 Laval', `sortie ${N} Laval`]] as const) expect(scrubText(s), s).toBe(out);
     // no street after it: stays (a count, a measure, a time, a car, « à Laval »)
     for (const s of ['4 pneus d\'hiver', '3 derniers jours', '2 gros camions', '6 bougies NGK', '3 rendez-vous demain', '12 lignes de facture', 'le 22 février',
       'Dec 18 between 9 and 1', 'le 15 de chaque mois', 'la 20 Ouest', 'autoroute 40 direction', 'après 16 h Laval',
@@ -283,7 +283,7 @@ describe('ERRATA 21: the backstop, the fourth and last layer — default-deny fo
     // is one: « Rue Denis », « Rue Lavoie »)
     for (const s of ['voiture 2 Ibrahim', 'camion 2 fait Laval']) expect(scrubText(s), s).toBe(s);
     for (const [s, out] of [['camion 2 Denis', `camion ${N} Denis`], ['job 14 Lavoie à 9 h', `job ${N} Lavoie à 9 h`], ['Pneus 4 saisons', `Pneus ${N} saisons`],
-      ['J\'ai 3 clients à Laval et 2 à Longueuil', `J'ai 3 clients à Laval et ${N} à Longueuil`], ['Pneus: 4\nHuile: 5W-30', `Pneus: ${N}\nHuile: 5W-30`]] as const) {
+      ['J\'ai 3 clients à Laval et 2 à Longueuil', `J'ai 3 clients à Laval et 2 à Longueuil`], ['Pneus: 4\nHuile: 5W-30', `Pneus: ${N}\nHuile: 5W-30`]] as const) {
       expect(scrubText(s), s).toBe(out);
     }
     expect(scrubText('camion 2 rue Fleury')).toBe(`camion ${A}`);
@@ -381,8 +381,8 @@ describe('ERRATA 26: the street veto knows every street — the deny list and th
     expect(scrubText('8 dunlop')).toBe(`${N} dunlop`);
   });
   it('within 2 words, whatever spaces, line breaks, signs or emoji stand between; a currency, percent or degree sign right after the number is its unit', () => {
-    for (const [s, out] of [['4500🔧papineau', `${N}🔧papineau`], ['31\n\nrue Saint-Hubert', `${N}\n\nrue Saint-Hubert`], ['1985, lincoln', `${N}, lincoln`],
-      ['facture 3300.\nPapineau', `facture ${N}.\nPapineau`], ['4550 b somerled', `${N} b somerled`], ['2160 sur cartier', `${N} sur cartier`]] as const) {
+    for (const [s, out] of [['4500🔧papineau', `${N}🔧${R}`], ['31\n\nrue Saint-Hubert', `${N}\n\n${R}`], ['1985, lincoln', `${N}, lincoln`],
+      ['facture 3300.\nPapineau', `facture ${N}.\nPapineau`], ['4550 b somerled', `${N} b ${R}`], ['2160 sur cartier', `${N} sur ${R}`]] as const) {
       expect(scrubText(s), s).toBe(out);
     }
     for (const s of ['payé 40 $ près du garage', '15 % de rabais', '-37 °C vérifié']) expect(scrubText(s), s).toBe(s);
@@ -423,8 +423,8 @@ describe('ERRATA 26: a street\'s name glued to the number (a missed space) is th
 
 describe('ERRATA 27: a number of 1 or 2 digits a word follows; the near-matches, for the number decisions only', () => {
   it('(a) a word follows (on the same line or after line breaks) and nothing explains it → « [n°] » (verify5 #21–24)', () => {
-    for (const [s, out] of [['14 bellechase pres du parc', `${N} bellechase pres du parc`], ['9 ste-catrine est, en face du dépanneur', `${N} ste-catrine est, en face du dépanneur`],
-      ['jsuis o 6 lajeunese', `jsuis o ${N} lajeunese`], ['venez o 27 de normanvile', `venez o ${N} de normanvile`], ['Pneus: 4\nHuile: 5W-30', `Pneus: ${N}\nHuile: 5W-30`],
+    for (const [s, out] of [['14 bellechase pres du parc', `${N} ${R} pres du parc`], ['9 ste-catrine est, en face du dépanneur', `${N} ste-catrine est, en face du dépanneur`],
+      ['jsuis o 6 lajeunese', `jsuis o ${N} ${R}`], ['venez o 27 de normanvile', `venez o ${N} de ${R}`], ['Pneus: 4\nHuile: 5W-30', `Pneus: ${N}\nHuile: 5W-30`],
       ['c\'est le 12, en arrière', `c'est le ${N}, en arrière`]] as const) {
       expect(scrubText(s), s).toBe(out);
     }
@@ -436,14 +436,19 @@ describe('ERRATA 27: a number of 1 or 2 digits a word follows; the near-matches,
       expect(scrubText(s), s).toBe(s);
     }
     // nothing after it: stays (when the text names no street)
-    for (const s of ['Camion 2', 'On était 4.', 'au 12']) expect(scrubText(s), s).toBe(s);
+    for (const s of ['Camion 2', 'On était 4.']) expect(scrubText(s), s).toBe(s);
+    // … but after a weak lead (ERRATA 18, 20; round 7: verify5 #44 « sur avalon⏎au 12 » once ERRATA 31 is withdrawn)
+    for (const [s, out] of [['au 12', `au ${N}`], ["c'est le 7 :)", `c'est le ${N} :)`]] as const) expect(scrubText(s), s).toBe(out);
   });
   it('(b) one letter off a street\'s name (doubled letters, « st / ste / saint / sainte » alike) vetoes a number like the street, never scrubs the name', () => {
+    // (round 7, ERRATA 36 f: the name a hidden CIVIC — a number nothing explains — stands right before becomes « [rue] »)
     for (const [s, out] of [['facture 3300 cartie', `facture ${N} cartie`], ['payé 3300 cartie', `payé ${N} cartie`], ['Soumission 4500 belechasse', `Soumission ${N} belechasse`],
-      ['bon 3515 viaux, à demain', `bon ${N} viaux, à demain`], ['la mazda 4550 sommerled, en arrière', `la mazda ${N} sommerled, en arrière`], ['facture 2020 normanvile', `facture ${N} normanvile`]] as const) {
+      ['bon 3515 viaux, à demain', `bon ${N} ${R}, à demain`], ['la mazda 4550 sommerled, en arrière', `la mazda ${N} ${R}, en arrière`], ['facture 2020 normanvile', `facture ${N} normanvile`]] as const) {
       expect(scrubText(s), s).toBe(out);
     }
-    for (const s of ['cartie', 'on passe par belechasse', 'sommerled']) expect(scrubText(s), s).toBe(s);
+    // a near-match never scrubs a name by itself (net 1); a text that is only one is a street mention (net 2, ERRATA 36 g)
+    expect(scrubText('on passe par belechasse')).toBe('on passe par belechasse');
+    for (const s of ['cartie', 'sommerled']) expect(scrubText(s), s).toBe(R);
   });
   it('(b) a word written exactly as one of the scrub\'s own words is never a near-match (« place » / Plage, « matin » / Martin, « Laramie » / Laramée)', () => {
     for (const s of ['il reste 1 place jeudi', 'Ram 1500 Laramie', 'vers 10 Heures', 'Payé 300 $ comptant + 87,40 $ Visa', 'Commande 3315 arrivée chez Lordco',
@@ -474,14 +479,14 @@ describe('ERRATA 39 (round 7): the near-match guard is a real vocabulary — the
 describe('ERRATA 29: the contexts are closed lists — « bon », the model numbers of each make (data/car-models.ts)', () => {
   it('« bon » explains a number only in « bon de commande / bon de travail / bon no / bon n° / bon # »', () => {
     for (const s of ['Bon de travail 4512 : freins', 'bon de commande 2210 envoyé', 'bon no 4512 envoyé', 'bon n° 4512', 'bon #4512']) expect(scrubText(s), s).toBe(s);
-    for (const [s, out] of [['bon 4512 alors', `bon ${N} alors`], ['bon 3515 viaux, à demain', `bon ${N} viaux, à demain`]] as const) expect(scrubText(s), s).toBe(out);
+    for (const [s, out] of [['bon 4512 alors', `bon ${N} alors`], ['bon 3515 viaux, à demain', `bon ${N} ${R}, à demain`]] as const) expect(scrubText(s), s).toBe(out);
   });
   it('a model\'s number only from its make\'s closed list: « Mazda 3 », « RX 350 », « Silverado 1500 », « C 300 », « BMW 328i », « Chrysler 300 »; never « mazda 4550 »', () => {
     for (const s of ['Mazda 3 2014', 'Mazda 6 bruit de roulement', 'Lexus RX 350 2015', 'Silverado 1500 noir', 'un 1500 Silverado', 'Mercedes C 300', 'BMW 328i 2012', 'Chrysler 300 2012',
       'Ford Transit 250 2019', 'Ram 2500 Cummins', 'Lexus IS 250 2012']) {
       expect(scrubText(s), s).toBe(s);
     }
-    for (const [s, out] of [['la mazda 4550 sommerled', `la mazda ${N} sommerled`], ['Corolla 455 zorblatt', `Corolla ${N} zorblatt`], ['mazda 1234 demain', `mazda ${N} demain`],
+    for (const [s, out] of [['la mazda 4550 sommerled', `la mazda ${N} ${R}`], ['Corolla 455 zorblatt', `Corolla ${N} zorblatt`], ['mazda 1234 demain', `mazda ${N} demain`],
       ['it is 300 zorblatt', `it is ${N} zorblatt`]] as const) {
       expect(scrubText(s), s).toBe(out);
     }
@@ -490,40 +495,36 @@ describe('ERRATA 29: the contexts are closed lists — « bon », the model numb
 
 describe('ERRATA 30: a unit before a number hides it, always', () => {
   it('« app / appt / apt / appart / appartement / logement / log / unité / unit / suite / local / bureau / porte » + « no / n° / numéro / # / : » + a number', () => {
-    for (const [s, out] of [['sur forester, app numéro 3', `sur forester, app numéro ${N}`], ['Dunlop, local 12', `Dunlop, local ${N}`], ['porte 2, 1985 lincoln', `porte ${N}, ${N} lincoln`],
-      ['sur forester, app. no 3', `sur forester, app. no ${N}`], ['Dunlop, appartement numéro 12', `Dunlop, appartement numéro ${N}`], ['logement: 4', `logement: ${N}`],
+    for (const [s, out] of [['sur forester, app numéro 3', `sur forester, app numéro ${N}`], ['Dunlop, local 12', `${R}, local ${N}`], ['porte 2, 1985 lincoln', `porte ${N}, ${N} lincoln`],
+      ['sur forester, app. no 3', `sur forester, app. no ${N}`], ['Dunlop, appartement numéro 12', `${R}, appartement numéro ${N}`], ['logement: 4', `logement: ${N}`],
       ['appart 6B', `appart ${N}`], ['Au 2e étage, porte 3', `Au 2e étage, porte ${N}`], ['unité 14', `unité ${N}`], ['suite #1100', `suite #${N}`], ['log 3', `log ${N}`]] as const) {
       expect(scrubText(s), s).toBe(out);
     }
   });
 });
 
-describe('ERRATA 31: a street named in the text hides its loose numbers of 1 or 2 digits', () => {
-  it('a street type and its name, « sur / on / coin / à » and a name, a name then a direction, a street on file: every 1–2-digit number nothing closed explains', () => {
-    for (const [s, out] of [['sur avalon\nau 12', `sur avalon\nau ${N}`], ['On est sur Wagner. Le 12, porte de côté.', `On est sur Wagner. Le ${N}, porte de côté.`],
-      ['rue des Érables à Laval… c\'est le 45', `rue des Érables à Laval... c'est le ${N}`], ['on est sur fleury, au 12', `on est sur fleury, au ${N}`],
-      ['au coin de Papineau, le 14', `au coin de Papineau, le ${N}`], ['Sherbrooke est, le 14', `Sherbrooke est, le ${N}`], ['on est sur la rue Wagner, passez le 14', `on est sur la rue Wagner, passez le ${N}`],
-      ['Je suis à Laval, camion 2', `Je suis à Laval, camion ${N}`], ['sur Wagner, 2 ou 3 jours', `sur Wagner, ${N} ou 3 jours`]] as const) {
+describe('ERRATA 31 WITHDRAWN (round 7): the street net hides the street; a small number keeps its fate by net 1 alone', () => {
+  it('round 6\'s street texts: the mention is « [rue] », a loose small number a word follows or a weak lead stands before is still hidden', () => {
+    for (const [s, out] of [['sur avalon\nau 12', `sur avalon\nau ${N}`], ['On est sur Wagner. Le 12, porte de côté.', `On est sur ${R}. Le ${N}, porte de côté.`],
+      ['rue des Érables à Laval… c\'est le 45', `${R} à Laval... c'est le ${N}`], ['on est sur fleury, au 12', `on est sur ${R}, au ${N}`],
+      ['au coin de Papineau, le 14', `au coin de ${R}, le 14`], ['on est sur la rue Wagner, passez le 14', `on est sur la ${R}, passez le 14`],
+      ['Je suis à Laval, camion 2', 'Je suis à Laval, camion 2'], ['sur Wagner, 2 ou 3 jours', `sur ${R}, 2 ou 3 jours`]] as const) {
       expect(scrubText(s), s).toBe(out);
     }
     setKnownStreets(['55 rue Tillemont, Montréal']);
-    expect(scrubText('tillemont. c\'est le 14')).toBe(`tillemont. c'est le ${N}`);
+    expect(scrubText('tillemont. c\'est le 14')).toBe(`${R}. c'est le ${N}`);
   });
-  it('what still explains them: a count noun or a unit right after, a time, a date with its month or weekday, money, an ordinal, « fois », a highway or an exit', () => {
-    // (« 2 Golf et 1 Jetta »: cars counted, a count noun right after each)
-    for (const s of ['sur Wagner, 2 Golf et 1 Jetta', 'sur Wagner, 3 pneus à changer', 'sur Wagner, 5 L d\'huile', 'sur Wagner vers 9 h 30', 'sur Wagner le 14 décembre', 'sur Wagner samedi 4', 'sur Wagner, 40 $ de rabais',
-      'sur Wagner, 2e étage', 'sur Wagner, sonnez 2 fois', 'sur Wagner, sortie 76']) {
-      expect(scrubText(s), s).toBe(s);
+  it('what explains a small number explains it beside a mention too: a count, a unit, a time, a date, money, an ordinal, « fois », an exit, a decimal, a code, a model', () => {
+    for (const s of ['2 Golf et 1 Jetta', '3 pneus à changer', '5 L d\'huile', 'vers 9 h 30', 'le 14 décembre', 'samedi 4', '40 $ de rabais', '2e étage', 'sonnez 2 fois', 'sortie 76',
+      'essieu 3.73', 'transmission 62TE', 'Mercedes C300 2016 4MATIC', 'ma Mazda 3 2016']) {
+      expect(scrubText(`sur Wagner, ${s}`), s).toBe(`sur ${R}, ${s}`);
     }
   });
-  it('a word that only looks like a mention is none: « à » without its accent (« il a été »), « à côté », « la rue est bloquée », the pronoun « on » (« on ferme »)', () => {
+  it('a word that only looks like a mention is none: « il a été », « à côté du parc », « la rue est bloquée », the pronoun « on » (« on ferme »)', () => {
     for (const s of ['il a été payé, encore 2', 'garé à côté du parc, le 14', 'la rue est bloquée, le 14', 'On ferme à 17 h 30, le 24', 'le 2 janv. on rouvre, le 3']) expect(scrubText(s), s).toBe(s);
-    // English « on » before a capitalised name, or a name that is no word of the scrub's vocabulary, is one
-    expect(scrubText('we are on Wagner, number 12')).toBe(`we are on Wagner, number ${N}`);
-    expect(scrubText('I live on cartier, 12')).toBe(`I live on cartier, ${N}`);
-  });
-  it('the number\'s own shape stays in a text that names a street: a decimal, a code glued to letters, a model\'s number of its make\'s list', () => {
-    for (const s of ['sur Wagner: essieu 3.73', 'sur Wagner: transmission 62TE', 'sur Wagner: Mercedes C300 2016 4MATIC', 'sur Wagner: ma Mazda 3 2016']) expect(scrubText(s), s).toBe(s);
+    // English « on » before a capitalised name, or after « live / I'm / we are… »
+    expect(scrubText('we are on Wagner, number 12')).toBe(`we are on ${R}, number 12`);
+    expect(scrubText('I live on cartier, 12')).toBe(`I live on ${R}, 12`);
   });
 });
 
@@ -585,13 +586,13 @@ describe('ERRATA 34: the price won back — each context closed, each under the 
   it('a 24-hour time (0000–2359) after « vers / à / avant / après / entre / dès », in a text that names no street', () => {
     for (const s of ['Le client arrive vers 1430', 'à 0730 demain', 'avant 1600 svp', 'après 1215', 'entre 1300 et 1500', 'dès 0800']) expect(scrubText(s), s).toBe(s);
     for (const [s, out] of [['vers 2460', `vers ${N}`], ['vers 1290', `vers ${N}`], ['il a 1430', `il a ${N}`], ['jsuis sur wagner a 1430', `jsuis sur wagner a ${N}`],
-      ['on est sur Wagner, à 1430', `on est sur Wagner, à ${N}`]] as const) {
+      ['on est sur Wagner, à 1430', `on est sur ${R}, à ${N}`], ['on est sur wagner, à 1430', `on est sur wagner, à ${N}`]] as const) {
       expect(scrubText(s), s).toBe(out);
     }
   });
   it('the street veto beats each of them; a door code stays hidden', () => {
     for (const [s, out] of [['reste 120 papineau', `reste ${A}`], ['reste 120 cartie', `reste ${N} cartie`], ['vers 1430 fleury', `vers ${A}`], ['vers 1430 sommerled', `vers ${N} sommerled`], ['Napa #4502 dunlop', `Napa #${N} dunlop`], ['solde 1450 cartie', `solde ${N} cartie`],
-      ['à 189 chacun, 1490 tilemont', `à 189 chacun, ${N} tilemont`], ['Code de la porte du garage : 4471', `Code de la porte du garage : ${N}`]] as const) {
+      ['à 189 chacun, 1490 tilemont', `à 189 chacun, ${N} ${R}`], ['Code de la porte du garage : 4471', `Code de la porte du garage : ${N}`]] as const) {
       expect(scrubText(s), s).toBe(out);
     }
   });
@@ -642,10 +643,14 @@ describe('the shop\'s own words: fix3\'s 215 phrases, verify3\'s 40, fix4\'s 160
   it('« [adresse] » where there is no address: at most 2 %; « [n°] » on a harmless number (the price of ERRATA 21, then 26–31 and 34: fix5 46 of 445, fix6 80): at most 18 %', () => {
     const adr = all.filter((p) => scrubText(p).includes(A)).map((p) => `${p} → ${scrubText(p)}`);
     const num = all.filter((p) => !scrubText(p).includes(A) && scrubText(p).includes(N)).map((p) => `${p} → ${scrubText(p)}`);
-    const other = all.filter((p) => scrubText(p) !== p && !scrubText(p).includes(A) && !scrubText(p).includes(N)).map((p) => `${p} → ${scrubText(p)}`);
-    console.log(`SHOP-TALK ${all.length} phrases: [adresse] ${adr.length} (${(100 * adr.length / all.length).toFixed(1)} %), [n°] only ${num.length} (${(100 * num.length / all.length).toFixed(1)} %), other ${other.length}\n${[...adr, ...num, ...other].join('\n')}`);
+    // round 7 (ERRATA 36): a street mention « [rue] » counted apart — in these texts, which hold no address, every one is a
+    // word that was no street of the person's (a name, a place word): its own price
+    const rue = all.filter((p) => scrubText(p).includes(R)).map((p) => `${p} → ${scrubText(p)}`);
+    const other = all.filter((p) => scrubText(p) !== p && !scrubText(p).includes(A) && !scrubText(p).includes(N) && !scrubText(p).includes(R)).map((p) => `${p} → ${scrubText(p)}`);
+    console.log(`SHOP-TALK ${all.length} phrases: [adresse] ${adr.length} (${(100 * adr.length / all.length).toFixed(1)} %), [n°] only ${num.length} (${(100 * num.length / all.length).toFixed(1)} %), [rue] ${rue.length}, other ${other.length}\n${[...adr, ...num, ...rue, ...other].join('\n')}`);
     expect(adr.length / all.length, adr.join('\n')).toBeLessThanOrEqual(0.02);
     expect(num.length / all.length, num.join('\n')).toBeLessThanOrEqual(0.18);
+    expect(rue.length / all.length, rue.join('\n')).toBeLessThanOrEqual(0.03);
     expect(other, 'no other change (a phone, a link)').toEqual([]);
   });
 });

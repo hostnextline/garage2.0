@@ -124,7 +124,7 @@ describe('the generic layers alone (no list): what verify2 found', () => {
     for (const s of ['Total 125\nTaxes incluses']) expect(scrubText(s), s).toBe(s);
     // ERRATA 27a: a word after the number on the next line hides a number of 1 or 2 digits
     expect(scrubText('Pneus: 4\nHuile: 5W-30')).toBe('Pneus: [n°]\nHuile: 5W-30');
-    expect(scrubText('3200\n\nrue Hochelaga est fermée')).toBe('[n°]\n\nrue Hochelaga est fermée');
+    expect(scrubText('3200\n\nrue Hochelaga est fermée')).toBe('[n°]\n\n[rue] est fermée');
   });
   it('the words before the number that say an address follows (A3)', () => {
     for (const [s, out] of [
