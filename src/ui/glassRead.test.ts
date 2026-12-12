@@ -89,5 +89,14 @@ describe('ERRATA 56: a more opaque glass for the surfaces that carry words over 
     const bars = read('app/bars.tsx');
     expect(bars).toMatch(/class="topbar glass-read/);
     expect(bars).toMatch(/class="tabbar glass-read/);
+    // and none of them paints a lighter glass of its own over it (the top bar did: the after pictures showed the page's
+    // text through it, its own gradient of --glass and --glass-strong)
+    const own = (css: string, sel: string) => [...css.matchAll(new RegExp(`(?:^|\\n)${sel.replace('.', '\\.')}\\s*\\{([^}]*)\\}`, 'g'))].map((m) => m[1]).join('\n');
+    const shell = read('app/shell.css');
+    expect(own(shell, '.topbar')).toMatch(/background:[^;]*var\(--glass-read\)/);
+    expect(own(shell, '.topbar')).not.toMatch(/var\(--glass\)|var\(--glass-strong\)/);
+    for (const [file, sel] of [['app/shell.css', '.tabbar'], ['shared/customers/conversation.css', '.conv-win'], ['features/muse/muse.css', '.muse-panel'], ['ui/styles/menu.css', '.agenda-menu']]) {
+      expect(own(read(file), sel), `${sel} paints no background of its own`).not.toMatch(/background:/);
+    }
   });
 });

@@ -11,8 +11,8 @@
 /* phone */
 .topbar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: var(--sp-3);
   padding: calc(env(safe-area-inset-top) + 8px) var(--sp-4) 8px; border-width: 0 0 1px; border-radius: 0;
-  /* clear at the top (the light behind shows), thicker at the bottom edge, where the screen scrolls under it */
-  background: linear-gradient(158deg, var(--glass-sheen), transparent 42%), linear-gradient(180deg, var(--glass), var(--glass-strong)); }
+  /* the reading glass (ERRATA 56): the screen scrolls under its words, so the page's text must not show through it */
+  background: linear-gradient(158deg, var(--glass-sheen), transparent 42%), var(--glass-read); }
 .tabbar { position: fixed; z-index: 30; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); display: flex; align-items: stretch; justify-content: space-around;
   border-radius: 22px; padding: 6px; }
 .tab { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 56px; border-radius: 16px;
