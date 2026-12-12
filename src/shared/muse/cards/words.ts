@@ -38,6 +38,22 @@ export function momentWords(m: CardMoment, l: Lang, area = false): MomentWords {
   return { day: dayShort(m.day, l), hours: timed ? unbroken(hours) : hours, kind, road, best: m.best && !m.unmeasured && !area };
 }
 
+/** the server's French words as a French reader expects them on screen (ERRATA 76, verify11's W6 reader): no-break spaces
+    between a number and its unit (« 8 h – 12 h », « 8 h 15 », « 45 min », « 94,99 $ », « 30 % »), inside « », before « : »
+    (a narrow one before « ; ? ! »), before the « · » separator. Display only: what was sent or kept never changes */
+export function frSpaces(s: string, l: string = 'fr'): string {
+  if (l !== 'fr' || !s) return s;
+  return s
+    .replace(/(\d) (?=(?:h|min|\$|km|%)(?![\p{L}]))/gu, '$1\u00a0')
+    .replace(/(\d\u00a0h) (?=\d\d(?!\d))/g, '$1\u00a0')
+    .replace(/« /g, '«\u00a0').replace(/ »/g, '\u00a0»')
+    .replace(/([\p{L}\d»)]) :/gu, '$1\u00a0:')
+    .replace(/([\p{L}\d»)]) ([;?!])/gu, '$1\u202f$2')
+    .replace(/ ·/g, '\u00a0·');
+}
+/** the moment line's separator (ERRATA 70, 76): « Jeu. 17 déc. · 8 h – 12 h · avec le camion »; a no-break space before
+    « · » so it may end a line, never start one (it started the phone's second line: « · + 26 min de route ») */
+export const SEP = '\u00a0· ';
 /** words that never break across two lines (ERRATA 70: « 45 » then « min », « + » then « 26 min de route »): every space a
     no-break space */
 export const unbroken = (s: string): string => s.replace(/ /g, '\u00a0');

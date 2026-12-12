@@ -2,7 +2,8 @@
    « before → after » lines and warnings, the row of buttons. The words are the app's (museCards) except the lines and
    warnings of an `action` / `setting` card, which the server writes in the person's language. */
 import { toChildArray, type ComponentChildren } from 'preact';
-import { t } from '../../../lib/i18n';
+import { t, lang } from '../../../lib/i18n';
+import { frSpaces } from './words';
 import { codeWords } from '../../../lib/errors';
 import { Banner } from '../../../ui';
 import type { CardLine, CardTaint, CardWarning, ProposalBase } from '../cardTypes';
@@ -15,14 +16,14 @@ export function CardShell(p: { type: string; id?: string; title?: ComponentChild
   return (
     <section class={`muse-cv muse-cv-${p.type}${p.ended ? ' muse-cv-ended' : ''}`} data-testid={p['data-testid'] || 'muse-cv'} data-card={p.type} data-id={p.id}
       data-ended={p.ended ? 'true' : undefined} data-pop-group>
-      {p.title && <h3 class="muse-cv-title">{p.title}</h3>}
+      {p.title && <h3 class="muse-cv-title">{typeof p.title === 'string' ? frSpaces(p.title, lang.value) : p.title}</h3>}
       {p.children}
     </section>
   );
 }
 
 /** the words of a refusal: the server's, else the words the app has for its code */
-export const refusalWords = (r: { code: string; error: string } | null): string => (r ? r.error || codeWords(r.code) || r.code : '');
+export const refusalWords = (r: { code: string; error: string } | null): string => (r ? frSpaces(r.error || codeWords(r.code) || r.code, lang.value) : '');
 
 /** the state line (§3.4): « En attente de ta confirmation » → « J'applique… » → « Fait ✓ » | « Refusé : … » | « Ça a
     changé depuis : … » | « Déjà en cours sur ton autre appareil » | « Annulé » | « Expirée : redemande à Muse » */
@@ -68,13 +69,13 @@ export function LineList(p: { lines: CardLine[] }) {
     <dl class="muse-card-lines" data-testid="muse-card-lines">
       {p.lines.map((x, i) => (
         <div key={i} class="muse-card-line">
-          <dt>{x.label}</dt>
+          <dt>{frSpaces(x.label, lang.value)}</dt>
           {/* each side whole: a line may break before « → », never inside a date (« → dim. 13 déc. · 15 h » on one line:
               ERRATA 57 b); a long value still wraps inside its own side */}
           <dd>
-            {x.before != null && <span class={x.after != null ? 'muse-before' : 'muse-gone'}>{x.before}</span>}
+            {x.before != null && <span class={x.after != null ? 'muse-before' : 'muse-gone'}>{frSpaces(x.before, lang.value)}</span>}
             {x.before != null && x.after != null && ' '}
-            {x.after != null && <span class="muse-after-side">{x.before != null && <span class="muse-arrow" aria-hidden="true">→ </span>}<span class="muse-after">{x.after}</span></span>}
+            {x.after != null && <span class="muse-after-side">{x.before != null && <span class="muse-arrow" aria-hidden="true">→ </span>}<span class="muse-after">{frSpaces(x.after, lang.value)}</span></span>}
           </dd>
         </div>
       ))}
@@ -85,7 +86,7 @@ export function LineList(p: { lines: CardLine[] }) {
 /** amber « Denis sera en retard de 25 min »; red a refusal the preview foresees */
 export function WarningList(p: { warnings: CardWarning[] }) {
   if (!p.warnings.length) return null;
-  return <div class="stack" data-testid="muse-card-warnings">{p.warnings.map((w, i) => <Banner key={i} kind={w.level === 'red' ? 'bad' : 'warn'}>{w.words}</Banner>)}</div>;
+  return <div class="stack" data-testid="muse-card-warnings">{p.warnings.map((w, i) => <Banner key={i} kind={w.level === 'red' ? 'bad' : 'warn'}>{frSpaces(w.words, lang.value)}</Banner>)}</div>;
 }
 
 /** the card's buttons, on one line that wraps */

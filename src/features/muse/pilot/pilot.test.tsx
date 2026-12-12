@@ -47,10 +47,10 @@ describe('the outcomes’ words (errata 11)', () => {
   it('the chips as §21.5 says them', () => {
     expect(outcomeOf({ outcome: 'replied', reason: null, running: false }).words).toBe('Répondu');
     expect(outcomeOf({ outcome: 'booked', reason: null, running: false }).words).toBe('Réservé');
-    expect(outcomeOf({ outcome: 'handoff', reason: 'cancel', running: false }).words).toBe('Laissé à toi : il veut annuler');
-    expect(outcomeOf({ outcome: 'handoff', reason: 'lint:url,amount', running: false }).words).toBe('Laissé à toi : la réponse avait un problème');
-    expect(outcomeOf({ outcome: 'shadow', reason: 'reply', running: false }).words).toBe('Essai : aurait répondu');
-    expect(outcomeOf({ outcome: 'shadow', reason: 'book', running: false }).words).toBe('Essai : aurait réservé');
+    expect(outcomeOf({ outcome: 'handoff', reason: 'cancel', running: false }).words).toBe('Laissé à toi\u00a0: il veut annuler');
+    expect(outcomeOf({ outcome: 'handoff', reason: 'lint:url,amount', running: false }).words).toBe('Laissé à toi\u00a0: la réponse avait un problème');
+    expect(outcomeOf({ outcome: 'shadow', reason: 'reply', running: false }).words).toBe('Essai\u00a0: aurait répondu');
+    expect(outcomeOf({ outcome: 'shadow', reason: 'book', running: false }).words).toBe('Essai\u00a0: aurait réservé');
     expect(outcomeOf({ outcome: 'quiet', reason: null, running: false }).words).toBe('Hors heures');
     expect(outcomeOf({ outcome: 'capped', reason: null, running: false }).words).toBe('Plafond');
     expect(outcomeOf({ outcome: 'unverified', reason: null, running: false }).words).toBe('Non vérifié');
@@ -72,12 +72,12 @@ describe('the list « Pilote automatique »', () => {
         { id: 'r2', at: '2026-12-15T18:00:00Z', customer_id: 'c2', name: 'Julie Côté', words: 'Annulez tout', outcome: 'handoff', reason: 'cancel', sent: null, job_id: null, running: false }
       ] };
     await act(() => render(<PilotLog />, box)); await flush();
-    expect(q('muse-pilot-mode')?.textContent).toBe('En essai depuis 2 jours (une semaine conseillée) : rien ne part.');
+    expect(q('muse-pilot-mode')?.textContent).toBe('En essai depuis 2 jours (une semaine conseillée)\u00a0: rien ne part.');
     expect(q('muse-card-stub')?.dataset.type).toBe('stop');
     const runs = [...box.querySelectorAll('[data-testid="muse-pilot-run"]')];
-    expect(runs.map((r) => r.querySelector('[data-testid="muse-pilot-outcome"]')?.textContent)).toEqual(['Essai : aurait répondu', 'Laissé à toi : il veut annuler']);
+    expect(runs.map((r) => r.querySelector('[data-testid="muse-pilot-outcome"]')?.textContent)).toEqual(['Essai\u00a0: aurait répondu', 'Laissé à toi\u00a0: il veut annuler']);
     expect(runs[0].querySelector('a')?.getAttribute('href')).toBe('#/customer/c1?do=text');
-    expect(q('muse-pilot-sent')?.textContent).toContain('Aurait envoyé :');
+    expect(q('muse-pilot-sent')?.textContent).toContain('Aurait envoyé\u00a0:');
     await act(() => { (box.querySelector('[data-testid="muse-pilot-trial"]') as HTMLInputElement).click(); });
     expect(box.querySelectorAll('[data-testid="muse-pilot-run"]')).toHaveLength(1);
     await act(() => { q('muse-pilot-stop')!.click(); }); await flush();
@@ -99,7 +99,7 @@ describe('Réglages → « Pilote automatique » (errata 2)', () => {
     const on = () => [...q('muse-pilot-mode')!.querySelectorAll('button')][2] as HTMLButtonElement;
     h.asks.push(false);
     await act(() => { on().click(); }); await flush();
-    expect(vi.mocked(ask).mock.calls[0][0].title).toBe('Seulement 3 jours d’essai sur 7 conseillés. Passer en vrai quand même ?');
+    expect(vi.mocked(ask).mock.calls[0][0].title).toBe('Seulement 3 jours d’essai sur 7 conseillés. Passer en vrai quand même\u202f?');
     expect(on().getAttribute('aria-pressed')).toBe('false');
     h.asks.push(true);
     await act(() => { on().click(); }); await flush();

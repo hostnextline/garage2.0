@@ -114,7 +114,7 @@ function useRouteDay(a: PreviewAsk, when = false) {
   if (exact) {
     // the exact move's words: that time, that truck, the others keep their order (who would arrive later is said by the
     // move's own question, from the server's preview); nothing of a place, a day's road or what it adds
-    if (placed.truckId) stop = t('booking.preview.exactStop', { time: clock(a.eta!, l), truck: truckLabel(placed.truckId) });
+    if (placed.truckId) stop = t('booking.preview.exactStop', { time: clock(a.eta!, l).replace(/ /g, '\u00a0'), truck: truckLabel(placed.truckId) });
     else if (!after.trucks.length) alone = true;
     else stop = t(both ? 'booking.preview.noVehicleYet' : 'booking.preview.noTruckYet');
   } else if (on) {

@@ -4,6 +4,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render } from 'preact';
 import { act } from 'preact/test-utils';
+import { talkStamp } from '../../../lib/dates';
 import { lang } from '../../../lib/i18n';
 
 const sent: Record<string, unknown>[] = [];
@@ -33,7 +34,7 @@ describe('« Demandes de changement »', () => {
     await show();
     expect(sent).toEqual([{ action: 'requests' }]);
     expect(box.textContent).toContain('Aucune demande pour l’instant.');
-    expect(box.textContent).toContain('« Demande de changement : … »');
+    expect(box.textContent).toContain('«\u00a0Demande de changement\u00a0: …\u00a0»');
   });
   it('a request: its status in words, when and where, his words, Muse\'s summary, the developer\'s note', async () => {
     answer = () => ({ ok: true, requests: [ONE] });
@@ -41,7 +42,9 @@ describe('« Demandes de changement »', () => {
     const item = q('muse-request-r1')!;
     expect(q('muse-request-status')!.textContent).toBe('En cours');
     expect(item.textContent).toContain('Bouton Réserver vert');
-    expect(item.textContent).toContain('Envoyée le 10 déc. 2026');
+    // dated like the texts (ERRATA 76): this year without the year, with its time
+    expect(item.textContent!.replace(/[\u00a0\u202f]/g, ' ')).toContain(`Envoyée le ${talkStamp(ONE.created_at).replace(/\u00a0/g, ' ')}`);
+    expect(item.textContent).not.toMatch(/\b2026\b/);
     // ERRATA 57 e: the screen's name, never its address
     expect(item.textContent!.replace(/[\u00a0\u202f]/g, ' ')).toContain('Écran : Réserver');  // no-break spaces (ERRATA 70)
     expect(item.textContent).not.toContain('/book');

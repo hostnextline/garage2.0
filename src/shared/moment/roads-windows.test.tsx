@@ -36,7 +36,8 @@ const tomorrow = addDays(today(), 1);
 const box = document.createElement('div');
 document.body.appendChild(box);
 const q = (id: string) => document.querySelector(`[data-testid="${id}"]`) as HTMLElement | null;
-const text = (id: string) => q(id)?.textContent || '';
+// a time never breaks (ERRATA 76: « Arrive à 15 h » with a no-break space): the words read with plain spaces
+const text = (id: string) => (q(id)?.textContent || '').replace(/\u00a0/g, ' ');
 const wait = async (ms = 800) => { await act(async () => { await new Promise((r) => setTimeout(r, ms)); }); };
 const pin = (id: string, map: string) => maps.last.get(map)?.markers.find((m) => m.id === id);
 function Host(p: { first?: BlockChoice | null }) {

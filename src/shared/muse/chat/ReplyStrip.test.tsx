@@ -93,7 +93,7 @@ describe('when the strip shows and drafts (§21.1, §21.2)', () => {
     expect(api.chatHold).toHaveBeenCalledWith(target, true);
     expect(api.chatDraft).toHaveBeenCalledWith(target, {});
     expect(x.s.text).toBe(DRAFT.words);
-    expect(q('muse-reply-written')?.textContent).toBe('Écrit par Muse : relis avant d’envoyer');
+    expect(q('muse-reply-written')?.textContent).toBe('Écrit par Muse\u00a0: relis avant d’envoyer');
     expect(q('muse-reply-flags')?.textContent).toBe('un lien (www.x.com)');
   });
   it('the person already typed: the words stay theirs', async () => {
@@ -138,7 +138,7 @@ describe('the box’s own send (§21.2, errata 1, 10)', () => {
     await x.draw(); await flush();
     h.asks.push(false);
     expect(await x.s.guard!(DRAFT.words)).toBe(false);
-    expect(vi.mocked(ask).mock.calls[0][0].title).toBe('Muse a signalé : un lien (www.x.com). Envoyer quand même ?');
+    expect(vi.mocked(ask).mock.calls[0][0].title).toBe('Muse a signalé\u00a0: un lien (www.x.com). Envoyer quand même\u202f?');
     h.asks.push(true);
     const op = await x.s.guard!(DRAFT.words);
     expect(op).toBe(await api.sendOp(DRAFT.id, DRAFT.words));
@@ -187,7 +187,7 @@ describe('the box’s own send (§21.2, errata 1, 10)', () => {
       await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
       await going;
       expect(out).toBe(true);
-      expect(vi.mocked(ask).mock.calls[0][0].title).toBe('Muse (auto) vient peut-être de répondre à ce client. Envoyer quand même ?');
+      expect(vi.mocked(ask).mock.calls[0][0].title).toBe('Muse (auto) vient peut-être de répondre à ce client. Envoyer quand même\u202f?');
     } finally { vi.useRealTimers(); }
   });
   it('the conversation is held again every 30 s while open, and given back when it closes', async () => {

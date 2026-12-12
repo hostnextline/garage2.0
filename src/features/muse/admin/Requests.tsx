@@ -4,7 +4,8 @@
    notes, which he edits here (`{action:'request_note', id, notes}`). Owner: E2. */
 import { useEffect, useState } from 'preact/hooks';
 import { t, lang } from '../../../lib/i18n';
-import { shortDate, dayOf } from '../../../lib/dates';
+import { dayOf, talkStamp, today } from '../../../lib/dates';
+import { SEP } from '../../../shared/muse/cards/words';
 import { callFn } from '../../../data/auth';
 import { errorMessage } from '../../../lib/errors';
 import { Banner, Button, Empty, Field, Panel, Pill, Spinner, Textarea, toast, type Tone } from '../../../ui';
@@ -18,7 +19,9 @@ export interface ChangeRequest {
 type Answer<T> = T & { ok: boolean; code?: string; error?: string };
 
 const TONE: Record<RequestStatus, Tone> = { nouvelle: 'booked', en_cours: 'warn', faite: 'ok', refusee: 'muted' };
-const dateOf = (iso: string) => shortDate(dayOf(new Date(iso)), lang.value);
+/** when, as the conversations say it (ERRATA 76): today « Aujourd’hui, 6 h 11 », this year « 3 déc., 14 h 05 », another
+    year with it */
+const isToday = (iso: string) => dayOf(new Date(iso)) === today();
 /** his words and the notes keep their lines */
 const KEEP_LINES = { whiteSpace: 'pre-wrap', margin: 0 } as const;
 
@@ -38,12 +41,14 @@ export function RequestItem(p: { r: ChangeRequest; onSaved: (r: ChangeRequest) =
     } catch (e) { toast(errorMessage(e), { kind: 'bad' }); }
     finally { setBusy(false); }
   };
+  const when = (iso: string, key: 'sent' | 'done') => isToday(iso)
+    ? t(`museAdmin.${key}Today`, { time: talkStamp(iso, lang.value) }) : t(`museAdmin.${key}`, { date: talkStamp(iso, lang.value) });
   const sub = [
-    t('museAdmin.sent', { date: dateOf(r.created_at) }),
-    r.done_at && t('museAdmin.done', { date: dateOf(r.done_at) }),
+    when(r.created_at, 'sent'),
+    r.done_at && when(r.done_at, 'done'),
     screenName(r.screen) && t('museAdmin.screen', { screen: screenName(r.screen) }),
     r.shots > 0 && t('museAdmin.shots', { n: r.shots })
-  ].filter(Boolean).join(' · ');
+  ].filter(Boolean).join(SEP);
   return (
     <Panel title={r.title} sub={sub} action={<Pill tone={TONE[r.status]} data-testid="muse-request-status">{t(`museAdmin.status.${r.status}`)}</Pill>}
       data-testid={`muse-request-${r.id}`}>

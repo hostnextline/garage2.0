@@ -48,7 +48,9 @@
 .muse-moment-pick:hover:not(:disabled) { border-color: var(--ink-2); }
 .muse-moment-pick:disabled { cursor: default; opacity: 0.6; }
 .muse-moment-day { font-weight: 560; }
-.muse-moment-kind, .muse-moment-road { color: var(--ink-2); font-size: var(--t-sm); }
+/* one line of words with its separators, as on the booking card (ERRATA 76) */
+.muse-moment-line { flex: 1 1 auto; min-width: 0; text-align: left; line-height: 1.4; }
+.muse-moment-kind, .muse-moment-road { color: var(--ink-2); }
 
 /* what follows a setting (« Ce qui suit »): the list right under its title, no empty gap (ERRATA 57 d) */
 .muse-card-follows { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 2px; }

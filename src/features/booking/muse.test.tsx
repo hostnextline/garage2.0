@@ -77,7 +77,7 @@ describe('#/book?muse=ID (« Modifier » of Muse’s booking card)', () => {
   it('a proposal Muse no longer has (expired, not this person’s): said, the form stays empty to fill', async () => {
     muse.proposalArgs.mockResolvedValue({ ok: false, code: 'expired', error: 'x' });
     await draw(`muse=${ID}`);
-    expect(ui.toast).toHaveBeenCalledWith('Muse n’a pas retrouvé ce rendez-vous à réserver : remplis la réservation ici.');
+    expect(ui.toast).toHaveBeenCalledWith('Muse n’a pas retrouvé ce rendez-vous à réserver\u00a0: remplis la réservation ici.');
     expect(q('stub-services')!.dataset.lines).toBe('');
   });
 });

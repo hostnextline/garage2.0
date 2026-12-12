@@ -92,7 +92,7 @@ describe('ERRATA 72 (d): a card that no longer waits', () => {
   });
   it('refused by the claim (`superseded`): the server’s words, greyed', async () => {
     await show(booking({ kind: 'chat_booking', status: 'refused', refused: { code: 'superseded', error: 'Ce client vient d’être réservé par une carte plus récente.' } }));
-    expect(q('muse-card-state')?.textContent).toBe('Refusé : Ce client vient d’être réservé par une carte plus récente.');
+    expect(q('muse-card-state')?.textContent).toBe('Refusé\u00a0: Ce client vient d’être réservé par une carte plus récente.');
     expect(box.querySelector('.muse-cv')?.classList.contains('muse-cv-ended')).toBe(true);
   });
   it('a places card replaced: greyed, its moments no longer tappable', async () => {
@@ -162,7 +162,7 @@ describe('ERRATA 72 (d): a waiting card reads its state again', () => {
   });
 });
 
-describe('ERRATA 75 on the cards', () => {
+describe('ERRATA 75–76 on the cards', () => {
   it('75: the move card — « Confirmer » the whole row, « Choisir une autre heure » and « Annuler » side by side under it', async () => {
     await show(move({ choices: [{ choice: 'late_ok' }] }));
     const row = q('muse-card-actions')!;
@@ -173,5 +173,16 @@ describe('ERRATA 75 on the cards', () => {
     // another kind keeps its usual row
     await show(booking());
     expect(q('muse-card-actions')!.classList.contains('is-lead')).toBe(false);
+  });
+  it('76: the moment line\'s « · » has a no-break space before it (it may end a line, never start one), on the booking card and on « Places possibles »', async () => {
+    await show(booking());
+    const when = q('muse-booking-when')!.textContent!;
+    expect(when).toContain(' · ');
+    expect(when).not.toMatch(/ ·/);
+    const places: MomentsCard = { type: 'moments', id: ID, status: 'draft', expires_at: LATER, offers: [moment()], area: null, taken: false, tainted: null };
+    await show(places);
+    const line = box.querySelector('.muse-moment-line')!.textContent!;
+    expect(line.replace(/[  ]/g, ' ')).toMatch(/^Jeu\.? 17 déc\.? · 13 h – 17 h · avec le camion · \+ 12 min de route$/);
+    expect(line).not.toMatch(/ ·/);
   });
 });

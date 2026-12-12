@@ -134,8 +134,8 @@ describe('ERRATA 57 b: a move that makes someone late — one primary « Confirm
   it('a side of « avant → après » stays whole: the arrow goes with « après », each side an inline block', async () => {
     await show(move({ lines: [{ label: 'Rendez-vous #8371', before: 'lun. 14 déc. · 8 h – 12 h', after: 'dim. 13 déc. · 15 h' }] }));
     const side = box.querySelector('.muse-after-side')!;
-    expect(side.textContent).toBe('→ dim. 13 déc. · 15 h');
-    expect(q('muse-card-lines')!.textContent).toBe('Rendez-vous #8371lun. 14 déc. · 8 h – 12 h → dim. 13 déc. · 15 h');
+    expect(side.textContent!.replace(/[\u00a0\u202f]/g, ' ')).toBe('→ dim. 13 déc. · 15 h');  // no-break spaces at display (ERRATA 76)
+    expect(q('muse-card-lines')!.textContent!.replace(/[\u00a0\u202f]/g, ' ')).toBe('Rendez-vous #8371lun. 14 déc. · 8 h – 12 h → dim. 13 déc. · 15 h');  // no-break spaces at display (ERRATA 76)
     expect(css).toMatch(/\.muse-before,\s*\.muse-after-side\s*\{[^}]*display:\s*inline-block/);
   });
 });
@@ -199,7 +199,7 @@ describe('ERRATA 57 d, g: « Ce qui suit » right under its title; « 0 jour »'
     const s: SettingCard = { type: 'setting', id: ID, kind: 'setting', status: 'proposed', expires_at: LATER, target: {}, tainted: null, choices: [], changed: null, refused: null, steps: [], done: null,
       title: 'Liste de prix : Changement d’huile (5 L)', lines: [{ label: 'Prix', before: '80,00 $', after: '94,99 $' }], follows: ['Les rendez-vous déjà pris gardent leur prix.'], jobs: [] } as unknown as SettingCard;
     await show(s);
-    expect(q('muse-card-lines')!.textContent).toBe('Prix80,00 $ → 94,99 $');
+    expect(q('muse-card-lines')!.textContent!.replace(/[\u00a0\u202f]/g, ' ')).toBe('Prix80,00 $ → 94,99 $');  // no-break spaces at display (ERRATA 76)
     expect(box.querySelector('.muse-card-follows')).toBeTruthy();
     expect(css).toMatch(/\.muse-card-follows\s*\{[^}]*margin:\s*0/);
   });

@@ -42,11 +42,11 @@ afterEach(async () => { await act(() => render(null, box)); clearAll(); setLang(
 describe('§3.5: every state in the person’s words', () => {
   it('the key refused, Meta’s billing, our budget: the team is told plainly, the owner what to fix', () => {
     expect(faultWords({ code: 'muse_key', error: '' }, team)).toBe('Muse n’est pas branché correctement. Le propriétaire est averti.');
-    expect(faultWords({ code: 'muse_key', error: '' }, owner)).toBe('Meta refuse la clé de Muse : remets la clé MUSE_KEY dans Supabase (Edge Functions → Secrets).');
+    expect(faultWords({ code: 'muse_key', error: '' }, owner)).toBe('Meta refuse la clé de Muse\u00a0: remets la clé MUSE_KEY dans Supabase (Edge Functions → Secrets).');
     expect(faultWords({ code: 'muse_billing', error: '' }, team)).toBe('Muse est en pause (compte Meta).');
-    expect(faultWords({ code: 'muse_billing', error: '' }, owner)).toBe('Le compte Meta n’a plus de crédit : ajoute du crédit sur dev.meta.ai.');
+    expect(faultWords({ code: 'muse_billing', error: '' }, owner)).toBe('Le compte Meta n’a plus de crédit\u00a0: ajoute du crédit sur dev.meta.ai.');
     expect(faultWords({ code: 'muse_budget', error: '' }, team)).toBe('Muse a atteint son budget du mois. Il revient le 1er.');
-    expect(faultWords({ code: 'muse_budget', error: '' }, owner)).toBe('Budget du mois atteint (100 $ US). Tu peux le monter dans Réglages → Muse.');
+    expect(faultWords({ code: 'muse_budget', error: '' }, owner)).toBe('Budget du mois atteint (100\u00a0$ US). Tu peux le monter dans Réglages → Muse.');
     expect(faultWords({ code: 'muse_off', error: '' }, owner)).toBe('Muse est éteint pour l’équipe (Réglages → Muse).');
   });
   it('busy: a few seconds (Meta, a lease) / this person’s hour (« vers 15 h ») / the garage’s hour; the other device', () => {
@@ -65,7 +65,7 @@ describe('§3.5: every state in the person’s words', () => {
     expect(faultWords({ code: 'empty', error: '' }, team)).toBe('Écris ta question.');
     expect(faultWords({ code: 'too_long', error: '' }, team)).toBe('Ta question est trop longue (4000 caractères au plus).');
     expect(faultWords({ code: 'not_admin', error: '' }, team)).toBe('Seul le compte de Hassan change les réglages avec Muse. Ouvre Réglages.');
-    expect(faultWords({ code: 'timeout', error: '' }, team)).toBe('Réponse coupée : c’était trop long. Pose une question plus précise.');
+    expect(faultWords({ code: 'timeout', error: '' }, team)).toBe('Réponse coupée\u00a0: c’était trop long. Pose une question plus précise.');
   });
   it('in English, the English words (never the server’s French sentence)', () => {
     setLang('en');
@@ -77,7 +77,7 @@ describe('§3.5: every state in the person’s words', () => {
     const turn = (o: Record<string, unknown>) => ({ key: 'k', qid: 'q', question: 'x', photos: [], photoCount: 0, answer: 'Début', cards: [], state: 'done', finish: 'stop', fault: null, at: 0, ...o }) as never;
     expect(endOf(turn({ state: 'stopped', finish: 'stopped' }), team)).toEqual({ words: '(arrêté)', retry: false });
     expect(endOf(turn({ state: 'lost', finish: null }), team)).toEqual({ words: 'Réponse coupée (réseau).', retry: true });
-    expect(endOf(turn({ finish: 'cut' }), team)).toEqual({ words: 'Réponse coupée : c’était trop long. Pose une question plus précise.', retry: false });
+    expect(endOf(turn({ finish: 'cut' }), team)).toEqual({ words: 'Réponse coupée\u00a0: c’était trop long. Pose une question plus précise.', retry: false });
     expect(endOf(turn({ finish: 'filter' }), team)).toEqual({ words: 'Muse ne peut pas répondre à ça.', retry: false });
     expect(endOf(turn({ state: 'refused', fault: { code: 'muse_down', error: '' } }), team)).toEqual({ words: 'Muse ne répond pas. Réessaie dans un instant.', retry: true });
     expect(endOf(turn({ state: 'refused', fault: { code: 'muse_budget', error: '' } }), team).retry).toBe(false);
@@ -95,8 +95,8 @@ describe('§3.5: every state in the person’s words', () => {
 
 describe('the first screen (§3.2, §12.3)', () => {
   it('three questions by what the person does', () => {
-    expect(starterKeys({ ownerOrOffice: true, treasurer: false }).map((k) => t(k))).toEqual(['Qu’est-ce qui est important aujourd’hui ?', 'Trouve-moi une place jeudi pour un changement d’huile à Laval', 'Qui me doit de l’argent ?']);
-    expect(starterKeys({ ownerOrOffice: false, treasurer: false }).map((k) => t(k))).toEqual(['Ma journée : dans quel ordre ?', 'Check engine P0420 sur une Civic 2012 : par où commencer ?', 'Quel est le prochain arrêt ?']);
+    expect(starterKeys({ ownerOrOffice: true, treasurer: false }).map((k) => t(k))).toEqual(['Qu’est-ce qui est important aujourd’hui\u202f?', 'Trouve-moi une place jeudi pour un changement d’huile à Laval', 'Qui me doit de l’argent\u202f?']);
+    expect(starterKeys({ ownerOrOffice: false, treasurer: false }).map((k) => t(k))).toEqual(['Ma journée\u00a0: dans quel ordre\u202f?', 'Check engine P0420 sur une Civic 2012\u00a0: par où commencer\u202f?', 'Quel est le prochain arrêt\u202f?']);
     expect(starterKeys({ ownerOrOffice: false, treasurer: true }).map((k) => t(k))).toEqual(['Les factures pas payées', 'Les dépenses de ce mois', 'La TPS et la TVQ à remettre']);
   });
   it('the owner: the lead, the owner’s questions, the privacy line (not « ta conversation est privée »)', async () => {
@@ -109,14 +109,14 @@ describe('the first screen (§3.2, §12.3)', () => {
   it('a mechanic: his questions, and he is told the owner can read his questions', async () => {
     access.value = person('saleh', ['mechanic'], ['agenda']);
     await show();
-    expect(all('muse-starter')[0].textContent).toBe('Ma journée : dans quel ordre ?');
+    expect(all('muse-starter')[0].textContent).toBe('Ma journée\u00a0: dans quel ordre\u202f?');
     expect(q('muse-private')?.textContent).toMatch(/^Ta conversation est privée/);
   });
   it('no network: the banner, « Envoyer » off; Muse off for the team: the owner is told where to switch it on', async () => {
     net.value = { ...net.value, online: false };
     seed({ on: false });
     await show();
-    expect(q('muse-offline')?.textContent).toContain('Pas de réseau : Muse répond seulement en ligne.');
+    expect(q('muse-offline')?.textContent).toContain('Pas de réseau\u00a0: Muse répond seulement en ligne.');
     expect(q('muse-off')?.textContent).toContain('Muse est éteint pour l’équipe (Réglages → Muse).');
     expect((q('muse-send') as HTMLButtonElement).disabled).toBe(true);
   });

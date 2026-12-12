@@ -39,16 +39,16 @@ describe('ERRATA 68: the autopilot\'s hours in French whatever the browser', () 
     expect(from.tagName).toBe('SELECT');
     expect(to.tagName).toBe('SELECT');
     const label = (s: HTMLSelectElement) => s.options[s.selectedIndex].textContent;
-    expect(label(from)).toBe('8 h');
-    expect(label(to)).toBe('20 h');
+    expect(label(from)).toBe('8\u00a0h');  // never broken (ERRATA 76)
+    expect(label(to)).toBe('20\u00a0h');
     const words = [...from.options].map((o) => o.textContent);
-    expect(words).toContain('8 h 15');
-    expect(words).toContain('13 h 45');
+    expect(words).toContain('8\u00a0h\u00a015');
+    expect(words).toContain('13\u00a0h\u00a045');
     expect(words.some((w) => /AM|PM|:/.test(w ?? ''))).toBe(false);
     // the stored shape stays the server's « HH:MM »
     await act(() => { to.value = '18:30'; to.dispatchEvent(new Event('change', { bubbles: true })); });
     expect(out.value?.hours.to).toBe('18:30');
-    expect(label(q('muse-pilot-to') as HTMLSelectElement)).toBe('18 h 30');
+    expect(label(q('muse-pilot-to') as HTMLSelectElement)).toBe('18\u00a0h\u00a030');
   });
   it('a time stored off the quarter hours (an old row) is still shown and kept, the app\'s way', async () => {
     (settings as unknown as { value: unknown }).value = { muse: { on: true, chat: { auto: { mode: 'shadow', shadow_since: null, hours: { from: '07:10', to: '20:00', days: [1] } } } } };
@@ -56,7 +56,7 @@ describe('ERRATA 68: the autopilot\'s hours in French whatever the browser', () 
     await act(() => render(<Section out={out} />, box));
     const from = q('muse-pilot-from') as HTMLSelectElement;
     expect(from.value).toBe('07:10');
-    expect(from.options[from.selectedIndex].textContent).toBe('7 h 10');
+    expect(from.options[from.selectedIndex].textContent).toBe('7\u00a0h\u00a010');
   });
   it('in English, the English clock of the app (never the device\'s)', async () => {
     lang.value = 'en';

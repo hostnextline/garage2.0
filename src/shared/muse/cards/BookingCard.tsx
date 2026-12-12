@@ -18,7 +18,7 @@ import { CustomerPicker } from '../../customers/CustomerPicker';
 import { CardMap } from './CardMap';
 import { SmsLine } from './SmsLine';
 import { PlaceField } from './PlaceField';
-import { momentWords, midLine, overlaps } from './words';
+import { momentWords, midLine, overlaps, SEP, frSpaces } from './words';
 import type { CardFlow } from './useCard';
 
 export function BookingCardView(p: { flow: CardFlow }) {
@@ -94,7 +94,7 @@ export function BookingCardView(p: { flow: CardFlow }) {
       <ul class="muse-card-services" data-testid="muse-booking-services">
         {c.services.map((s, i) => (
           <li key={s.service_id || i} class="row between">
-            <span>{s.qty > 1 ? `${s.qty} × ` : ''}{s.name}</span>
+            <span>{s.qty > 1 ? `${s.qty}\u00a0× ` : ''}{frSpaces(s.name, l)}</span>
             <span class="num">{s.unit_cents == null ? t('museCards.booking.byHour') : money(s.unit_cents * s.qty, l)}</span>
           </li>
         ))}
@@ -103,7 +103,7 @@ export function BookingCardView(p: { flow: CardFlow }) {
       {/* the moment */}
       <p class="muse-card-when" style={{ margin: 0 }} data-testid="muse-booking-when">
         {/* one line with its separators (ERRATA 70: « Jeu. 17 déc. 8 h – 12 h Avec le camion + 26 min de route » ran together) */}
-        <b>{w.day}</b>{' · '}<span class="num">{w.hours}</span>{w.kind && <>{' · '}<span>{midLine(w.kind)}</span></>}{w.road && <>{' · '}<span class="muted" data-testid="muse-booking-road">{w.road}</span></>}
+        <b>{w.day}</b>{SEP}<span class="num">{w.hours}</span>{w.kind && <>{SEP}<span>{midLine(w.kind)}</span></>}{w.road && <>{SEP}<span class="muted" data-testid="muse-booking-road">{w.road}</span></>}
         {c.area && !picked && <> <span class="muted">({t('museCards.moments.near', { label: c.area.label })})</span></>}
       </p>
       <CardMap ask={c.moment.ask} area={picked ? null : c.area} day={c.moment.day} name={name} address={addressShown} noAdds />

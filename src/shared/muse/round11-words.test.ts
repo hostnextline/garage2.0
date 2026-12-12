@@ -18,7 +18,7 @@ describe('ERRATA 70: words and lines', () => {
   it('a text of today is stamped with its time only; this year without the year; another year in full', () => {
     const now = new Date();
     expect(talkStamp(now.toISOString())).not.toMatch(/\d{4}/);
-    expect(talkStamp(now.toISOString())).toMatch(/^\d{1,2} h( \d\d)?$/);
+    expect(talkStamp(now.toISOString())).toMatch(/^\d{1,2}\u00a0h(\u00a0\d\d)?$/);  // never broken (ERRATA 76)
     const sameYear = new Date(now.getFullYear(), now.getMonth() === 0 ? 1 : 0, 10, 15, 0).toISOString();
     expect(talkStamp(sameYear)).not.toMatch(new RegExp(String(now.getFullYear())));
     expect(talkStamp('2020-03-04T15:00:00Z')).toMatch(/2020/);

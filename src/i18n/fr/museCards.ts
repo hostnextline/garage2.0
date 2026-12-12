@@ -22,17 +22,17 @@ export const museCards = {
     waiting: 'En attente de ta confirmation',
     running: 'J’applique…',
     done: 'Fait ✓',
-    refused: 'Refusé : {why}',
-    changed: 'Ça a changé depuis : {what}',
+    refused: 'Refusé\u00a0: {why}',
+    changed: 'Ça a changé depuis\u00a0: {what}',
     pending: 'Déjà en cours sur ton autre appareil',
     cancelled: 'Annulé',
     replaced: 'Remplacée par une carte plus récente',
     booked: 'Ce client vient d’être réservé par une autre carte',
-    expired: 'Expirée : redemande à Muse',
+    expired: 'Expirée\u00a0: redemande à Muse',
     continued: 'Continué dans l’app',
-    shadow: 'Essai : rien n’a été fait',
-    went: 'Déjà fait avant le refus : {steps}',
-    offline: 'Pas de réseau : rien n’est parti. Réessaie quand tu as du réseau.',
+    shadow: 'Essai\u00a0: rien n’a été fait',
+    went: 'Déjà fait avant le refus\u00a0: {steps}',
+    offline: 'Pas de réseau\u00a0: rien n’est parti. Réessaie quand tu as du réseau.',
     tellMuse: 'Dis à Muse ce qu’il faut changer.'
   },
   /* les étapes d’une confirmation, quand un refus arrive au milieu (§8.2.4) */
@@ -45,14 +45,14 @@ export const museCards = {
     day: 'des textos de la journée'
   },
   taint: {
-    read: 'Proposé après lecture d’un message de client ou d’une note d’un autre : vérifie bien.',
+    read: 'Proposé après lecture d’un message de client ou d’une note d’un autre\u00a0: vérifie bien.',
     chat: 'Proposé à partir d’un message du client'
   },
   /* la carte (§8.3) */
   map: {
     full: 'Plein écran',
-    noAccess: 'Carte : pas d’accès',
-    ownTruck: 'Carte : seulement ton camion',
+    noAccess: 'Carte\u00a0: pas d’accès',
+    ownTruck: 'Carte\u00a0: seulement ton camion',
     before: 'Avant',
     after: 'Après',
     area: '{label} (environ)',
@@ -66,13 +66,13 @@ export const museCards = {
     withTruck: 'Avec le camion',
     hours: '{from} – {to}',
     flex: 'Dans la journée',
-    road: '+ {d} de route',
+    road: '+\u00a0{d} de route',
     unmeasured: 'Route pas encore mesurée',
     near: 'près de {label}',
     exactLater: 'l’heure exacte avec l’adresse',
     see: 'Voir sur la carte',
     more: 'Voir plus ({n})',
-    taken: 'Ce moment n’est plus libre. Les autres places de ce jour-là :',
+    taken: 'Ce moment n’est plus libre. Les autres places de ce jour-là\u00a0:',
     none: 'Aucune place libre à proposer.'
   },
   /* la réservation (§7.5, §21.2) */
@@ -88,20 +88,20 @@ export const museCards = {
     carIs: 'Véhicule du client\u00a0: {car}',
     noCar: 'Pas de voiture choisie',
     byHour: 'à l’heure',
-    total: 'Total : {total} + tx',
-    totalByHour: 'Total : selon les heures',
+    total: 'Total\u00a0: {total} + tx',
+    totalByHour: 'Total\u00a0: selon les heures',
     others: 'Autres moments',
     text: '{name} recevra le texto de confirmation.',
-    noText: 'Pas de texto : {why}',
+    noText: 'Pas de texto\u00a0: {why}',
     place: 'Adresse du rendez-vous',
-    placeNeeded: 'Choisis l’adresse : l’heure exacte vient avec elle, puis « Réserver ».',
-    dupe: 'Déjà au dossier : {name}',
+    placeNeeded: 'Choisis l’adresse\u00a0: l’heure exacte vient avec elle, puis «\u00a0Réserver\u00a0».',
+    dupe: 'Déjà au dossier\u00a0: {name}',
     useDupe: 'Utiliser ce client',
-    whoFor: 'Pour qui ?',
-    orNew: 'Ou un nouveau client :',
-    pickCar: 'Quelle voiture ?',
-    problemIs: 'Problème : {text}',
-    notesIs: 'Notes : {text}'
+    whoFor: 'Pour qui\u202f?',
+    orNew: 'Ou un nouveau client\u00a0:',
+    pickCar: 'Quelle voiture\u202f?',
+    problemIs: 'Problème\u00a0: {text}',
+    notesIs: 'Notes\u00a0: {text}'
   },
   /* pourquoi le texto de confirmation ne partira pas (le code du serveur) */
   noTextWhy: {
@@ -117,7 +117,7 @@ export const museCards = {
     sentText: 'Texto envoyé ✓',
     already: 'Le texto avait déjà été envoyé',
     nothing_new: 'Rien de nouveau à lui dire',
-    no_phone: 'Pas de cellulaire au dossier : pas de texto',
+    no_phone: 'Pas de cellulaire au dossier\u00a0: pas de texto',
     quiet: 'Le client ne veut pas de textos',
     by_hand: 'Texto à envoyer à la main',
     show: 'Voir le texto',
@@ -138,27 +138,27 @@ export const museCards = {
     arrival: '{before} → {after}',
     late: 'en retard de {d}',
     over: '{truck} finit {d} après ses heures',
-    unmeasured: 'heure : trajets pas encore mesurés',
-    stale: 'La journée a changé depuis : redemande à Muse.'
+    unmeasured: 'heure\u00a0: trajets pas encore mesurés',
+    stale: 'La journée a changé depuis\u00a0: redemande à Muse.'
   },
   who: {
-    title: 'Ce numéro est à plusieurs clients : c’est qui ?'
+    title: 'Ce numéro est à plusieurs clients\u00a0: c’est qui\u202f?'
   },
   setting: {
     follows: 'Ce qui suit'
   },
   request: {
-    title: 'Demande de changement : {title}',
+    title: 'Demande de changement\u00a0: {title}',
     send: 'Envoyer au développeur',
     words: 'Tes mots',
     summary: 'Le résumé de Muse',
     editSummary: 'Changer le résumé',
     shots: { one: '{n} capture d’écran', other: '{n} captures d’écran' },
     note: 'Note ajoutée à la demande',
-    screen: 'Écran : {screen}'
+    screen: 'Écran\u00a0: {screen}'
   },
   stop: {
-    title: '{name} a écrit STOP. Mettre ce client sans textos ?'
+    title: '{name} a écrit STOP. Mettre ce client sans textos\u202f?'
   },
   show: {
     call: 'Appeler',
@@ -170,7 +170,7 @@ export const museCards = {
   },
   /* « Modifier » d’une réservation de Muse : l’écran Réserver rempli (§8.4) */
   bookFill: {
-    failed: 'Muse n’a pas retrouvé ce rendez-vous à réserver : remplis la réservation ici.'
+    failed: 'Muse n’a pas retrouvé ce rendez-vous à réserver\u00a0: remplis la réservation ici.'
   },
   /* « Réservé par » (§9) */
   booked: {

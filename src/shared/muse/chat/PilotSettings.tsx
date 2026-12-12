@@ -8,6 +8,7 @@
    src/shared (rank 9) so that Réglages (features/settings) may mount it (errata 2 named src/features/muse/pilot: the
    layers refuse a feature importing another). Owner: E7. */
 import { t, lang } from '../../../lib/i18n';
+import { unbroken } from '../cards/words';
 import { clock } from '../../../lib/dates';
 import { settings, activeServices } from '../../../data/select';
 import type { MuseSettings } from '../../../data/types';
@@ -32,7 +33,7 @@ export function autoOf(m: MuseSettings | undefined): Auto {
   return { ...DEFAULTS, ...a, hours: { ...DEFAULTS.hours, ...(a.hours ?? {}) }, caps: { ...DEFAULTS.caps, ...(a.caps ?? {}) } };
 }
 /** « 08:00 » in the app's words (« 8 h »); a time not typed in full stays as it is */
-const hourWords = (hhmm: string, l: string): string => { const m = /^(\d{2}):(\d{2})$/.exec(hhmm); return m ? clock(Number(m[1]) * 60 + Number(m[2]), l) : hhmm; };
+const hourWords = (hhmm: string, l: string): string => { const m = /^(\d{2}):(\d{2})$/.exec(hhmm); return m ? unbroken(clock(Number(m[1]) * 60 + Number(m[2]), l)) : hhmm; };
 /** the quarter hours of a day as stored (« 08:15 »), and the one stored when it is off them (an old row keeps its own) */
 export function quarterHours(keep: string): string[] {
   const all = Array.from({ length: 96 }, (_, i) => `${String(Math.floor(i / 4)).padStart(2, '0')}:${String((i % 4) * 15).padStart(2, '0')}`);

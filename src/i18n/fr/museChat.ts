@@ -3,29 +3,29 @@
 export const museChat = {
   preparing: 'Muse prépare une réponse…',
   propose: 'Proposer une réponse',
-  written: 'Écrit par Muse : relis avant d’envoyer',
+  written: 'Écrit par Muse\u00a0: relis avant d’envoyer',
   again: 'Refaire',
   ignore: 'Ignorer',
   seeCard: 'Voir la carte ↓',
   openCard: 'Voir la carte de réservation',
   openPlaces: 'Voir les places possibles',
   cardTitle: 'La carte de Muse',
-  replaced: 'Réponse remplacée : le client a écrit depuis',
+  replaced: 'Réponse remplacée\u00a0: le client a écrit depuis',
   pilotAnswers: 'Muse (auto) répond…',
-  pilotMaybe: 'Muse (auto) vient peut-être de répondre à ce client. Envoyer quand même ?',
-  flagAsk: 'Muse a signalé : {flag}. Envoyer quand même ?',
+  pilotMaybe: 'Muse (auto) vient peut-être de répondre à ce client. Envoyer quand même\u202f?',
+  flagAsk: 'Muse a signalé\u00a0: {flag}. Envoyer quand même\u202f?',
   sendAnyway: 'Envoyer quand même',
-  error: 'Muse ne peut pas préparer de réponse : {why}',
+  error: 'Muse ne peut pas préparer de réponse\u00a0: {why}',
   retry: 'Réessayer',
-  stopInfo: 'Le client a écrit STOP : pas de réponse.',
+  stopInfo: 'Le client a écrit STOP\u00a0: pas de réponse.',
   /* ce que le client demande, que seule une personne fait (§21.2) */
   asks: {
-    move: 'Le client demande de changer son rendez-vous du {day} :',
-    cancel: 'Le client demande d’annuler son rendez-vous du {day} :',
+    move: 'Le client demande de changer son rendez-vous du {day}\u00a0:',
+    cancel: 'Le client demande d’annuler son rendez-vous du {day}\u00a0:',
     open: 'Ouvrir'
   },
   pause: 'Pause Muse pour ce client',
-  paused: 'Muse (auto) laisse ce client tranquille pendant 12 h.',
+  paused: 'Muse (auto) laisse ce client tranquille pendant 12\u00a0h.',
   /* les signalements du contrôle des mots (§21.3), en rouge */
   flag: {
     url: 'un lien ({words})',
@@ -42,7 +42,7 @@ export const museChat = {
   /* « Questions de l’équipe » → « Pilote automatique » (§21.5) */
   log: {
     title: 'Pilote automatique',
-    mode: { off: 'Le pilote est éteint.', shadow: { one: 'En essai depuis {n} jour (une semaine conseillée) : rien ne part.', other: 'En essai depuis {n} jours (une semaine conseillée) : rien ne part.' }, on: 'Le pilote répond en vrai.' },
+    mode: { off: 'Le pilote est éteint.', shadow: { one: 'En essai depuis {n} jour (une semaine conseillée)\u00a0: rien ne part.', other: 'En essai depuis {n} jours (une semaine conseillée)\u00a0: rien ne part.' }, on: 'Le pilote répond en vrai.' },
     stop: 'Arrêter le pilote',
     stopped: 'Le pilote est éteint.',
     onlyTrial: 'Essai seulement',
@@ -53,18 +53,18 @@ export const museChat = {
     running: 'En cours…',
     noName: 'Numéro sans fiche',
     more: 'Plus ancien',
-    said: 'Ses mots :',
-    sent: 'Envoyé :',
-    would: 'Aurait envoyé :',
-    kept: 'Gardé (rien n’est parti) :'
+    said: 'Ses mots\u00a0:',
+    sent: 'Envoyé\u00a0:',
+    would: 'Aurait envoyé\u00a0:',
+    kept: 'Gardé (rien n’est parti)\u00a0:'
   },
   /* les 16 issues d’un passage du pilote (§21.5, errata 11 et 15) */
   outcome: {
     replied: 'Répondu',
     booked: 'Réservé',
-    handoff: 'Laissé à toi : {why}',
-    shadow: 'Essai : aurait répondu',
-    shadowBook: 'Essai : aurait réservé',
+    handoff: 'Laissé à toi\u00a0: {why}',
+    shadow: 'Essai\u00a0: aurait répondu',
+    shadowBook: 'Essai\u00a0: aurait réservé',
     quiet: 'Hors heures',
     capped: 'Plafond',
     budget: 'Budget du pilote atteint',
@@ -75,8 +75,8 @@ export const museChat = {
     unknown_number: 'Numéro sans fiche',
     sms_off: 'Ne veut pas de textos',
     busy: 'Déjà en cours',
-    error: 'Problème : {why}',
-    second_read: 'Bloqué à la relecture : {why}'
+    error: 'Problème\u00a0: {why}',
+    second_read: 'Bloqué à la relecture\u00a0: {why}'
   },
   /* pourquoi (la raison d’une issue) */
   why: {
@@ -118,9 +118,9 @@ export const museChat = {
     help: 'Muse répond seul aux textos des clients, comme quelqu’un du bureau. Commence par «\u00a0Essai\u00a0»\u00a0: Muse écrit ce qu’il AURAIT envoyé, rien ne part. Tout est dans «\u00a0Questions de l’équipe\u00a0» → «\u00a0Pilote automatique\u00a0».',
     mode: 'Mode',
     modes: { off: 'Éteint', shadow: 'Essai', on: 'En vrai' },
-    modeHelp: { off: 'Muse ne répond pas seul.', shadow: 'Essai : Muse écrit ce qu’il AURAIT envoyé, rien ne part.', on: 'Muse répond et réserve seul, selon les règles ci-dessous.' },
+    modeHelp: { off: 'Muse ne répond pas seul.', shadow: 'Essai\u00a0: Muse écrit ce qu’il AURAIT envoyé, rien ne part.', on: 'Muse répond et réserve seul, selon les règles ci-dessous.' },
     trialDays: { one: 'En essai depuis {n} jour (une semaine conseillée).', other: 'En essai depuis {n} jours (une semaine conseillée).' },
-    early: { one: 'Seulement {n} jour d’essai sur 7 conseillés. Passer en vrai quand même ?', other: 'Seulement {n} jours d’essai sur 7 conseillés. Passer en vrai quand même ?' },
+    early: { one: 'Seulement {n} jour d’essai sur 7 conseillés. Passer en vrai quand même\u202f?', other: 'Seulement {n} jours d’essai sur 7 conseillés. Passer en vrai quand même\u202f?' },
     earlyOk: 'Passer en vrai',
     hours: 'Seulement de {from} à {to}',
     from: 'De',

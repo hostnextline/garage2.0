@@ -109,7 +109,7 @@ describe('a computer narrower than 1 680 px (fix2 B, §3.3): a screen Muse opens
     await wait(); await wait();
     expect(museOpen.value).toBe(false);
     expect(html().contains('muse-docked')).toBe(false);
-    expect(q('muse-opened')?.textContent).toContain('Muse a ouvert : mardi 15 décembre');
+    expect(q('muse-opened')?.textContent).toContain('Muse a ouvert\u00a0: mardi 15 décembre');
     expect(inFlow()).toBe(true);
     expect(q('muse-bubble')).not.toBeNull();
     await act(async () => { q('muse-reopen')!.click(); });
@@ -166,7 +166,7 @@ describe('under 1 280 px of window (errata 14): the panel opens OVER the page as
     await wait(); await wait();
     expect(museOpen.value).toBe(false);
     expect(html().contains('muse-over')).toBe(false);
-    expect(q('muse-opened')?.textContent).toContain('Muse a ouvert : mardi 15 décembre');
+    expect(q('muse-opened')?.textContent).toContain('Muse a ouvert\u00a0: mardi 15 décembre');
     expect(inFlow()).toBe(true);
     await act(async () => { await new Promise((r) => setTimeout(r, 1600)); navigate('/customers'); });
     await wait();
@@ -198,7 +198,7 @@ describe('a phone: the full-screen sheet', () => {
     await wait(); await wait();
     expect(museOpen.value).toBe(false);
     expect(html().contains('muse-sheet')).toBe(false);
-    expect(q('muse-opened')?.textContent).toContain('Muse a ouvert : mardi 15 décembre');
+    expect(q('muse-opened')?.textContent).toContain('Muse a ouvert\u00a0: mardi 15 décembre');
     expect(inFlow()).toBe(true);
     await act(async () => { q('muse-reopen')!.click(); });
     await wait();

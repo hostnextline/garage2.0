@@ -152,7 +152,33 @@ const SPEECH = `(() => {
   window.SpeechSynthesisUtterance = function (text) { this.text = text; this.lang = 'fr-CA'; };
 })();`;
 
+/* ---------- French typography (ERRATA 76: verify11's W6 reader, made a test over every Muse screen) ---------- */
+/** every text node shown inside the roots matched by `sel`: the typography faults a French reader sees — a plain
+    (breakable) space before a unit, after a sign, before « ? ! ; : », inside « », a straight apostrophe, today's date with
+    its year. Left out: what a person or the model wrote (the box, the answer, the question, the messages), the map's
+    tiles, a car's year. `{ faults, texts }`: `texts` proves the roots were there */
+const typo = (page, sel) => page.evaluate((sel) => {
+  const out = []; const texts = [];
+  for (const root of document.querySelectorAll(sel)) {
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n;
+    while ((n = w.nextNode())) {
+      const el = n.parentElement;
+      if (!el || el.closest('textarea, input, select, [data-testid="text-window-input"], .leaflet-container, .muse-md, .muse-q, .conv-msg > p, .muse-card-quote, [data-testid="muse-card-words"]')) continue;
+      if (el.closest('[aria-hidden="true"]') || !el.getClientRects().length) continue;
+      const s = n.textContent; if (!s.trim()) continue; texts.push(s.trim());
+      const add = (why, m) => out.push(`${why}: « ${s.trim().slice(Math.max(0, m.index - 18), m.index + 22)} »`);
+      for (const m of s.matchAll(/\d (min|h|\$|km|%)(?![\p{L}])/gu)) add('plain space before a unit', m);
+      for (const m of s.matchAll(/(^|\s)[+−] \d/g)) add('plain space after a sign', m);
+      for (const m of s.matchAll(/[\p{L}\d»)] ([?!;:])/gu)) add(`plain space before « ${m[1]} »`, m);
+      for (const m of s.matchAll(/« | »/g)) add('plain space inside « »', m);
+      for (const m of s.matchAll(/[\p{L}]'[\p{L}]/gu)) add('straight apostrophe', m);
+      for (const m of s.matchAll(/\b\d{1,2} [\p{L}]+\.? 20\d\d\b/gu)) add('a date with its year', m);
+    }
+  }
+  return { faults: [...new Set(out)], texts };
+}, sel);
+
 module.exports = {
   x, h, assert, PHONE, COMPUTER, openM, onFail, endStep, turns, calmMuse, metaLog, ghlTexts, toolsOf, museSet, museOn,
-  openPanel, ask, lastAnswer, cardOf, stateOf, museQuestion, museActions, bigPng, jpegSize, picturesOf
+  openPanel, ask, lastAnswer, cardOf, stateOf, museQuestion, museActions, bigPng, jpegSize, picturesOf, typo
 };

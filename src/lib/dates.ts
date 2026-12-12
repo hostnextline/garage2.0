@@ -191,8 +191,10 @@ export function talkStamp(iso: string | null | undefined, lang = 'fr'): string {
   if (!iso) return '';
   const p = garageParts(new Date(iso));
   if (!p) return '';
-  if (p.day === today()) return clock(p.minute, lang);
-  if (p.day.slice(0, 4) === today().slice(0, 4)) return `${write(p.day, lang, { day: 'numeric', month: 'short' })}, ${clock(p.minute, lang)}`;
+  // a time never breaks (ERRATA 76: « 5 h » then « 25 »)
+  const at = clock(p.minute, lang).replace(/ /g, '\u00a0');
+  if (p.day === today()) return at;
+  if (p.day.slice(0, 4) === today().slice(0, 4)) return `${write(p.day, lang, { day: 'numeric', month: 'short' })}, ${at}`;
   return stamp(iso, lang);
 }
 

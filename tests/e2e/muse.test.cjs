@@ -581,3 +581,96 @@ step('15. ERRATA 62: ✨ never covers a control or a pill — 18 screens × 5 sc
   assert.deepEqual(found, [], `controls under ✨:\n${found.join('\n')}`);
   assert.deepEqual([...outside], [], 'on a phone ✨ is in the top bar on every screen');
 });
+
+step('16. ERRATA 76: French typography on every Muse screen (verify11\'s W6 reader) — the panel, the move, places, booking and setting cards, the ⋯ menu, « Pilote automatique », « Demandes de changement », the conversation window and its card sheet; a phone and a computer', async () => {
+  const seen = [];
+  const check = async (page, sel, what, min = 1) => {
+    const r = await M.typo(page, sel);
+    assert.ok(r.texts.length >= min, `${what}: the screen is there (${sel}): ${JSON.stringify(r.texts.slice(0, 5))}`);
+    seen.push(`${what}: ${r.texts.length} texts`);
+    assert.deepEqual(r.faults, [], `${what}:\n${r.faults.join('\n')}`);
+  };
+  h.sql(`update public.staff set prefs = prefs || '{"texts": true}' where id = '${who.owner.id}'`);
+  const hook = h.sql(`insert into public.secrets (key, value) values ('call_hook', 'hook-e2e-muse-typo') on conflict (key) do update set value = excluded.value returning value`);
+  for (const dev of [PHONE, COMPUTER]) {
+    const name = dev === PHONE ? 'phone' : 'computer';
+    const o = await as('owner', dev);
+    await M.openPanel(o.page);
+    await check(o.page, '[data-testid="muse-panel"]', `${name} panel (empty)`);
+    // a move that makes Chloé late
+    await M.turns({ tools: [{ name: 'propose_move', arguments: { job_id: J.Jean, day: TOMORROW, at: 900 } }] }, { text: 'Voici.' });
+    await M.ask(o.page, 'déplace Jean à demain 15 h');
+    await M.cardOf(o.page, 'action').waitFor({ timeout: 20000 });
+    await check(o.page, '[data-testid="muse-cv"][data-card="action"]', `${name} move card`, 5);
+    // places, then a tap: the booking card
+    await M.turns({ tools: [{ name: 'suggest_moments', arguments: { customer_id: C.Marc, services: [{ service_id: SVC_OIL, qty: 1 }], from: THURSDAY, days: 1, day: THURSDAY } }] }, { text: 'Voici les places.' });
+    await M.ask(o.page, 'trouve une place jeudi pour Marc');
+    const places = M.cardOf(o.page, 'moments');
+    await places.waitFor({ timeout: 20000 });
+    await check(o.page, '[data-testid="muse-cv"][data-card="moments"]', `${name} places card`, 3);
+    await places.locator('.muse-moment-pick').first().click();
+    await M.cardOf(o.page, 'booking').waitFor({ timeout: 20000 });
+    await check(o.page, '[data-testid="muse-cv"][data-card="booking"]', `${name} booking card`, 8);
+    // a setting card (Hassan is the admin)
+    await M.turns({ tools: [{ name: 'propose_setting', arguments: { part: 'services', service_id: SVC_OIL, price_cents: 9499 } }] }, { text: 'Voici.' });
+    await M.ask(o.page, 'mets le changement d’huile à 94,99 $');
+    await M.cardOf(o.page, 'setting').waitFor({ timeout: 20000 });
+    await check(o.page, '[data-testid="muse-cv"][data-card="setting"]', `${name} setting card`, 3);
+    // the ⋯ menu, then « Demandes de changement » (none yet: its empty words)
+    await o.page.getByTestId('muse-more').click();
+    await o.page.getByTestId('muse-menu-requests').waitFor({ timeout: 10000 });
+    await check(o.page, '[role="menu"]', `${name} ⋯ menu`, 3);
+    await o.page.getByTestId('muse-menu-requests').click();
+    await o.page.getByText('Ce que tu as demandé au développeur avec Muse.', { exact: false }).first().waitFor({ timeout: 15000 });
+    await check(o.page, '[data-testid="muse-panel"]', `${name} « Demandes de changement » (empty)`, 2);
+    // Réglages → Muse: « Pilote automatique » (the admin)
+    await o.page.goto(h.APP + '#/settings/muse');
+    await o.page.getByTestId('muse-pilot-settings').waitFor({ timeout: 20000 });
+    await check(o.page, '[data-testid="muse-pilot-settings"]', `${name} « Pilote automatique »`, 10);
+    const options = await o.page.getByTestId('muse-pilot-from').locator('option').allInnerTexts();
+    assert.ok(options.length >= 96 && options.every((v) => !/ /.test(v)), `the hour lists never break: ${JSON.stringify(options.slice(0, 6))}`);
+    x.noErrors(o.page);
+    await h.closeAll();
+  }
+  // a customer texts: the window, Muse's draft, its booking card in the sheet (a phone and a computer)
+  const oil = h.sql(`select id from public.services where active and deleted_at is null and price_cents is not null order by sort, name_fr limit 1`);
+  const ref = `s${h.sql(`select n from (select id, row_number() over (order by sort, name_fr) n from public.services where active and deleted_at is null and (not is_promo or promo_until is null or promo_until >= public.local_today())) s where id = '${oil}'`)}`;
+  const marc = h.sql(`select phone from public.customers where id = '${C.Marc}'`);
+  for (const dev of [PHONE, COMPUTER]) {
+    const name = dev === PHONE ? 'phone' : 'computer';
+    const o = await as('owner', dev);
+    await o.page.getByTestId('app').waitFor({ timeout: 20000 });
+    await x.clearMock();
+    await M.turns({ tools: [{ name: 'moments', arguments: { services: [ref], day: THURSDAY } }] }, { tools: [{ name: 'propose_booking', arguments: { offer: 1 } }] },
+      { text: 'Bonjour Marc, nous avons de la place jeudi avec le camion.' });
+    const digits = marc.replace(/\D/g, '').slice(-10);
+    await fetch('http://127.0.0.1:8021/ghl/_reply', { method: 'POST', headers: { authorization: 'Bearer pit-x', 'content-type': 'application/json' }, body: JSON.stringify({ contactId: `ct_1${digits}`, body: `Bonjour, une vidange jeudi ? (${name})` }) });
+    await fetch(`${h.API}/functions/v1/ring?k=${hook}&t=sms`, { method: 'POST', headers: { apikey: h.K.anon, 'content-type': 'application/json' }, body: JSON.stringify({ full_name: 'Marc Roy', phone: `+1${digits}`, message: { body: `Bonjour, une vidange jeudi ? (${name})` } }) });
+    const peek = o.page.locator('[data-testid="text-peek"], [data-testid="text-head"]').first();
+    const win = o.page.getByTestId('text-window');
+    await Promise.race([win.waitFor({ timeout: 30000 }), peek.waitFor({ timeout: 30000 })]);
+    if (!(await win.isVisible().catch(() => false))) await peek.click();
+    await win.getByTestId('muse-reply-open-card').waitFor({ timeout: 30000 });
+    await check(o.page, '[data-testid="text-window"]', `${name} conversation window`, 4);
+    await win.getByTestId('muse-reply-open-card').click();
+    const sheet = o.page.getByTestId('muse-reply-card-sheet');
+    await sheet.locator('[data-testid="muse-cv"][data-card="booking"]').waitFor({ timeout: 20000 });
+    await check(o.page, '[data-testid="muse-reply-card-sheet"]', `${name} « La carte de Muse »`, 8);
+    // the moment line never starts a line with « · » (ERRATA 76: the phone's sheet broke « … avec le camion / · + 26 min »)
+    const starts = await sheet.getByTestId('muse-booking-when').evaluate((p) => {
+      const r = document.createRange(); const bad = [];
+      const w = document.createTreeWalker(p, NodeFilter.SHOW_TEXT); let n;
+      while ((n = w.nextNode())) {
+        const i = n.textContent.indexOf('·'); if (i < 0) continue;
+        r.setStart(n, i); r.setEnd(n, i + 1); const dot = r.getBoundingClientRect();
+        r.setStart(p, 0); r.setEnd(n, i); const before = [...r.getClientRects()].filter((x) => x.width > 0).pop();
+        if (before && dot.top > before.top + before.height / 2) bad.push(n.textContent);
+      }
+      return bad;
+    });
+    assert.deepEqual(starts, [], `« · » starts a line on the ${name}`);
+    x.noErrors(o.page);
+    await h.closeAll();
+  }
+  console.log('MUSE-16', seen.join(' | '));
+});

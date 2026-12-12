@@ -15,7 +15,7 @@ import type { CardMoment, MomentsCard as MomentsCardT } from '../cardTypes';
 import { isEnded } from './state';
 import { CardShell, StateLine, TaintLine } from './parts';
 import { previewAsk, mapAccess } from './CardMap';
-import { momentWords, distinctMoments, midLine } from './words';
+import { momentWords, distinctMoments, midLine, SEP } from './words';
 import type { CardFlow } from './useCard';
 
 export function MomentsCardView(p: { flow: CardFlow }) {
@@ -44,10 +44,12 @@ export function MomentsCardView(p: { flow: CardFlow }) {
           return (
             <li key={m.n} class="muse-moment">
               <button type="button" class="muse-moment-pick" disabled={!open || f.local.busy} onClick={() => f.pick(m.n)} data-testid={`muse-moment-${m.n}`}>
-                <b class="muse-moment-day">{w.day}</b>
-                <span class="muse-moment-hours num">{w.hours}</span>
-                {w.kind && <span class="muse-moment-kind">{midLine(w.kind)}</span>}
-                {w.road && <span class="muse-moment-road" data-testid="muse-moment-road">{w.road}</span>}
+                {/* the booking card's moment line, with its « · » (ERRATA 76) */}
+                <span class="muse-moment-line">
+                  <b class="muse-moment-day">{w.day}</b>{SEP}<span class="muse-moment-hours num">{w.hours}</span>
+                  {w.kind && <>{SEP}<span class="muse-moment-kind">{midLine(w.kind)}</span></>}
+                  {w.road && <>{SEP}<span class="muse-moment-road" data-testid="muse-moment-road">{w.road}</span></>}
+                </span>
                 {w.best && <Pill tone="ok">{t('museCards.moments.best')}</Pill>}
               </button>
               {maps && (m.ask || area) && (

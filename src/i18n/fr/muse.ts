@@ -10,28 +10,28 @@ export const muse = {
   back: 'Revenir à ma conversation',
   voiceOn: 'Lire les réponses à voix haute',
   voiceOff: 'Ne plus lire les réponses à voix haute',
-  dictLang: 'Langue de la dictée : {lang}',
+  dictLang: 'Langue de la dictée\u00a0: {lang}',
   dictFr: 'Français',
   dictEn: 'English',
   team: 'Questions de l’équipe',
   requests: 'Demandes de changement',
 
   // le premier écran (§3.2)
-  lead: 'Demande-moi n’importe quoi sur le garage : l’agenda, un client, une auto, une facture… Je peux aussi réserver, déplacer, texter : tu confirmes toujours avant.',
+  lead: 'Demande-moi n’importe quoi sur le garage\u00a0: l’agenda, un client, une auto, une facture… Je peux aussi réserver, déplacer, texter\u00a0: tu confirmes toujours avant.',
   start: {
-    office1: 'Qu’est-ce qui est important aujourd’hui ?',
+    office1: 'Qu’est-ce qui est important aujourd’hui\u202f?',
     office2: 'Trouve-moi une place jeudi pour un changement d’huile à Laval',
-    office3: 'Qui me doit de l’argent ?',
-    meca1: 'Ma journée : dans quel ordre ?',
-    meca2: 'Check engine P0420 sur une Civic 2012 : par où commencer ?',
-    meca3: 'Quel est le prochain arrêt ?',
+    office3: 'Qui me doit de l’argent\u202f?',
+    meca1: 'Ma journée\u00a0: dans quel ordre\u202f?',
+    meca2: 'Check engine P0420 sur une Civic 2012\u00a0: par où commencer\u202f?',
+    meca3: 'Quel est le prochain arrêt\u202f?',
     tres1: 'Les factures pas payées',
     tres2: 'Les dépenses de ce mois',
     tres3: 'La TPS et la TVQ à remettre'
   },
   privacy: 'Muse ne voit pas les numéros de téléphone ni les adresses des clients. Les photos ne sont pas gardées.',
-  private: 'Ta conversation est privée : personne d’autre de l’équipe ne la voit. Le propriétaire peut relire les questions posées à Muse et les actions faites avec Muse.',
-  offline: 'Pas de réseau : Muse répond seulement en ligne.',
+  private: 'Ta conversation est privée\u00a0: personne d’autre de l’équipe ne la voit. Le propriétaire peut relire les questions posées à Muse et les actions faites avec Muse.',
+  offline: 'Pas de réseau\u00a0: Muse répond seulement en ligne.',
   off: 'Muse est éteint pour l’équipe (Réglages → Muse).',
 
   // la boîte du bas
@@ -48,7 +48,7 @@ export const muse = {
   micDenied: 'Autorise le micro pour cette app (Réglages de Safari, ou le cadenas à côté de l’adresse).',
   sendIn: 'Envoi dans {n} s',
   cancelSend: 'Annuler',
-  keys: 'Entrée envoie, Maj+Entrée : nouvelle ligne, Échap ferme.',
+  keys: 'Entrée envoie, Maj+Entrée\u00a0: nouvelle ligne, Échap ferme.',
 
   // pendant et après une réponse (§3.5)
   thinking: 'Je réfléchis…',
@@ -57,7 +57,7 @@ export const muse = {
   running: 'Muse finit sa réponse…',
   stopped: '(arrêté)',
   lost: 'Réponse coupée (réseau).',
-  cut: 'Réponse coupée : c’était trop long. Pose une question plus précise.',
+  cut: 'Réponse coupée\u00a0: c’était trop long. Pose une question plus précise.',
   filter: 'Muse ne peut pas répondre à ça.',
   read: 'Lire',
   copy: 'Copier',
@@ -65,9 +65,9 @@ export const muse = {
   copyFail: 'Sélectionne le texte pour le copier.',
   retry: 'Réessayer',
   fault: {
-    keyOwner: 'Meta refuse la clé de Muse : remets la clé MUSE_KEY dans Supabase (Edge Functions → Secrets).',
-    billingOwner: 'Le compte Meta n’a plus de crédit : ajoute du crédit sur dev.meta.ai.',
-    budgetOwner: 'Budget du mois atteint ({n} $ US). Tu peux le monter dans Réglages → Muse.',
+    keyOwner: 'Meta refuse la clé de Muse\u00a0: remets la clé MUSE_KEY dans Supabase (Edge Functions → Secrets).',
+    billingOwner: 'Le compte Meta n’a plus de crédit\u00a0: ajoute du crédit sur dev.meta.ai.',
+    budgetOwner: 'Budget du mois atteint ({n}\u00a0$ US). Tu peux le monter dans Réglages → Muse.',
     busyIn: 'Muse est occupé. Réessaie dans {n} s.',
     busyMine: 'Tu as posé beaucoup de questions cette heure-ci. Réessaie vers {heure}.',
     busyAll: 'Muse a reçu beaucoup de questions cette heure-ci. Réessaie un peu plus tard.',
@@ -76,7 +76,7 @@ export const muse = {
   },
 
   // un téléphone : Muse a ouvert un écran, la feuille s’est rangée
-  opened: 'Muse a ouvert : {words}',
+  opened: 'Muse a ouvert\u00a0: {words}',
   folded: 'Ta conversation avec Muse t’attend.',
   backToMuse: 'Revenir à Muse',
   hideBanner: 'Cacher ce message',
