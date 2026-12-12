@@ -283,8 +283,13 @@ parc »); a lower-case « est » after a name is the direction
   (`booked`), a coming one of the same car (or none named) is said on the card with no « Réserver » (`has_job`), another
   named car still books; two cards of one answer are alternatives (`sibling`); the same rule for a cancel's undo, a
   walk-in and a job put in another customer's name; maps (controls are no-go boxes, stops never touch, the route starts at
-  the drawn badge; the phone's tile hair not fixed); card words; Réglages → Muse words; hover / focus marks; the 320 px « ? »
-  (steps 16–18). Not done: « Muse voit les adresses » (phase 2,
+  the drawn badge; the phone's tile hair not fixed then: fixed in round 14); card words; Réglages → Muse words; hover / focus marks; the 320 px « ? »
+  (steps 16–18). Round 14 (ERRATA 84–89, docs/ARCHITECTURE.md « Round 14 »): a card booked after it is never drawn
+  live (`withJobs` reloads on `after`, the app's `asSeen`); one number with two files counts as one customer
+  (`muse_book_seen`, `muse_number_lock`); « Modifier » → the booking screen says the coming appointment above « Réserver »;
+  ONE booking button (not offered: why, then « Réserver quand même » alone), a half-day in window mode is its first
+  window; greyed cards' headings; the move map's tether the route's width; the phone's tile hair FIXED (tiles placed
+  with a 2D translate); Muse's answer text with the cards' typography. Not done: « Muse voit les adresses » (phase 2,
   not shown in Réglages). Details: docs/ARCHITECTURE.md, section « Muse »; tests: `tests/{db,api}/muse*.test.mjs`,
   `tests/e2e/muse.test.cjs` (« Tests » above).
 - « Modifier le rendez-vous » (Part 24 nonies, `20261110000200_job_customer.sql`; `src/features/jobs/JobEdit.tsx`): a « Modifier »

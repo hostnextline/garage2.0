@@ -1024,7 +1024,7 @@ carte »); only two DIFFERENT named cars both book (round 12's « same answer »
 `bookedNow`). Tests: API `muse-cards` (verify12's V12-7b, V12-14, V12-10b copied as written plus their asserted outcome; the
 hunt), `muse-pilot` « ERRATA 78 », DB `muse` (the jobs rule; the last instant with two real connections), unit
 `cards-round13.test.tsx`, e2e step 18 of `muse.test.cjs` (verify12's W12b). (80) the maps: the map's controls (+ / −, the
-credit) are no-go boxes for the labels (`placeLabel(…, { noGo })`); NOT fixed: the hair across the phone's « Sur la
+credit) are no-go boxes for the labels (`placeLabel(…, { noGo })`); NOT fixed in round 13 (fixed in round 14, below): the hair across the phone's « Sur la
 carte » (a full row where NOTHING is drawn — not the tiles nor the map's own background: a seam of the layer the map sits
 in, at ×3; moving the tiles' pane to whole pixels, tiles one pixel larger and additive tiles were each measured and none
 kept, fix13.md); on a small map (not
@@ -1038,6 +1038,46 @@ spaces; e2e step 16 reads the whole page. (83) an icon button's hover look only 
 (hover: hover)`: a phone kept it after a tap) and none on a menu's button just closed (`quiet`, `data-quiet`); focus
 rings stay the keyboard's (`:focus-visible`), a text field keeps its focus style; the page title's « ? » is glued to its
 last word (`.page-help`), the title a size smaller under 360 px (e2e step 17).
+
+Round 14 (ERRATA 84–89, after verify13 and the fifth shoot `muse/pictures/final5/`; before / after pictures
+`muse/reports/fix14-proofs/compare.html`). (84 a) a live « Réserver » is never drawn for a card the server would refuse:
+`withJobs` reloads the row whenever `muse_book_check` says a job came after the card (`seen.after`), whoever ended it —
+two reads at the same instant: the first one's UPDATE ends the row, the second finds nothing to update and now answers
+the row as the first left it (verify13's V13-10: 12 / 12 rounds answered `proposed`); and the app draws any booking card
+still `proposed` / `draft` whose `appointment.after` is true as ended `booked` (`asSeen`, `src/shared/muse/cards/state.ts`,
+in `useCard` and the red « 1 »). (84 b) one phone number, two customer files: `muse_book_seen` reads the jobs of every
+file with the card's file's `phone_digits` (the last 10 digits, the app's normalization; a deleted file does not count);
+on another file of the number « the same car » is its own row of the same make and model (and year, and VIN, when both
+have one); `muse_claim` and `muse_book_guard` take the number's lock after the file's (`muse_number_lock(customer)`,
+service role only; the order a person's job insert takes them), so a Muse booking of file A and the app's booking of file
+B go one after the other (`muse_coming_job`, the walk-in / undo / other-customer rule, still reads the one file it is
+given). (85, the lead's default) the booking screen opened by « Modifier » of a Muse card (`#/book?muse=`) says the
+customer's coming appointment right above « Réserver » in the card's words (`book-coming`, amber when it is the same car
+or none named, grey with the car's words for another car; `src/features/booking/coming.ts` reads the card's rule from the
+phone's copy of the jobs); the app's own booking screen is unchanged. (86) a booking card has ONE booking button: the
+moment still offered → « Réserver »; not offered → `offered_why` (`full`: no row of the planner for that moment; `far`:
+every row of it far, « Garde-route »; `kind`: rows, not with the vehicle asked) said in one amber sentence « Ce moment
+n’est plus offert : … » (`muse-booking-gone`) above « Réserver quand même » alone (owner / office: the server's `force`
+choice), or « Réserver » alone (a conversation's card never forces). A half-day with no hours (`moment {day, block: 'pm'}`)
+while « Plages d’arrivée » is on (`halfDay`): the planner's first window that STARTS in that block's hours, booked at the
+window the card showed (`bookedMoment`: book_job refuses a block key in window mode); none → the block's own hours,
+not offered, with why; blocks mode unchanged. (87) a card blocked by a coming appointment has no state words (`StateLine
+words={null}`; the empty line takes no room, `.muse-card-state:empty`); a greyed card's heading says how it ended (`titleOf`: « Carte remplacée », « Client déjà réservé »,
+« Réservation annulée », « Carte expirée », « Réservation refusée »). (88) the move map's tether is the route leaving the
+badge: the line's width (`--tw`) and its colour as the route shows it over its casing (`--tp`, `color-mix`, solid), a round
+cap centred on the route's own round start, its light casing stopping before the join; the hair across the phone's « Sur
+la carte » is FIXED: it was the seam between two rows of tiles, each tile on its own composited layer (Leaflet's
+`translate3d`); `flatTile` places each tile with a 2D `translate()` on `tileloadstart` (TomTom's and OpenStreetMap's
+layers; the tile container and the map pane keep theirs) — measured with the flat-tile detector, 2 064 pixels → 0, light
+and dark, every other map 0 (the sheet's top on a whole device pixel, the map's box, no blur: measured, no effect). (89)
+Muse's answer text on screen gets the cards' typography (`screenWords`: a number never leaves its word; in French
+`frSpaces` before « : ; ? ! » and inside « »), in `markdown.tsx` (every text but code; the team's log too) and on Muse's
+lines of the conversation window (the flagged words, the error) and the appointment's sentence of a booking card (and of
+the booking screen opened by « Modifier »: « (2017 Toyota Corolla) » never breaks after the year) — display only: the answer kept and the text sent stay as
+written; the change requests' panel title is « Mes demandes ». Tests: API `muse-cards` (verify13's V13-8 and V13-10 as
+written plus their asserted outcome; « ERRATA 86 »), DB `muse` (the duplicate file; its last instant with two real
+connections), unit `cards-round14.test.tsx`, `booking/muse.test.tsx`, `shared/map/tether-round14.test.ts`,
+`features/muse/round14-words.test.tsx`.
 
 ## Server reference (read the migrations for the exact rules)
 
