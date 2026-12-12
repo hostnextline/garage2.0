@@ -173,14 +173,16 @@ describe('ERRATA 48: fix8\'s plausible forms and G1, « at » in P2, the price a
 });
 
 describe('ERRATA 49: landmarks are not streets (verify8\'s rue8.out: « [rue] » on a word that is no street)', () => {
-  it('under a marker of (c), a LOWERCASE word of the 50 000-word vocabulary after an article is no mention (« near the park », « across from the marina », « en arrière de l\'école »)', () => {
+  it('under a marker of (c), a LOWERCASE word of the 50 000-word vocabulary after an (English) article is no mention (« near the park », « across from the marina »); the French places were never one (« en arrière de l\'école »)', () => {
     for (const s of ['I live in NDG near the park', 'the blue house across from the marina, 301', 'stationné en arrière de l\'école', 'on est proche du parc', 'we are behind the church',
       'near the city hall', 'en face de la pharmacie']) {
       expect(scrubText(s), s).not.toContain(R);
     }
   });
   it('decision (fix9, for the lead): with no article, a lower-case word of the vocabulary after a marker or a strong lead stays a street — net 2 would be blind to it (fix6\'s « I live on cartier, 12 »)', () => {
-    for (const [s, out] of [['I live on cartier, 12', `I live on ${R}, 12`], ['sur cartier, 12', `sur ${R}, 12`], ['near city hall', `near ${R} hall`], ['Adresse principale', `Adresse ${R}`]] as const) {
+    for (const [s, out] of [['I live on cartier, 12', `I live on ${R}, 12`], ['sur cartier, 12', `sur ${R}, 12`], ['near city hall', `near ${R} hall`], ['Adresse principale', `Adresse ${R}`],
+      // (a French « de la / du / des » is the street's own particle too: Rue de la Montagne)
+      ['sur de la montagne, 12', `sur de la ${R}, 12`], ['près de la montagne, 12', `près de la ${R}, 12`]] as const) {
       expect(scrubText(s), s).toBe(out);
     }
   });

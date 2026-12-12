@@ -1461,11 +1461,13 @@ const LANDMARKS: readonly string[][] = ['jean coutu', 'couche tard', 'tim horton
   'esso', 'ultramar', 'clsc', 'depanneur'].map((l) => l.split(' '));
 /** a landmark of the list starts at token k (its words joined by spaces, dashes or apostrophes) */
 const landmarkAt = (x: Text, k: number): boolean => LANDMARKS.some((l) => l.every((w, i) => x.T[k + i]?.w === w && (i === 0 || /^[ \t'’-]+$/.test(raw(x, k + i - 1)))));
-/** the articles between a marker and a common noun (« near THE park », « en arrière DE L'école », « près DU parc ») */
-const ARTICLES = set('the a an le la les l un une du des au aux');
+/** the articles between a marker and a common noun (« near THE park », « across from THE marina »): English only — the French
+    ones after « près de / en face de / à côté de » (« du », « de la », « de l' », « des ») are the street names' own particles
+    too (« sur de la montagne, 12 » is Rue de la Montagne); the French places are `PLACE_WORDS` (« l'école », « le parc ») */
+const ARTICLES = set('the a an');
 /** ERRATA 49: after the marker at token k, a name in lower case that is ONE word of the 50 000-word vocabulary (`FRENCH`,
-    `ENGLISH`) with an article before it (« near the park », « across from the marina », « en arrière de l'école ») and no
-    street on file is a landmark, no mention. Decision (fix9, for the lead): the article is required — a bare lower-case
+    `ENGLISH`) with an article before it (« near the park », « across from the marina ») and no street on file is a landmark,
+    no mention. Decision (fix9, for the lead): the article is required — a bare lower-case
     name after a marker stays a street (« I live on cartier, 12 », fix6's own form, would leak by both nets: 3 439 of the
     region's 11 082 one-word names are French words of the list, and (f) never reads a lower-case French word). A
     deny-list name keeps its own rule (`surBare`) */
