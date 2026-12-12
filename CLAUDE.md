@@ -206,7 +206,8 @@ end $do$;
   fixes two misrecorded versions in live's `schema_migrations` (to run by hand, dry run first).
 - ✨ Muse (Part 31, `20261210000100_muse.sql`; function `muse`; `src/features/muse/`, `src/shared/muse/`; NOT on live, above;
   replaces 🤖 Hermes of Part 24 octies, removed: its function, screens and words; its table `hermes_questions` goes with
-  `20261210000200_sans_hermes.sql`, last step of the release): a round button ✨ at the bottom right for everyone whose role
+  `20261210000200_sans_hermes.sql`, last step of the release): a round button ✨ (a computer: bottom right; a phone: at the right
+end of the top bar, round 11) for everyone whose role
   has Muse on (Réglages → « Muse », owner; off at release), never while « Voir l'app comme… ». Muse answers on the server
   (Meta's Muse Spark, Chat Completions streamed; `MUSE_KEY` and the others are function secrets, never in `secrets`, the app or
   a log) AS the person who asks, with exactly their rights: every read through the person's token, the same RPCs and
@@ -265,7 +266,11 @@ parc »); a lower-case « est » after a name is the direction
   photographer's pictures; docs/ARCHITECTURE.md « Round 10 »): readable glass (`glass-read`) on Muse's panel, the conversation
   window, the menu and the bars; ONE drive time on a booking card; a late move's ONE « Confirmer »; « Places possibles » 4 then
   « Voir plus »; the settings card in the screens' words; a lane for ✨ on a computer; the phone's conversation window (whole
-  lines, its card full height); the maps' words never past the edge nor over a number, the moved stop on its route. Not done: « Muse voit les adresses » (phase 2,
+  lines, its card full height); the maps' words never past the edge nor over a number, the moved stop on its route. Round 11
+  (ERRATA 62–71, docs/ARCHITECTURE.md « Round 11 »): ✨ in the phone's top bar; the waiting booking card read by the next
+  draft; the booking's rows told after its text; the server's own names whole to Meta; the reading glass 99 % / 16 px and on
+  the app's sheets; the computer's conversation window 380 × 620 with its card in a sheet; the pilot's hours in French; the
+  maps' labels never on each other; the cards' words and lines; (g) takes ERRATA 49's landmarks. Not done: « Muse voit les adresses » (phase 2,
   not shown in Réglages). Details: docs/ARCHITECTURE.md, section « Muse »; tests: `tests/{db,api}/muse*.test.mjs`,
   `tests/e2e/muse.test.cjs` (« Tests » above).
 - « Modifier le rendez-vous » (Part 24 nonies, `20261110000200_job_customer.sql`; `src/features/jobs/JobEdit.tsx`): a « Modifier »

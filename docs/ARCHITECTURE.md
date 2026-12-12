@@ -846,7 +846,9 @@ requests and screenshots), `muse_leases` (one at a time), `muse_areas` (an area'
 (guarded: only an owner changes it; `admin_staff` and `chat.bot_staff` only by direct SQL; the pilot's first switch-on
 is stored « Essai »), `ops_backup_runs.source` (nightly vs by hand). Backed up: the four first tables.
 
-**The app.** `src/features/muse/`: `host.tsx` (the ✨ button bottom right, its dot and red number; `<html>` classes
+**The app.** `src/features/muse/`: `host.tsx` (the ✨ button — a computer: bottom right in its lane; a phone: at the right end of
+the top bar, ERRATA 62, drawn into the bar's slot `museSlot` of services/bubbles.ts as a root of its own —, its dot and red
+number; `<html>` classes
 `has-muse`, `muse-docked` (a computer of 1 280 px of window and more, panel open — the DOCK RULE, errata 14: `dockWide` of
 `platform/media.ts` —: the « Texto entrant » window sits left of it and the page makes room beside the panel, so nothing
 of the screen is under it), `muse-push` (≥ 1 680 px: the screen keeps its whole computer layout; narrower, `#main` is a
@@ -907,6 +909,34 @@ other marker, else hidden (`placeLabel`, MapView `arrangeLabels` after each draw
 the theme's colour (`--new-stop`, `--new-stop-ink`), and the exact move card's map draws the moved stop ON its route with its
 number from the server's order (`orderRow` in tools/act/move.ts: move_preview's stops after the move as a window-mode row);
 (61) the landmark phrase in (g) (above).
+
+Round 11 (ERRATA 62–71, after verify10 and the second shoot `muse/pictures/final2/`; before / after pictures
+`muse/reports/fix11-proofs/compare.html`): (62) on a phone ✨ is in the top bar (its right end, 44 px, same icon, label, dot
+and count), never floating over a screen: `TopBar`'s slot `museSlot`, filled by Muse's host; the phone's screens give no
+room to a floating button any more; the « Texto entrant » heads take its corner; the e2e step 15 of `muse.test.cjs` is
+verify10's scan (18 screens × 5 scroll positions, phone and two computers: 0 control under ✨); (63) a drafts' row that
+became the booking card and still WAITS (`proposed`) is read by the next draft (`lastMoments`, chat_booking only): no false
+« jour pas offert », and the card comes back with that draft; `propose_booking` on it answers `one_booking`; (64) the
+booking's `text` step reads the job again after `notify` (told_* written) and returns it in `rows`, so the phone's copy and
+the home screen agree with « Texto de confirmation envoyé ✓ »; (65) the names the server glues into a card's title and
+warnings are kept in its preview (`said`) and reach Meta whole (above); the late line starts with the name; (66) the
+reading glass is 99 % with a 16 px blur (Chromium left a band of a wider blur sharp, where a big title read behind the
+words), and the app's `Sheet` takes it; (67) the computer's small conversation window is 380 × 620 and its booking / places
+card opens in the sheet as on the phone; every app sheet opens left of the docked (or over) panel (`.sheet-back`
+padding-right); (68) the autopilot's hours are two lists of quarter hours in the app's words (`HourSelect`: « 8 h », never a
+native time input); (69) `placeLabel` takes the labels already placed as obstacles and prefers a side that crosses no route
+line (`crossesSeg`), `nudgeOff` moves a start's badge off a stop it covers, the labels are arranged again on resize and
+450 ms after a drawing, the day map has its strip (`route-lists-stops`), the map's background is the land's colour (the
+headless pictures still show a hair between two tiles at a fractional zoom: not closed); (70) the cards' words: the moment
+line « Jeu. 17 déc. · 8 h – 12 h · avec le camion · + 26 min de route » (`unbroken`, `midLine`), « Véhicule du client : … »,
+full stops, the other moments under « Autres moments » and never overlapping the chosen one (`overlaps`), « Voir plus » a
+real button, the moved stop named as the strip names stops (the first name), a row of buttons shares the row, a text of
+today stamped without the year (`talkStamp`), the pilot's signature with typographic apostrophes (the migration's default
+too: Muse is not on live), room in the autopilot's settings, the phone's tab labels on two lines when they must (never
+cut), no-break spaces in « Écran : … » and the guillemets of the Requests intro and the pilot's help, the setting cards'
+values in words (`said(v, lang, path)`: blocks « 8 h – 12 h », the detour « 30 % », « Élevé », day names, « Note au
+dossier », « 4,5 »), the lint takes « environ 45 minutes » (a length) as no number to flag; (71) (g)'s landmark phrase also
+takes ERRATA 49's list and « parc X » (above).
 
 ## Server reference (read the migrations for the exact rules)
 
