@@ -9,7 +9,7 @@ import { settings } from '../../../_shared/db.ts';
 import { fail, refusalOf } from '../../../_shared/http.ts';
 import { clock, type Lang } from '../../../_shared/texts.ts';
 import type { Tool } from '../registry.ts';
-import type { CardAsk, CardList, CardWarning, OrderCard } from '../../cards.ts';
+import type { CardAsk, CardList, CardRow, CardWarning, OrderCard } from '../../cards.ts';
 import { baseOf, defineKind, propose, type KindDef, type Proposal } from '../../actions.ts';
 import { blocksOf, hoursOf, shortDay, type Blocks } from '../book/moments.ts';
 import { actionCard, amber, gateFor, line, red, rpcStep, type Shown } from './common.ts';
@@ -69,6 +69,20 @@ async function stopNames(me: Caller, ids: string[]): Promise<Map<string, string>
   if (error) throw error;
   return new Map(((data ?? []) as Row[]).map((j) => [String(j.id), `#${j.number} ${nameOf(j.customers)}`.trim()]));
 }
+/** the exact move's place in its route after the move, as a planner's row (window mode: `block` 'day'): the moved stop's
+    vehicle that day, its other stops in their new order and the moved one as « new » (src/domain/moment/serverPlace.ts
+    NEW_IN_ROUTE), its rank; null when move_preview did not place it (ERRATA 60: the card's map put it beside the route,
+    with no number) */
+export function orderRow(stops: readonly Row[], jobId: string, day: string): CardRow | null {
+  const moved = stops.find((t) => t.id === jobId);
+  const truck = typeof moved?.truck_id === 'string' ? moved.truck_id : null;
+  if (!moved || !truck || typeof moved.order_after !== 'number') return null;
+  const route = stops.filter((t) => String(t.day).slice(0, 10) === day && t.truck_id === truck && typeof t.order_after === 'number')
+    .sort((x, y) => Number(x.order_after) - Number(y.order_after)).map((t) => (t.id === jobId ? 'new' : String(t.id)));
+  const rank = route.indexOf('new') + 1;
+  return rank > 0 ? { block: 'day', truck, rank, route, stops: route.length - 1 } : null;
+}
+
 /** a refusal's details as the move gives them (arrive_late: the earliest minute) */
 function earliestOf(e: unknown): number | null {
   const raw = (e as { details?: unknown } | null)?.details;
@@ -90,6 +104,8 @@ async function movePreview(a: MoveArgs, x: { me: Caller; lang: Lang }): Promise<
   const who = nameOf(j.customers);
   const warnings: CardWarning[] = [];
   let late: string[] = [], over = 0, earliest: number | null = null, refused: string | null = null, eta: number | null = null;
+  // the exact move's order after the move (ERRATA 60): the map draws the moved stop ON its route with its number
+  let row: CardRow | null = null, onTruck: string | null = null;
   if (a.at != null) {
     try {
       const { data, error } = await x.me.db.rpc('move_preview', { p_job: a.job_id, p_day: a.day, p_truck: a.truck_id, p_at: a.at });
@@ -102,6 +118,8 @@ async function movePreview(a: MoveArgs, x: { me: Caller; lang: Lang }): Promise<
       if (over) warnings.push(amber(x.lang === 'en' ? `The day goes ${over} min past the vehicle’s hours` : `La journée dépasse les heures du véhicule de ${over} min`));
       eta = Number(stops.find((t) => t.id === a.job_id)?.eta_after ?? a.at);
       if (typeof r.refused === 'string') refused = r.refused;
+      row = orderRow(stops, a.job_id, a.day);
+      onTruck = row?.truck ?? null;
     } catch (e) {
       const code = refusalOf(e);
       if (!code) throw e;
@@ -135,7 +153,7 @@ async function movePreview(a: MoveArgs, x: { me: Caller; lang: Lang }): Promise<
     lines: [line(x.lang === 'en' ? `Appointment #${j.number}` : `Rendez-vous #${j.number}`, whenWords(before, blocks, x.lang), after)],
     warnings, block, before, late, over, earliest, refused,
     ask: typeof lat === 'number' && typeof lng === 'number'
-      ? { day: a.day, block, truckId: a.truck_id ?? j.truck_id ?? null, lat, lng, when: after, eta, exact: a.at != null, exclude: a.job_id }
+      ? { day: a.day, block, truckId: onTruck ?? a.truck_id ?? j.truck_id ?? null, lat, lng, when: after, eta, exact: a.at != null, exclude: a.job_id, ...(row ? { row } : {}) }
       : null,
     choices: [...(late.length ? [{ choice: 'late_ok' }] : []), ...(earliest != null ? [{ choice: 'earliest', at: earliest }] : [])]
   };

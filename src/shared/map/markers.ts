@@ -17,7 +17,37 @@ export interface MapMarker {
 export interface MapLine { points: [number, number][]; color?: string | null; dashed?: boolean; weight?: number; opacity?: number }
 
 export const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
-export const safeColor = (c: string | null | undefined, fallback: string) => (c && /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\)|hsla?\([\d\s.,%deg]+\)|[a-z]{3,20})$/i.test(c.trim()) ? c.trim() : fallback);
+export const safeColor = (c: string | null | undefined, fallback: string) => (c && /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\)|hsla?\([\d\s.,%deg]+\)|[a-z]{3,20}|var\(--[a-z][a-z0-9-]{0,30}\))$/i.test(c.trim()) ? c.trim() : fallback);
+/** the new / moved stop's colour is the theme's (`--new-stop`: dark in a light theme, light in a dark one, ERRATA 60): its
+    number takes the theme's ink for it */
+const inkOf = (c: string) => (c === 'var(--new-stop)' ? ';--ci:var(--new-stop-ink)' : '');
+
+/* ———— where a marker's words go (ERRATA 60): never past the map's edge, never over another marker ———— */
+export interface Box { left: number; top: number; right: number; bottom: number }
+export type LabelSide = 'right' | 'left' | 'below' | 'above';
+const GAP = 6, EDGE = 2;
+/** the box the label would take on that side of the marker's own box */
+export function labelBox(at: Box, size: { w: number; h: number }, side: LabelSide): Box {
+  const cx = (at.left + at.right) / 2, cy = (at.top + at.bottom) / 2;
+  if (side === 'right') return { left: at.right + GAP, right: at.right + GAP + size.w, top: cy - size.h / 2, bottom: cy + size.h / 2 };
+  if (side === 'left') return { left: at.left - GAP - size.w, right: at.left - GAP, top: cy - size.h / 2, bottom: cy + size.h / 2 };
+  if (side === 'below') return { left: cx - size.w / 2, right: cx + size.w / 2, top: at.bottom + GAP, bottom: at.bottom + GAP + size.h };
+  return { left: cx - size.w / 2, right: cx + size.w / 2, top: at.top - GAP - size.h, bottom: at.top - GAP };
+}
+const inside = (b: Box, map: Box) => b.left >= map.left + EDGE && b.right <= map.right - EDGE && b.top >= map.top + EDGE && b.bottom <= map.bottom - EDGE;
+const hits = (a: Box, b: Box) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+/** the side of a marker's label: its usual side first (the start: below; a stop: right), then the others, the first one
+    inside the map and over no other marker; null: none (the label is not shown: the strip under the map names the stop).
+    A map with no size yet (not laid out): the usual side */
+export function placeLabel(at: Box, size: { w: number; h: number }, map: Box, others: readonly Box[], kind: 'home' | 'stop' = 'stop'): LabelSide | null {
+  const order: LabelSide[] = kind === 'home' ? ['below', 'above', 'right', 'left'] : ['right', 'left', 'below', 'above'];
+  if (map.right - map.left <= 0 || map.bottom - map.top <= 0) return order[0];
+  for (const side of order) {
+    const b = labelBox(at, size, side);
+    if (inside(b, map) && !others.some((o) => hits(b, o))) return side;
+  }
+  return null;
+}
 const CHECK = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 /** a marker's icon: its size, its anchor and its HTML (classes of mapview.css) */
@@ -43,7 +73,7 @@ export function iconSpec(m: MapMarker): IconSpec {
   }
   const n = m.number == null || m.number === '' ? '' : String(m.number);
   return { size: [34, 34], anchor: [17, 17],
-    html: `<span data-mk="${esc(m.id)}" class="${cls}" style="--c:${safeColor(m.color, '#5D6B78')}"><span class="mv-num${n.length > 2 ? ' is-long' : ''}">${m.done ? CHECK : esc(n)}</span>${labelHtml(m)}</span>` };
+    html: `<span data-mk="${esc(m.id)}" class="${cls}" style="--c:${safeColor(m.color, '#5D6B78')}${inkOf(safeColor(m.color, ''))}"><span class="mv-num${n.length > 2 ? ' is-long' : ''}">${m.done ? CHECK : esc(n)}</span>${labelHtml(m)}</span>` };
 }
 
 /** above or below the others: the people on top, a faded marker at the bottom, the chosen stop high */

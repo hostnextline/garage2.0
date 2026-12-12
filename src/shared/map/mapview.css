@@ -22,7 +22,7 @@
 .mv-mk.is-dim { opacity: 0.32; filter: grayscale(0.5); }
 
 /* a stop: a numbered disc in its truck's colour; a check when done */
-.mv-num { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--c); color: #fff;
+.mv-num { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--c); color: var(--ci, #fff);
   font-weight: 620; font-stretch: 108%; font-size: 15px; line-height: 1; font-variant-numeric: tabular-nums;
   box-shadow: 0 0 0 3px var(--solid), 0 5px 12px -5px rgba(0, 0, 0, 0.6); transition: transform var(--dur) var(--ease); }
 .mv-num.is-long { font-size: 13px; }
@@ -54,6 +54,12 @@
 .mv-label b { font-weight: 600; }
 .mv-label small { font-size: 13px; color: var(--ink-2); font-weight: 470; }
 .mv-home .mv-label { left: 50%; top: calc(100% + 6px); transform: translateX(-50%); }
+/* the side the map chose for the words (MapView arrangeLabels, ERRATA 60): never past the edge, never over a number */
+.mv-label[data-side='right'] { left: calc(100% + 6px); right: auto; top: 50%; bottom: auto; transform: translateY(-50%); }
+.mv-label[data-side='left'] { left: auto; right: calc(100% + 6px); top: 50%; bottom: auto; transform: translateY(-50%); }
+.mv-label[data-side='below'] { left: 50%; right: auto; top: calc(100% + 6px); bottom: auto; transform: translateX(-50%); }
+.mv-label[data-side='above'] { left: 50%; right: auto; top: auto; bottom: calc(100% + 6px); transform: translateX(-50%); }
+.mv-label[data-side='none'] { visibility: hidden; }
 .mv-mk.is-dim .mv-label { display: none; }
 
 /* before the map is ready, or when it can't load */

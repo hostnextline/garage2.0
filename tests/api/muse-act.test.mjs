@@ -236,6 +236,16 @@ test('an exact move (windows on): someone made late → the card names him and o
     assert.deepEqual(card.choices.map((c) => c.choice), ['late_ok'], 'the preview offers « Déplacer quand même »');
     assert.ok(card.warnings.some((w) => w.level === 'amber' && /ExactB Muse sera en retard de \d+ min/.test(w.words)), JSON.stringify(card.warnings));
     assert.deepEqual(await at(ids.C), before.C, 'nothing moved by the proposal');
+    // ERRATA 60: the card's map puts the moved stop ON its route with its number — the server's order after the move
+    // (move_preview's stops), the moved one as « new », never the day as it was with a pin beside it
+    const row = card.ask?.row;
+    assert.ok(row, `the card's map has the server's order: ${JSON.stringify(card.ask)}`);
+    assert.deepEqual([row.block, row.truck], ['day', truck1]);
+    assert.equal(card.ask.truckId, truck1);
+    assert.ok(row.route.includes('new') && !row.route.includes(ids.C), JSON.stringify(row.route));
+    assert.equal(row.route.indexOf('new') + 1, row.rank, 'its number is its place in the route');
+    assert.deepEqual(row.route.filter((x) => x !== 'new').map((x) => names[x]).sort(), ['A', 'B', 'D'], 'the other stops of that day and vehicle');
+    assert.equal(row.stops, row.route.length - 1);
     const plain = await confirm(card.id, owner.jwt);
     assert.equal(plain.http, 409, 'a plain « Confirmer » never makes B late');
     assert.equal(plain.code, 'late_changed', JSON.stringify(plain));

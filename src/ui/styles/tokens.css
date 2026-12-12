@@ -59,6 +59,8 @@
   /* the glass of a surface that carries words OVER the page (Muse's panel, the conversation window, the menu, the bars):
      the same pane, a denser tint, so the page's text never shows through behind its words (ERRATA 56) */
   --glass-read: rgba(250, 251, 252, 0.92);
+  /* the new / moved stop on a map and its chip (ERRATA 60): dark on a light map, light on a dark one */
+  --new-stop: #111827; --new-stop-ink: #FFFFFF;
   --glass-edge: rgba(255, 255, 255, 0.62);
   /* the lit top edge, the shaded bottom edge, the shine across the pane */
   --glass-hi: rgba(255, 255, 255, 0.95);
@@ -97,6 +99,7 @@
   --glass: rgba(18, 20, 24, 0.46);
   --glass-strong: rgba(22, 24, 29, 0.74);
   --glass-read: rgba(22, 24, 29, 0.92);
+  --new-stop: #F2F3F5; --new-stop-ink: #111827;
   --glass-edge: rgba(255, 255, 255, 0.09);
   --glass-hi: rgba(255, 255, 255, 0.15);
   --glass-lo: rgba(0, 0, 0, 0.45);
@@ -137,6 +140,7 @@
 }
 /* ===== Noir et or ===== */
 [data-theme='or'] {
+  --new-stop: #F2F3F5; --new-stop-ink: #111827;
   color-scheme: dark;
   --bg: #050505;
   --bg-glow-1: rgba(201, 164, 92, 0.24); --bg-glow-2: rgba(255, 236, 196, 0.06); --bg-glow-3: rgba(201, 164, 92, 0.10);
@@ -152,6 +156,7 @@
 }
 /* ===== Émeraude ===== */
 [data-theme='emeraude'] {
+  --new-stop: #F2F3F5; --new-stop-ink: #111827;
   color-scheme: dark;
   --bg: #03110D;
   --bg-glow-1: rgba(32, 160, 120, 0.26); --bg-glow-2: rgba(212, 175, 99, 0.10); --bg-glow-3: rgba(32, 160, 120, 0.10);
@@ -167,6 +172,7 @@
 }
 /* ===== Saphir ===== */
 [data-theme='saphir'] {
+  --new-stop: #F2F3F5; --new-stop-ink: #111827;
   color-scheme: dark;
   --bg: #020814;
   --bg-glow-1: rgba(46, 110, 220, 0.30); --bg-glow-2: rgba(196, 200, 205, 0.10); --bg-glow-3: rgba(46, 110, 220, 0.12);
@@ -181,6 +187,7 @@
 }
 /* ===== Bordeaux ===== */
 [data-theme='bordeaux'] {
+  --new-stop: #F2F3F5; --new-stop-ink: #111827;
   color-scheme: dark;
   --bg: #0E0306;
   --bg-glow-1: rgba(160, 24, 52, 0.34); --bg-glow-2: rgba(212, 175, 99, 0.08); --bg-glow-3: rgba(160, 24, 52, 0.12);

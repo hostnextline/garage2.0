@@ -23,7 +23,7 @@ import { assemble, UNPLACED_COLOR, type TruckRoute } from '../map/assemble';
 import { useRoads, roadOf, roadTotal, roadAdded } from '../map/useRoads';
 import { roadNote } from './roadNote';
 import { staffName, activeTrucks, roadsOn, truckLabel } from '../../data/select';
-import { addsFromRow, dayFromRow, rowOfTruck } from '../../domain/moment/serverPlace';
+import { addsFromRow, dayFromRow, rowOfTruck, saysOrder } from '../../domain/moment/serverPlace';
 import { placeNewStop, placeOn, fmtKm, NEW_STOP, NEW_STOP_COLOR, type Spot } from './preview';
 import { dayOf } from './deviceDay';
 import { popPlace, POP, type Rect } from './place';
@@ -55,7 +55,9 @@ function useRouteDay(a: PreviewAsk, when = false) {
   const exact = !!a.exact && a.eta != null;
   const placed = useMemo(() => {
     const d = dayOf(a.day, a.exclude);
-    if (exact) return placeOn(d, { ...a, row: null });
+    // the exact move: its place in the route only when the server said it (a Muse move card: move_preview's order, ERRATA
+    // 60 — the moved stop on its route with its number); the app's own exact move keeps the pin without a number
+    if (exact) return placeOn(d, saysOrder(a.row) ? a : { ...a, row: null });
     if (on) return placeOn(d, a);
     const p = placeNewStop(d, a);
     return { before: p.before, after: p.after, truckId: p.truckId, rank: null };
@@ -158,7 +160,7 @@ export function RoutePreview(p: { ask: PreviewAsk; onClose?: () => void; onPick?
         {!alone ? (
           <ul class="bp-preview-facts" data-testid="route-preview-facts">
             {stop && <li><b>{stop}</b></li>}
-            {dayLine && <li data-testid="route-preview-day">{dayLine}</li>}
+            {dayLine && !p.noAdds && <li data-testid="route-preview-day">{dayLine}</li>}
             {adds && !p.noAdds && <li data-testid="route-preview-extra">{adds}</li>}
           </ul>
         ) : <Banner kind="info">{t('booking.preview.noTruck')}</Banner>}

@@ -176,6 +176,24 @@ describe('ERRATA 57 c: « Places possibles » — at most 4 places that do not o
   });
 });
 
+describe('ERRATA 60: on the move card the moved stop sits on its route, with its number (the server\'s order)', () => {
+  const EXACT = { day: '2026-12-17', block: 'pm', truckId: 'T1', lat: 45.5, lng: -73.62, when: 'jeu. 17 déc. · 15 h', eta: 900, exact: true, exclude: null };
+  it('with the server\'s order: numbered, and the route goes through it', async () => {
+    await show(move({ ask: { ...EXACT, row: { block: 'day', truck: 'T1', rank: 2, route: ['J1', 'new'], stops: 1 } } }));
+    const last = (seen.maps as { markers: { id: string; number?: unknown; lat: number; lng: number }[]; lines: { points: [number, number][] }[] }[]).at(-1)!;
+    const fresh = last.markers.find((m) => m.id === 'new-stop')!;
+    expect(fresh.number).toBe(2);
+    expect(last.markers.find((m) => m.id === 'J1')!.number).toBe(1);
+    expect(last.lines.some((l) => l.points.some(([la, ln]) => la === 45.5 && ln === -73.62)), 'a leg of the route ends at it').toBe(true);
+    expect(q('route-inline-stops')!.textContent).toContain('2Jean T.');
+  });
+  it('without it (the app\'s own exact move): as before, a pin without a number', async () => {
+    await show(move({ ask: { ...EXACT, row: null } }));
+    const last = (seen.maps as { markers: { id: string; number?: unknown }[] }[]).at(-1)!;
+    expect(last.markers.find((m) => m.id === 'new-stop')!.number).toBe('');
+  });
+});
+
 describe('ERRATA 57 d, g: « Ce qui suit » right under its title; « 0 jour »', () => {
   it('the list of what follows has no margin of its own (no empty gap)', async () => {
     const s: SettingCard = { type: 'setting', id: ID, kind: 'setting', status: 'proposed', expires_at: LATER, target: {}, tainted: null, choices: [], changed: null, refused: null, steps: [], done: null,

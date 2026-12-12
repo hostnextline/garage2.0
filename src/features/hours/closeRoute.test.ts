@@ -40,7 +40,7 @@ describe('while the server is asked or does not answer', () => {
     expect(order(dayAsItIs(day, ['x3']))).toEqual(['1:a1', '2:b2']);
     const pins = movedPins(day, ['x3', 'nowhere']);
     expect(pins).toHaveLength(1);
-    expect(pins[0]).toMatchObject({ id: 'x3', kind: 'job', number: null, color: '#111827', lat: 45.5, lng: -73.69 });
+    expect(pins[0]).toMatchObject({ id: 'x3', kind: 'job', number: null, color: 'var(--new-stop)', lat: 45.5, lng: -73.69 });   // the theme's new-stop colour (ERRATA 60)
   });
   it('a moved appointment without a position has no pin', () => {
     const a: TeamMapAnswer = { ...day, jobs: [{ ...J('x3', 'car', 1, 0, 0), lat: null, lng: null }] };

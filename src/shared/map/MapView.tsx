@@ -17,7 +17,7 @@
    fitPadding, controls (zoom buttons), label (for screen readers), onBackgroundClick, refit. */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type * as Leaflet from 'leaflet';
-import { iconSpec, zIndexOf, drawable, markerSig, markerChange, sameLine, samePoints, safeColor, shouldFit, type MapMarker, type MapLine, type MarkerSig } from './markers';
+import { iconSpec, zIndexOf, drawable, markerSig, markerChange, sameLine, samePoints, safeColor, shouldFit, placeLabel, type MapMarker, type MapLine, type MarkerSig } from './markers';
 import { TOMTOM_KEY } from '../../lib/config';
 import { tomtomTiles, tileWatch, checkTile, OSM_ATTRIBUTION } from '../../lib/tomtom';
 import './mapview.css';
@@ -118,6 +118,24 @@ const divIcon = (L: LeafletNS, m: MapMarker) => { const s = iconSpec(m); return 
 const casingStyle = (l: MapLine): Leaflet.PolylineOptions => ({ className: 'mv-casing', weight: (l.weight ?? 4) + 4, opacity: Math.min(1, (l.opacity ?? 0.9) + 0.05), interactive: false, lineCap: 'round', lineJoin: 'round' });
 const strokeStyle = (l: MapLine): Leaflet.PolylineOptions => ({ color: safeColor(l.color, '#5D6B78'), weight: l.weight ?? 4, opacity: l.opacity ?? 0.9, dashArray: l.dashed ? '2 10' : undefined, interactive: false, lineCap: 'round', lineJoin: 'round', className: l.dashed ? 'mv-line is-dashed' : 'mv-line' });
 
+/** each marker's words on the side where they fit inside the map and cover no other marker's number, badge or pin (none:
+    hidden; ERRATA 60: « Nouveau rendez-v… » and « Centrale » were cut at the edge, « Jean Tremblay » covered two numbers).
+    Measured on the screen after every drawing, zoom and move; a map not laid out yet keeps the usual sides */
+function arrangeLabels(box: HTMLElement | null) {
+  if (!box) return;
+  const map = box.getBoundingClientRect();
+  const mks = [...box.querySelectorAll<HTMLElement>('.mv-mk')];
+  const icons = mks.map((mk) => (mk.querySelector('.mv-num, .mv-badge, .mv-pin, .mv-dot') as HTMLElement | null)?.getBoundingClientRect() ?? null);
+  mks.forEach((mk, i) => {
+    const label = mk.querySelector<HTMLElement>(':scope > .mv-label');
+    const own = icons[i];
+    if (!label || !own) return;
+    const others = icons.filter((b, k) => k !== i && !!b && b.width > 0) as DOMRect[];
+    const side = placeLabel(own, { w: label.offsetWidth, h: label.offsetHeight }, map, others, mk.classList.contains('mv-home') ? 'home' : 'stop');
+    label.dataset.side = side ?? 'none';
+  });
+}
+
 export function MapView(p: MapViewProps) {
   const box = useRef<HTMLDivElement>(null);
   const st = useRef<State | null>(null);
@@ -147,6 +165,7 @@ export function MapView(p: MapViewProps) {
       addTiles(L, map, TOMTOM_KEY);
       map.setView(MONTREAL, 11);
       map.on('click', () => latest.current.onBackgroundClick?.());
+      map.on('zoomend moveend', () => arrangeLabels(box.current));
       const layer = L.layerGroup().addTo(map);
       st.current = { L, map, layer, zoom: null, markers: new Map(), lines: [], ids: '', focus: '', fitKey: '', fitted: false, touched: false };
       // the person put a finger (or the mouse, or the wheel) on the map: from now on their view is theirs
@@ -210,6 +229,9 @@ export function MapView(p: MapViewProps) {
     if (s.fitted && fitKey !== s.fitKey) s.touched = false;   // « Recentrer », another day: the view is the app's again
     if (shouldFit({ fitted: s.fitted, idsChanged: ids !== s.ids, focusChanged, refit: p.refit || 'markers', touched: s.touched })) fit(s, !s.fitted);
     s.ids = ids; s.focus = focus; s.fitKey = fitKey;
+    // the words beside the markers, once the icons are on the page
+    const raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => arrangeLabels(box.current)) : 0;
+    return () => { if (raf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(raf); };
   }, [phase, p.markers, p.lines, (p.focus || []).join('|'), p.fitKey, p.refit]);
 
   function drawLines(s: State, lines: MapLine[]) {
