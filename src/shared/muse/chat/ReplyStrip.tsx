@@ -25,6 +25,7 @@ import { Button, Sheet, ask as askUi, toast } from '../../../ui';
 import type { SendGuard, SlotApi } from '../../customers/ConversationSheet';
 import type { Card } from '../cardTypes';
 import { MuseCard } from '../cards/MuseCard';
+import { screenWords } from '../cards/words';
 import { chatDraft, chatHold, chatSent, chatIgnore, pilotPause, sendOp, type ChatAsks, type ChatTarget, type DraftAnswer, type Flag } from './api';
 import './chat.css';
 
@@ -49,8 +50,9 @@ export function forgetMuseWords(): void { putByMuse.clear(); }
 export function stillThere(f: Flag, words: string): boolean {
   return f.flag === 'long' ? words.length > 480 : fold(words).includes(fold(f.words));
 }
-/** a flag in the person's words */
-export const flagWords = (f: Flag): string => t(`museChat.flag.${f.flag}`, { words: f.words });
+/** a flag in the person's words (Muse's piece of the draft with the screen's typography, ERRATA 89: display only, the box
+    keeps the words as written) */
+export const flagWords = (f: Flag): string => screenWords(t(`museChat.flag.${f.flag}`, { words: f.words }), lang.value);
 
 /** `inWindow`: the strip of the SMALL conversation window (« Texto entrant »): its booking or places card opens full height
     in a sheet from one button, instead of a long card squeezed inside the window — on a phone (ERRATA 59) and on a computer
@@ -220,7 +222,7 @@ function Strip(p: { target: ChatTarget; api: SlotApi; inWindow: boolean }) {
       {view.kind === 'asking' && <p class="small muted muse-reply-line" role="status" data-testid="muse-reply-preparing">{t('museChat.preparing')}</p>}
       {view.kind === 'error' && (
         <p class="small muse-reply-bad muse-reply-line" role="alert" data-testid="muse-reply-error">
-          {t('museChat.error', { why: view.why })} <Button size="sm" variant="ghost" onClick={() => void draftNow()}>{t('museChat.retry')}</Button>
+          {t('museChat.error', { why: screenWords(view.why, lang.value) })} <Button size="sm" variant="ghost" onClick={() => void draftNow()}>{t('museChat.retry')}</Button>
         </p>
       )}
       {view.kind === 'draft' && (

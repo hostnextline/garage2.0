@@ -134,6 +134,8 @@ describe('the menu ⋯ by right (§3.2, §22.4)', () => {
     await act(async () => { (document.querySelector('[data-testid="muse-menu-requests"]') as HTMLElement).click(); });
     await wait();
     expect(q('requests-list')).not.toBeNull();
+    // ERRATA 89: the panel's title on one line — a shorter title than the menu's words
+    expect(box.querySelector('.muse-title')!.textContent).toBe('Mes demandes');
     await act(async () => { q('muse-back')!.click(); });
     await act(async () => { q('muse-more')!.click(); });
     await act(async () => { (document.querySelector('[data-testid="muse-menu-team"]') as HTMLElement).click(); });

@@ -52,6 +52,18 @@ export function frSpaces(s: string, l: string = 'fr'): string {
     .replace(/([\p{L}\d»)]) ([;?!])/gu, '$1\u202f$2')
     .replace(/ ·/g, '\u00a0·');
 }
+/** ERRATA 89: Muse's own words as the screen shows them (an answer in the panel, the words of a draft flagged in a
+    conversation) — the cards' typography, display only (what is kept or sent stays as written): a number never leaves its
+    word (« 3 rendez-vous », « 3 arrêts »: a no-break space, the markdown marks between them seen through), and in French
+    `frSpaces` (no-break spaces before « : », narrow ones before « ; ? ! », inside « », a unit after its number) — a mark
+    of bold or italics just before the « : » counts as the word's end. A rule, not a list of words: the real model's
+    words too */
+export function screenWords(s: string, l: string): string {
+  if (!s) return s;
+  const out = s.replace(/(\d)((?:\*\*|__|\*|_)?) (?=(?:\*\*|__|\*|_)?\p{L})/gu, '$1$2\u00a0');
+  if (l !== 'fr') return out;
+  return frSpaces(out, 'fr').replace(/([\p{L}\d»)*_]) :/gu, '$1\u00a0:').replace(/([\p{L}\d»)*_]) ([;?!])/gu, '$1\u202f$2');
+}
 /** the moment line's separator (ERRATA 70, 76): « Jeu. 17 déc. · 8 h – 12 h · avec le camion »; a no-break space before
     « · » so it may end a line, never start one (it started the phone's second line: « · + 26 min de route ») */
 export const SEP = '\u00a0· ';

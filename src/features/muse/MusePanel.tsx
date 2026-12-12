@@ -71,7 +71,8 @@ export function MusePanel(p: { docked: boolean; onClose: () => void }) {
     openMenuAt(box ? box.right - 8 : window.innerWidth - 24, box ? box.bottom : 64, actions, undefined, more.current?.querySelector('button'));
   }
 
-  const title = view === 'team' ? t('muse.team') : view === 'requests' ? t('muse.requests') : t('muse.title');
+  // « Demandes de changement » (the menu's words) took two lines as the panel's title: « Mes demandes » (ERRATA 89)
+  const title = view === 'team' ? t('muse.team') : view === 'requests' ? t('muse.requestsTitle') : t('muse.title');
   return (
     <section class={`muse-panel glass-read${p.docked ? ' is-docked' : ' is-sheet'}`} role={p.docked ? 'complementary' : 'dialog'} aria-label={t('muse.title')}
       aria-modal={p.docked ? undefined : true} data-testid="muse-panel">

@@ -46,7 +46,8 @@ describe('« Questions de l’équipe »', () => {
     answer = async () => ({ ok: true, rows: [question('a', 'saleh', { answer: 'J’ai ouvert **demain** :\n- Jean, `P0420`\n## Fin' })] });
     await show();
     const a = rows('muse-log-row')[0].querySelector('.muse-log-a') as HTMLElement;
-    expect(a.textContent).toBe('J’ai ouvert demain :• Jean, P0420Fin');
+    // ERRATA 89: the screen's typography (a no-break space before « : »)
+    expect(a.textContent).toBe('J’ai ouvert demain\u00a0:• Jean, P0420Fin');
     expect(a.querySelector('strong')!.textContent).toBe('demain');
   });
   it('one person: asked again for that person only; a late answer for « Tout le monde » is never drawn', async () => {

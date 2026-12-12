@@ -17,6 +17,7 @@ export const muse: typeof fr = {
   dictEn: 'English',
   team: 'Team questions',
   requests: 'Change requests',
+  requestsTitle: 'My requests',
 
   lead: 'Ask me anything about the garage: the schedule, a customer, a car, an invoice… I can also book, move, text: you always confirm first.',
   start: {

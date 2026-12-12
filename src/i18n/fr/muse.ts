@@ -15,6 +15,8 @@ export const muse = {
   dictEn: 'English',
   team: 'Questions de l’équipe',
   requests: 'Demandes de changement',
+  /* le titre du panneau sur cette page (ERRATA 89 : « Demandes de changement » prenait deux lignes) */
+  requestsTitle: 'Mes demandes',
 
   // le premier écran (§3.2)
   lead: 'Demande-moi n’importe quoi sur le garage\u00a0: l’agenda, un client, une auto, une facture… Je peux aussi réserver, déplacer, texter\u00a0: tu confirmes toujours avant.',

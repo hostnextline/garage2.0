@@ -3,6 +3,10 @@
    screen. A link never becomes one: « [mots](adresse) » and a bare address stay plain words (Muse writes no links, a
    customer's text may). Pure blocks (blocksOf) tested in markdown.test.tsx with the drawing. */
 import type { ComponentChildren } from 'preact';
+import { lang } from '../../lib/i18n';
+import { screenWords } from '../../shared/muse/cards/words';
+
+export { screenWords };
 
 export type Block =
   | { t: 'p'; lines: string[] }
@@ -81,15 +85,21 @@ export function blocksOf(md: string): Block[] {
 
 /** bold, italics, code; a link « [mots](adresse) » stays words: « mots (adresse) » */
 const INLINE = /\*\*(?=\S)([\s\S]+?)(?<=\S)\*\*|__(?=\S)([\s\S]+?)(?<=\S)__|`([^`]+)`|(?<![\w*])\*(?=[^\s*])([^*]+?)(?<=\S)\*(?![\w*])|\[([^\]]+)\]\(([^)\s]+)\)/g;
+/** the screen's typography (ERRATA 89) on everything but code (`…` stays as written), before the marks are read: a
+    number and its word on both sides of a bold mark stay together */
+const onScreen = (text: string): string => text.split(/(`[^`]+`)/).map((x, i) => (i % 2 ? x : screenWords(x, lang.value))).join('');
 export function inline(text: string): ComponentChildren[] {
+  return marks(onScreen(text));
+}
+function marks(text: string): ComponentChildren[] {
   const out: ComponentChildren[] = [];
   let last = 0;
   for (const m of text.matchAll(INLINE)) {
     const at = m.index ?? 0;
     if (at > last) out.push(text.slice(last, at));
-    if (m[1] ?? m[2]) out.push(<strong>{inline(m[1] ?? m[2])}</strong>);
+    if (m[1] ?? m[2]) out.push(<strong>{marks(m[1] ?? m[2])}</strong>);
     else if (m[3] !== undefined) out.push(<code>{m[3]}</code>);
-    else if (m[4] !== undefined) out.push(<em>{inline(m[4])}</em>);
+    else if (m[4] !== undefined) out.push(<em>{marks(m[4])}</em>);
     else out.push(`${m[5]} (${m[6]})`);
     last = at + m[0].length;
   }
