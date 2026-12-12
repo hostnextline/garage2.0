@@ -287,6 +287,45 @@ test('ERRATA 54: after `propose_booking` the draft’s lint still reads the offe
   assert.match(e.flags[0].words, new RegExp(`^${Number(later.slice(8, 10))} `), `the day never offered is the one flagged: ${JSON.stringify(e.flags)}`);
 });
 
+test('ERRATA 63: while the booking card waits, the next draft (the customer’s « Oui parfait ») reads the offered moments from the waiting proposal — no false « jour pas offert » flag — and comes back WITH the card; once booked, the card no longer comes', async () => {
+  const thu = await nextDow(4);
+  const longFr = (day) => new Date(`${day}T12:00:00Z`).toLocaleDateString('fr-CA', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+  const c = await customer('Rita', 'Suite');
+  await q(`insert into public.vehicles (customer_id, year, make, model) values ($1, 2015, 'Kia', 'Rio')`, [c.id]);
+  await reply(c.phone, 'Bonjour, une vidange jeudi?');
+  await queue({ tools: [{ name: 'moments', arguments: { services: ['s1'], day: thu } }] }, { tools: [{ name: 'propose_booking', arguments: { offer: 1 } }] },
+    { text: `Bonjour Rita, je vous propose le ${longFr(thu)}. Ça vous va ?` });
+  const d = await draft(owner.jwt, { customer_id: c.id });
+  assert.equal(d.card?.type, 'booking', JSON.stringify(d));
+  assert.deepEqual(d.flags, []);
+  // the customer answers; the card is NOT booked yet (row `proposed`)
+  await reply(c.phone, 'Oui parfait!');
+  await queue({ text: `Parfait Rita, c’est noté pour le ${longFr(thu)}.` });
+  const e = await draft(owner.jwt, { customer_id: c.id });
+  assert.equal(e.status, 'draft', JSON.stringify(e));
+  assert.deepEqual(e.flags, [], `the follow-up draft flags the offered day: ${JSON.stringify(e.flags)}`);
+  assert.equal(e.card?.type, 'booking', `the waiting booking card comes back with the draft: ${JSON.stringify(e.card)}`);
+  assert.equal(e.card.id, d.card.id, 'the very card that waits (never a second one)');
+  // the same draft asked again (the window opened again): the card again
+  const again = await draft(owner.jwt, { customer_id: c.id });
+  assert.equal(again.card?.id, d.card.id, JSON.stringify(again.card));
+  // a day never offered is still flagged in that follow-up (the control)
+  const later = (await q(`select ($1::date + 7)::text d`, [thu]))[0].d;
+  await reply(c.phone, 'Ou la semaine d’après ?');
+  await queue({ text: `Parfait Rita, le ${longFr(later)} alors.` });
+  const f = await draft(owner.jwt, { customer_id: c.id });
+  assert.deepEqual(f.flags.map((x) => x.flag), ['day'], JSON.stringify(f.flags));
+  assert.equal(f.card?.id, d.card.id, 'the card still waits');
+  // booked: the card is done, the next draft has no card (nothing to book twice)
+  const r = await muse({ action: 'confirm', id: d.card.id, base: BASE }, owner.jwt);
+  assert.equal(r.ok, true, JSON.stringify(r));
+  await reply(c.phone, 'Merci!');
+  await queue({ text: 'Avec plaisir Rita, à jeudi.' });
+  const g = await draft(owner.jwt, { customer_id: c.id });
+  assert.equal(g.card ?? null, null, JSON.stringify(g.card));
+  assert.equal((await q(`select count(*)::int n from public.jobs where customer_id = $1 and deleted_at is null`, [c.id]))[0].n, 1);
+});
+
 test('a chat booking never offers « Réserver quand même » (§21.2, review-server F7): its moment gone → « changed » with no `force`, a `force` sent anyway is refused, nothing booked; the person’s own card offers it', async () => {
   const thu = await nextDow(4);
   const c = await customer('Fanny', 'Forcée');

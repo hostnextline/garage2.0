@@ -207,10 +207,13 @@ export interface ChatState {
 }
 /** the live moments row of this number AND this customer for this person (a previous draft's or run's, 24 h): its offers
     are still good. A number shared by two files has one per file (review-chats F1); the pilot's only once the reply that
-    carried them went (`target.sent`, review-chats F5) */
+    carried them went (`target.sent`, review-chats F5). A drafts' row that became the booking card and still WAITS for the
+    person (`proposed`) is read too (ERRATA 63): the next draft — the customer's « Oui parfait » — knows the days that were
+    offered (no false « jour pas offert ») and comes back with that very card (the window never drops it); `takeable`
+    gives it nothing to book a second time. Booked (`done`) or dropped, it is gone. */
 export async function lastMoments(staff: string, kind: ChatState['kind'], digits: string, customer: string | null): Promise<Proposal<any, any> | null> {
   let q = adminDb().from('muse_actions').select('*').eq('staff_id', staff).eq('kind', kind)
-    .eq('target->>digits', digits).eq('status', 'draft').gt('expires_at', new Date().toISOString());
+    .eq('target->>digits', digits).in('status', kind === 'chat_booking' ? ['draft', 'proposed'] : ['draft']).gt('expires_at', new Date().toISOString());
   q = customer ? q.eq('target->>customer_id', customer) : q.is('target->>customer_id', null);
   if (kind === 'auto_booking') q = q.eq('target->>sent', 'true');
   const { data, error } = await q.order('created_at', { ascending: false }).limit(1);
@@ -307,6 +310,8 @@ export async function bookingOf(s: ChatState, n: number, o: { vehicle?: string |
 /** (A) `propose_booking(offer, vehicle?, car?)`: the booking card of THIS customer, ONE per draft, for the person to confirm */
 async function proposeTool(s: ChatState, a: Record<string, unknown>): Promise<{ model: unknown }> {
   if (s.booked) return { model: { ok: false, code: 'one_booking', error: 'Une seule carte de réservation par réponse.' } };
+  // the booking card of an earlier draft still waits for the person (ERRATA 63): it comes back with this draft, never a second
+  if (s.moments?.status === 'proposed') return { model: { ok: false, code: 'one_booking', error: s.profile.lang === 'en' ? 'The booking card already waits for the person: it goes with this reply.' : 'La carte de réservation attend déjà la personne : elle part avec cette réponse.' } };
   const n = int(a.offer);
   if (n == null) return { model: { ok: false, code: 'bad_args', error: 'offer : le numéro d’un moment.' } };
   const c = a.car && typeof a.car === 'object' ? a.car as Record<string, unknown> : null;
