@@ -218,7 +218,7 @@ end $do$;
   files' streets, the generic forms, and the region's 16 948 street names from OpenStreetMap, `muse/data/region-streets.ts`,
   rebuilt by `ops/generateurs/rues/build.mjs`, © les contributeurs d'OpenStreetMap, ODbL; the text normalised first, Meta
   gets it normalised (any script's digits, keycaps, invisible and double-circled characters, a unit glued to its number
-  split: ERRATA 28, 37); then TWO NETS, rounds 7–9 (ERRATA 36–50; round 9 the LAST privacy round): net 1, the numbers (a CLOSED context next to a number
+  split: ERRATA 28, 37); then TWO NETS, rounds 7–9b (ERRATA 36–53; round 9b the last privacy change, the privacy rounds CLOSED): net 1, the numbers (a CLOSED context next to a number
   explains it, a street right after it — ANY name of the region's list, the deny list included, on file, or one edit off,
   never a word of the 50 000-word vocabulary `muse/data/vocabulary.ts`, hermitdave/FrequencyWords, CC BY-SA 4.0, rebuilt by
   `ops/generateurs/vocabulaire/build.mjs` — always wins; units always hidden, 3–5 digits hidden unless explained, 1–2
@@ -232,17 +232,21 @@ end $do$;
   direction, a corner, a name before « le / au / # / numéro » + a small number whatever explains it — round 9: up to 12 words
   when that number ends the text (« Fleury, en haut du dépanneur, le 12 »), never after a person word (« Rappeler Martin le
   12 », « Client X ») —, a numbered street (« la 4e avenue »), a text that is only a name, polite words allowed (« Fleury
-  svp »); a town only after « sur / su / on », with a type or before a direction: « sur Sherbrooke »; never a landmark: Jean
+  svp »), a floor too (round 9b: « Fleury en haut », « Garnier au 2e »); a lower-case « est » after a name is the direction
+  only before the end, a sign, a number, a unit word, a town or a street type, else the verb (« Julie est en retard » keeps
+  Julie); a town only after « sur / su / on », with a type or before a direction: « sur Sherbrooke »; never a landmark: Jean
   Coutu, Couche-Tard, Tim Hortons, SAQ… and « near the park »); ERRATA 31
   withdrawn; a LEAK = a civic with its street in any order, a unit with its street, a full postal code or phone, read by
   `tests/fixtures/leaks.mjs` after its own normalisation (never a phone across a car's year and a mileage; a street with or
   without its particle; « 4.500 »: ERRATA 45); the server's own day words (`own()`) never scrubbed; the pilot's
   second read sees its words without the number layer; accepted residual (FINAL list, grouped, in docs/ARCHITECTURE.md):
   numbers spelled out, letters for digits, Roman numerals, another alphabet, a name glued to its civic, abbreviations and
-  lower-case deny-list streets with their civic, telegraphic forms (verify8 v13), verify8 v23 « Fleury en haut » / « le 12
-  avant midi svp » (plausible by its verifier: FOR THE LEAD, a priced closed rule exists), « Client Garnier le 6 » (the person
-  word); the accepted price of names: a person's name that is a street becomes « [rue] » right before « le N », at the start
-  of a note ending « le N », or alone with polite words (« Merci Martin »), never after a person word); words a customer or another member
+  lower-case deny-list streets with their civic, telegraphic forms (verify8 v13), a street then words then its civic as a
+  bare date (« Fleury près du parc, le 12 avant midi »; verify8 v23 is closed by round 9b's floor rule), a town that is a
+  street without « sur » (« Sherbrooke le 14 »), « Client Garnier le 6 » (the person word); in plain French for the garage:
+  « Ce que Muse peut encore laisser passer » in docs/ARCHITECTURE.md; the accepted price of names: a person's name that is a
+  street becomes « [rue] » right before « le N », at the start of a note ending « le N », or alone with polite words (« Merci
+  Martin ») or a floor (« Martin en haut »), never after a person word); words a customer or another member
   wrote mark the question (then one proposal at most, on what the person named). Phone: a full-screen sheet that folds when
   Muse opens a screen; computer: docked right from 1 280 px of window, the « Texto entrant » window stays beside it;
   narrower (960–1 279), over the page as a sheet (one tap folds it); « Muse a ouvert … » is a line in the page's flow. Photos (JPEG ≤ 1600 px, redrawn:
