@@ -8,6 +8,7 @@ import type { MuseLang } from '../../events.ts';
 import { modelOf } from '../../columns.ts';
 import { prices, type Who } from '../gates.ts';
 import { longDay } from '../../../_shared/texts.ts';
+import { own as serverWords } from '../../scrub.ts';
 import {
   NAME, badArgs, capped, carOf, clockWord, cols, daysBetween, int, isDay, isUuid, last4, nameOf, refuse, sector, sentOf, today, whenWords
 } from './common.ts';
@@ -78,7 +79,7 @@ export async function agenda(ctx: Ctx, a: Row): Promise<ToolResult> {
     model: {
       ok: true, from, to,
       jobs: jobs.map((j) => ({
-        id: j.id, number: j.number, day: j.day, day_words: longDay(String(j.day), ctx.lang), when: whenWords(j, ctx.lang), status: j.status,
+        id: j.id, number: j.number, day: j.day, day_words: serverWords(longDay(String(j.day), ctx.lang)), when: serverWords(whenWords(j, ctx.lang)), status: j.status,
         vehicle: x.trucks.get(String(j.truck_id))?.name ?? null, customer: customerName(x.customers.get(String(j.customer_id))),
         customer_id: j.customer_id, car: carName(x.vehicles.get(String(j.vehicle_id))), duration_min: j.duration_min,
         work: x.items.filter((it) => it.job_id === j.id).map((it) => workOf(it, prices(w, j as { truck_id: string | null }))),
@@ -129,7 +130,7 @@ export async function job(ctx: Ctx, a: Row): Promise<ToolResult> {
   const c = cust[0];
   const item = (it: Row) => ({ id: it.id, kind: it.kind, what: it.description, qty: it.qty, status: it.status, note: it.note, ...(money ? { unit_cents: it.unit_cents } : {}) });
   const model: Row = {
-    ok: true, id: j.id, number: j.number, day: j.day, day_words: longDay(String(j.day), ctx.lang), when: whenWords(j, ctx.lang), status: j.status,
+    ok: true, id: j.id, number: j.number, day: j.day, day_words: serverWords(longDay(String(j.day), ctx.lang)), when: serverWords(whenWords(j, ctx.lang)), status: j.status,
     vehicle: (trucks[0]?.name as string) ?? null, duration_min: j.duration_min, problem: j.problem, notes: j.notes, odometer_km: j.odometer_km,
     flags: flagsOf(j, ctx.lang), pay_later_reason: j.pay_later_reason, lost_reason: j.lost_reason,
     customer: c ? { id: c.id, name: customerName(c), city: c.city, secteur: sector(c.postal_code), last4: last4(c.phone_digits), lang: c.lang, sms_ok: c.sms_ok } : null,
@@ -139,7 +140,7 @@ export async function job(ctx: Ctx, a: Row): Promise<ToolResult> {
     times: { started: j.started_at, arrived: j.arrived_at, finished: j.finished_at, cancelled: j.cancelled_at, confirmation_sent: j.confirm_sent_at },
     texts_sent: messages.map((m) => ({ kind: m.kind, channel: m.channel, status: m.status, at: m.created_at })),
     trip: trips[0] ? { kind: trips[0].kind, status: trips[0].status, started: trips[0].started_at, ended: trips[0].ended_at, eta_at: trips[0].eta_at, km: trips[0].km, minutes: trips[0].minutes } : null,
-    told: toldWords(j, ctx.lang)
+    told: ((t) => (t ? serverWords(t) : null))(toldWords(j, ctx.lang))
   };
   if (money) {
     model.invoices = invoices.map((i) => ({ ...modelOf('invoices', i), payments: payments.filter((p) => p.invoice_id === i.id).map((p) => modelOf('payments', p)) }));
@@ -216,14 +217,14 @@ export async function dayPlan(ctx: Ctx, a: Row): Promise<ToolResult> {
     const r = ownById.get(s.id);
     return {
       job_id: s.id, number: s.number, order: s.order, status: s.status,
-      when: whenWords({ ...(r ?? { block: s.block }), eta_min: s.eta_min, eta_measured: r ? (r.eta_measured as boolean | null) : null }, ctx.lang),
+      when: serverWords(whenWords({ ...(r ?? { block: s.block }), eta_min: s.eta_min, eta_measured: r ? (r.eta_measured as boolean | null) : null }, ctx.lang)),
       ...(r ? { customer: customerName(x.customers.get(String(r.customer_id))) } : {})
     };
   };
   const trucks = m.trucks ?? [];
   return {
     model: {
-      ok: true, day, day_words: longDay(day, ctx.lang),
+      ok: true, day, day_words: serverWords(longDay(day, ctx.lang)),
       vehicles: trucks.map((t) => ({
         id: t.id, name: t.name, hours: rangesWords(hours.get(t.id), ctx.lang), room_left_min: room.get(t.id) ?? null,
         stops: stops.filter((s) => s.truck_id === t.id).sort((p, q) => (p.block === q.block ? (p.order ?? 99) - (q.order ?? 99) : p.block < q.block ? -1 : 1)).map(stopOf)

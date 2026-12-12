@@ -1784,6 +1784,10 @@ const pluralOfCar = (w: string) => /[sx]$/.test(w) && ['car', 'brand', 'colour']
 function spared(x: Text, n: Num, s: Street): boolean {
   if (s.typed || s.onFile) return false;
   const w = x.T[s.k].w, right = s.k === n.last + 1;
+  // ERRATA 40.1: a day 1–31 (or « 1er ») right before a month's name is a date, even when the month is a street of the
+  // region (« lundi 4 janvier », « au 9 janvier », « sam. 4 sept. »: Rue Janvier, Chemin des Sept); a unit word or a strong
+  // lead before it was read first (`hiddenWhy`)
+  if (right && s.k === s.end && MONTHS.has(w) && n.digits <= 2 && n.last === n.i && (!n.tail || n.tail === 'er') && Number(n.value) >= 1 && Number(n.value) <= 31) return true;
   const after = right && /^[ \t]+$|^-$/.test(raw(x, s.k)) ? x.T[s.k + 1] : undefined;
   /** the token is one of the list's models (a code glued to its number counts by its letters: « C300 », « F150 ») */
   const oneOf = (list: string | undefined, t?: Tok) => !!t && !!list && (list.split(' ').includes(t.w) || (/^\p{L}+\d/u.test(t.w) && list.split(' ').includes(t.w.replace(/\d.*$/, ''))));
@@ -1862,7 +1866,9 @@ function hiddenWhy(x: Text, n: Num, mentioned: boolean): string {
   if (n.i > 0 && /^[\s:–-]*$/.test(pg) && leadBefore(x, n.i).strong) {
     const at = /^[ :]+$/.test(pg) && /^(?:au|at|chez|adresse|address|addr)$/.test(x.T[n.i - 1].w);
     const a = rightAfter(x, n);
-    return at || !(a === '$' || a === '%' || CURRENCY.has(a) || UNITS.has(a) || (MONTHS.has(a) && n.digits <= 2) || payAfter(x, n)) ? 'lead' : '';
+    // (a month that is a street of the region after a strong lead: ERRATA 40.1, « j'habite 9 janvier » is no date)
+    const monthStreet = MONTHS.has(a) && gap(x, n.last) === 'space' && !!streetAt(x, n.last + 1);
+    return at || !(a === '$' || a === '%' || CURRENCY.has(a) || UNITS.has(a) || (MONTHS.has(a) && n.digits <= 2 && !monthStreet) || payAfter(x, n)) ? 'lead' : '';
   }
   // ERRATA 38: « je suis à / on est à / c'est à / chez nous à » + a number: where someone is, never a time unless written
   // « h » or « : » (« je suis à 1145 juste à côté de Fleury »)

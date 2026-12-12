@@ -13,6 +13,7 @@ import { kindOf, propose, loadProposal, fold } from '../../actions.ts';
 import { callFn } from '../../callfn.ts';
 import { addressWords } from '../../words.ts';
 import { areaPoint } from './area.ts';
+import { own } from '../../scrub.ts';
 import { badArgs, refuse, isUuid, isDay, str, int, today, can, hasRole } from '../read/common.ts';
 
 /* ———————————— the app's rules (src/domain/moment/logic.ts), on the planner's rows ———————————— */
@@ -289,7 +290,7 @@ export const suggestMoments: Tool = {
     const m = done.model as { ok: boolean; proposal_id?: string };
     if (!m.ok) return done;
     const blocks = blocksOf((await settings()).booking);
-    return { model: { ok: true, moments_id: m.proposal_id, offers: offers.map((o) => ({ n: o.n, words: offerWords(o, blocks, ctx.lang, a.area?.label ?? null) })),
+    return { model: { ok: true, moments_id: m.proposal_id, offers: offers.map((o) => ({ n: o.n, words: own(offerWords(o, blocks, ctx.lang, a.area?.label ?? null)) })),
       ...(offers.length ? {} : { none: ctx.lang === 'en' ? 'No free time in those days.' : 'Aucune place libre ces jours-là.' }) }, card: done.card };
   }
 };

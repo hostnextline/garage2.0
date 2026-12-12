@@ -371,7 +371,8 @@ describe('ERRATA 26: the street veto knows every street — the deny list and th
       ['12 cadillac, cour arrière', `${N} cadillac, cour arrière`], ['8 dunlop, la porte rouge', `${N} dunlop, la porte rouge`], ['45 royal, sonnez svp', `${N} royal, sonnez svp`],
       ['7 grise, dans le stationnement', `${N} grise, dans le stationnement`], ['22 golf, coin de l\'école', `${N} golf, coin de l'école`], ['📍19 rouge', `📍${N} rouge`],
       ['🏠 3 marine 🚗', `🏠 ${N} marine 🚗`], ['kom o 16 jaune svp', `kom o ${N} jaune svp`], ['2030 sport, porte arrière', `${N} sport, porte arrière`],
-      ['bon 450 dunlop alors, demain 9h', `bon ${N} dunlop alors, demain 9h`], ['300 miles', `${N} miles`], ['le 3 janvier', `le ${N} janvier`]] as const) {
+      ['bon 450 dunlop alors, demain 9h', `bon ${N} dunlop alors, demain 9h`], ['300 miles', `${N} miles`], ['le 3 rue janvier', `le [adresse]`]] as const) {
+      // (« le 3 janvier » is a date again: ERRATA 40.1, round 7, scrub-nets.test.ts)
       expect(scrubText(s), s).toBe(out);
     }
   });

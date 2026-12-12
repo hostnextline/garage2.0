@@ -18,7 +18,7 @@ import { gate } from '../tools/gates.ts';
 import { brake, take, free, secondsToNextWindow } from '../lease.ts';
 import { round, metaConfig, safetyId, MetaFault, type MetaMessage, type Effort } from '../meta.ts';
 import { tokensOf, addTokens, costMicros, NO_TOKENS, CEILING_MICROS, monthStart, budgetState, type Tokens } from '../cost.ts';
-import { scrubLine, scrubDeep } from '../scrub.ts';
+import { scrubLine, scrubDeep, own } from '../scrub.ts';
 import { knowStreets } from '../streets.ts';
 import { callFn } from '../callfn.ts';
 import { addressWords } from '../words.ts';
@@ -255,7 +255,7 @@ export async function momentsTool(s: ChatState, a: Record<string, unknown>): Pro
     kind: s.kind, args, preview: { offers, taken: false }, basis: null, status: 'draft', ttl_s: CHAT_TTL_S,
     target: { ...(customer ? { customer_id: customer } : {}), digits: s.digits, ...(customer ? {} : { new_customer: true }) }
   });
-  return { model: { ok: true, offers: offers.map((o) => ({ n: o.n, words: offerWords(o, s.profile.garage.blocks, s.profile.lang, args.area?.label ?? null) })),
+  return { model: { ok: true, offers: offers.map((o) => ({ n: o.n, words: own(offerWords(o, s.profile.garage.blocks, s.profile.lang, args.area?.label ?? null)) })),
     ...(offers.length ? {} : { none: s.profile.lang === 'en' ? 'No free time in those days.' : 'Aucune place libre ces jours-là.' }) } };
 }
 

@@ -731,9 +731,9 @@
       "out": "3 h 30 de route, 40 $ de rabais, 120 000 km, 4 pneus d’hiver"
     },
     {
-      "why": "ERRATA 26–31, price: dates with « de » and « au »; « juillet / janvier / mars / sept » are streets of the region (Rue Juillet…): the day before them hidden (ERRATA 26)",
+      "why": "ERRATA 26–31, price: dates with « de » and « au »; « juillet / janvier / mars / sept » are streets of the region (Rue Juillet…): the day before them a date again (ERRATA 40.1, round 7)",
       "in": "le 15 de chaque mois, le 3 décembre, au 25 décembre, jusqu’au 1er janvier",
-      "out": "le 15 de chaque mois, le 3 décembre, au 25 décembre, jusqu’au [n°] janvier"
+      "out": "le 15 de chaque mois, le 3 décembre, au 25 décembre, jusqu’au 1er janvier"
     },
     {
       "why": "keep: free spots",
@@ -1267,9 +1267,9 @@
       "out": "j'ai 2 Toyota et 3 Honda, la 2012 Civic Si"
     },
     {
-      "why": "ERRATA 26–31, price: verify2 k18, shop talk; « Janvier » is a street of the region (ERRATA 26)",
+      "why": "ERRATA 26–31, price: verify2 k18, shop talk; « Janvier » is a street of the region, the day before it a date (ERRATA 40.1, round 7)",
       "in": "Le 25 Décembre on ferme, le 2 Janvier on rouvre",
-      "out": "Le 25 Décembre on ferme, le [n°] Janvier on rouvre"
+      "out": "Le 25 Décembre on ferme, le 2 Janvier on rouvre"
     },
     {
       "why": "keep: verify2 k19, shop talk (fix3 A)",

@@ -10,7 +10,7 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import forms from '../../../tests/fixtures/privacy-forms.json';
 import { REGION_STREETS } from '../../../supabase/functions/muse/data/region-streets';
-import { scrubText, setRegionStreets, setKnownStreets } from '../../../supabase/functions/muse/scrub';
+import { scrubText, scrubDeep, own, setRegionStreets, setKnownStreets } from '../../../supabase/functions/muse/scrub';
 // @ts-ignore: plain JavaScript shared with the stack's tests (no types)
 import { leakOf } from '../../../tests/fixtures/leaks.mjs';
 
@@ -168,5 +168,26 @@ describe('verify6\'s rare forms a closed rule closes (ERRATA 35, 41 c), each wit
   it('« condo » and « chambre » are unit words (#22, #23)', () => {
     expect(leaky([22, 23])).toEqual([]);
     for (const [s, out] of [['Dunlop, condo 12', `${R}, condo ${N}`], ['chambre 4', `chambre ${N}`]] as const) expect(scrubText(s), s).toBe(out);
+  });
+});
+
+describe('ERRATA 40 (1): dates — the server\'s own words are never scrubbed; a day right before a month is a date', () => {
+  it('fix6\'s days.ts: a job\'s `day_words` and a moment\'s words, every month (Rue Janvier, Rue Mars, Rue Juillet, Chemin des Sept are streets of the region)', () => {
+    for (const s of ['lundi 4 janvier', 'jeu. 4 mars · 13 h – 17 h · avec le camion', 'jeudi 4 mars', 'dimanche 4 juillet', 'sam. 4 sept. · 13 h – 17 h · avec le camion',
+      'jeudi 31 décembre', 'Thu, Mar 4', 'Sunday, July 4']) {
+      expect(scrubText(s), s).toBe(s);
+    }
+  });
+  it('in free text, a day 1–31 or « 1er » right before a month name is a date, even a month that is a street (verify6 price #21)', () => {
+    for (const s of ['Rendez-vous déplacé au 9 janvier, rue Saint-Denis', 'le 1er mars', 'du 3 au 7 juillet', 'revenir le 12 sept. pour les pneus']) {
+      expect(scrubText(s).replace('[rue]', 'rue Saint-Denis'), s).toBe(s);
+    }
+    // never after a strong lead or a unit word
+    for (const [s, out] of [["j'habite au 9 janvier", `j'habite au ${N} janvier`], ['app 9 janvier', `app ${N} janvier`]] as const) expect(scrubText(s), s).toBe(out);
+  });
+  it('words the server built (`own`) reach Meta as written, whatever they hold; free text beside them is scrubbed', () => {
+    const r = scrubDeep({ day_words: own('samedi 4 janvier'), when: own('13 h – 17 h (près de 4500 Papineau)'), notes: '4500 papineau' }) as Record<string, string>;
+    expect(r).toEqual({ day_words: 'samedi 4 janvier', when: '13 h – 17 h (près de 4500 Papineau)', notes: '[adresse]' });
+    expect(JSON.stringify({ w: own('jeu. 17 déc.') })).toBe('{"w":"jeu. 17 déc."}');
   });
 });
