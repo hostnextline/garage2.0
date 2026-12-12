@@ -171,3 +171,37 @@ describe('ERRATA 48: fix8\'s plausible forms and G1, « at » in P2, the price a
     }
   });
 });
+
+describe('ERRATA 49: landmarks are not streets (verify8\'s rue8.out: « [rue] » on a word that is no street)', () => {
+  it('under a marker of (c), a LOWERCASE word of the 50 000-word vocabulary after an article is no mention (« near the park », « across from the marina », « en arrière de l\'école »)', () => {
+    for (const s of ['I live in NDG near the park', 'the blue house across from the marina, 301', 'stationné en arrière de l\'école', 'on est proche du parc', 'we are behind the church',
+      'near the city hall', 'en face de la pharmacie']) {
+      expect(scrubText(s), s).not.toContain(R);
+    }
+  });
+  it('decision (fix9, for the lead): with no article, a lower-case word of the vocabulary after a marker or a strong lead stays a street — net 2 would be blind to it (fix6\'s « I live on cartier, 12 »)', () => {
+    for (const [s, out] of [['I live on cartier, 12', `I live on ${R}, 12`], ['sur cartier, 12', `sur ${R}, 12`], ['near city hall', `near ${R} hall`], ['Adresse principale', `Adresse ${R}`]] as const) {
+      expect(scrubText(s), s).toBe(out);
+    }
+  });
+  it('a closed list of Québec landmarks and chains is never a mention (Jean Coutu, Couche-Tard, Tim Hortons, Pharmaprix, Uniprix, IGA, Metro, Provigo, Maxi, Super C, Canadian Tire, Walmart, Costco, Dollarama, McDonald\'s, SAQ, Desjardins, Banque Nationale, Shell, Petro-Canada, Esso, Ultramar, CLSC, dépanneur)', () => {
+    for (const s of ['en arrière du Jean Coutu', 'à côté du Couche-Tard', 'juste derrière le Tim Hortons', 'en face du Pharmaprix', 'près du Uniprix', 'en arrière du IGA', 'proche du Metro',
+      'en face du Provigo', 'au coin du Maxi', 'derrière le Super C', 'pas loin du Canadian Tire', 'near the Walmart', 'behind Costco', 'à côté du Dollarama', "next to the McDonald's",
+      'en face de la SAQ', 'près de la caisse Desjardins', 'derrière la Banque Nationale', 'au coin du Shell', 'en face du Petro-Canada', 'proche du Esso', 'à côté du Ultramar',
+      'en arrière du CLSC', 'en haut du Dépanneur', 'sur Desjardins le stationnement est plein']) {
+      expect(scrubText(s), s).not.toContain(R);
+    }
+  });
+  it('a street beside a landmark is still one (a capital, a type, on file); the number side is unchanged', () => {
+    for (const [s, out] of [['juste derrière le Tim Hortons sur Lacordaire', `juste derrière le Tim Hortons sur ${R}`], ['à côté du Couche-Tard sur Notre-Dame', `à côté du Couche-Tard sur ${R}`],
+      ['near Park', `near ${R}`], ['sur la rue Principale', `sur la ${R}`], ['boulevard Desjardins', R], ['sur papineau', `sur ${R}`], ['C\'est le 1450 Jarry Est, en arrière du Jean Coutu', "C'est le [adresse], en arrière du Jean Coutu"]] as const) {
+      expect(scrubText(s), s).toBe(out);
+    }
+    // a lower-case vocabulary word that is a street ON FILE stays a mention
+    setKnownStreets(['4521 rue Fleury Est, Montréal']);
+    expect(scrubText('je suis sur fleury')).toBe(`je suis sur ${R}`);
+  });
+  it('net 1 is unchanged: a text that names a landmark still counts as naming a street for a 24-hour time (« near the park, done 1430 » hides it, as before)', () => {
+    expect(scrubText('near the park, ETA 1430')).toBe(`near the park, ETA ${N}`);
+  });
+});

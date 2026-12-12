@@ -1453,6 +1453,24 @@ const NUMBER_NOUNS: ReadonlySet<string> = new Set([...SPEC_LEADS, ...DOC_LEADS, 
   ...MILEAGE, ...set('groupe ligne niveau zone classe chapitre article etape option numero page quai porte local etage')]);
 /** the types that never make a mention: nobody lives on a highway's number (« autoroute 40 », « hwy 401 ») */
 const NO_MENTION_TYPES = set('autoroute autoroutes highway hwy');
+/** ERRATA 49 (round 9): the Québec landmarks and chains that are never a street mention, whatever stands before them (« en
+    arrière du Jean Coutu », « à côté du Couche-Tard », « derrière le Tim Hortons »; a type still makes a street: « boulevard
+    Desjardins »), as folded tokens; net 1 is unchanged (a number before one still meets the street veto) */
+const LANDMARKS: readonly string[][] = ['jean coutu', 'couche tard', 'tim hortons', 'tim horton', 'pharmaprix', 'uniprix', 'iga', 'metro', 'provigo', 'maxi',
+  'super c', 'canadian tire', 'walmart', 'costco', 'dollarama', 'mcdonald', 'mcdonalds', 'saq', 'desjardins', 'banque nationale', 'shell', 'petro canada',
+  'esso', 'ultramar', 'clsc', 'depanneur'].map((l) => l.split(' '));
+/** a landmark of the list starts at token k (its words joined by spaces, dashes or apostrophes) */
+const landmarkAt = (x: Text, k: number): boolean => LANDMARKS.some((l) => l.every((w, i) => x.T[k + i]?.w === w && (i === 0 || /^[ \t'’-]+$/.test(raw(x, k + i - 1)))));
+/** the articles between a marker and a common noun (« near THE park », « en arrière DE L'école », « près DU parc ») */
+const ARTICLES = set('the a an le la les l un une du des au aux');
+/** ERRATA 49: after the marker at token k, a name in lower case that is ONE word of the 50 000-word vocabulary (`FRENCH`,
+    `ENGLISH`) with an article before it (« near the park », « across from the marina », « en arrière de l'école ») and no
+    street on file is a landmark, no mention. Decision (fix9, for the lead): the article is required — a bare lower-case
+    name after a marker stays a street (« I live on cartier, 12 », fix6's own form, would leak by both nets: 3 439 of the
+    region's 11 082 one-word names are French words of the list, and (f) never reads a lower-case French word). A
+    deny-list name keeps its own rule (`surBare`) */
+const landmarkWord = (x: Text, k: number, s: Street): boolean => s.k === s.end && !s.deny && !s.onFile && !s.near && !x.T[s.k].up
+  && (FRENCH.has(x.T[s.k].w) || ENGLISH.has(x.T[s.k].w)) && x.T.slice(k + 1, s.k).some((t) => ARTICLES.has(t.w));
 /** an ordinal written with its number (« 2e », « 1re », « 3rd », « 6th »): a floor, a street's name (R3), never a civic */
 const ORDINAL = /^\d{1,2}(?:e|re|er|eme|ieme|nd|rd|th|st)$/;
 /** the types after an ordinal that make it a numbered street (ERRATA 47 R3: « 4e avenue », « 10e Rue », « 4e rang », « 6th
@@ -1485,7 +1503,7 @@ function nameAt(x: Text, k: number): Street | null {
   const t = x.T[k];
   if (!t || inMask(x, k)) return null;
   const s = streetAt(x, k);
-  if (!s || s.typed) return null;
+  if (!s || s.typed || landmarkAt(x, s.k)) return null;
   const words = x.T.slice(s.k, s.end + 1).map((w) => saint(w.w));
   if (words.length === 1 && (TOWNS.has(words[0]) || FR_TYPE.has(words[0]) || EN_TYPE.has(words[0]) || STOP.has(words[0]))) return null;
   if (s.near && TOWNS.has(runText(x, s.k, s.end))) return null;
@@ -1630,7 +1648,9 @@ function mentionsIn(x: Text, as: ScrubAs = {}, hiddenCivics: readonly Street[] =
       // avalon »: SMS writes streets in lower case; fix7's own forms: the street said, its small civic in the next text)
       // (round 8: Québécois « su / sul » are « sur », ERRATA 42 P3)
       const surBare = (w === 'sur' || w === 'su' || w === 'sul') && s && s.k === k + 1 && (s.deny === 'car' || s.deny === 'brand' || s.deny === 'colour');
-      if (s && !(s.near && w === 'on' && !x.T[j].up) && (!s.deny || x.T[s.k].up || anyCase || surBare)) {
+      // (ERRATA 49, round 9: a lower-case word of the vocabulary after an article there is a landmark, « near the park »:
+      // no mention, unless on file; `anyCase`, net 1's « does the text mention a street », still reads it)
+      if (s && !(s.near && w === 'on' && !x.T[j].up) && (!s.deny || x.T[s.k].up || anyCase || surBare) && (anyCase || !landmarkWord(x, k, s))) {
         const e = withDirection(x, s.end);
         add(s.k, e, 'marker');
         // (e) « coin Beaubien et Lajeunesse »: the second street of a corner
@@ -1685,7 +1705,7 @@ function mentionsIn(x: Text, as: ScrubAs = {}, hiddenCivics: readonly Street[] =
     // an everyday word or a name after an explained number is a person or a thing more often than a street (« facture [n°]
     // Julie Tremblay », « 10 h [n°] Jean », « [n°] de main d'oeuvre »): only a name of no list (« [n°] beaubein »)
     const name = runText(x, s.k, s.end);
-    if (s.deny || s.typed || TOWNS.has(name) || PLACE_WORDS.has(name) || (s.k === s.end && everyday(name)) || out.some((m) => m.start <= x.T[s.k].s && m.end > x.T[s.k].s)) continue;
+    if (s.deny || s.typed || TOWNS.has(name) || PLACE_WORDS.has(name) || landmarkAt(x, s.k) || (s.k === s.end && everyday(name)) || out.some((m) => m.start <= x.T[s.k].s && m.end > x.T[s.k].s)) continue;
     add(s.k, withDirection(x, s.end), 'civic');
   }
   return merged(out.sort((a, b) => a.start - b.start)) as Mention[];
