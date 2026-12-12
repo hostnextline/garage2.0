@@ -44,12 +44,12 @@ const lightInk = all.find((b) => b.sel.startsWith(':root,'))!.vars;
 const darkInk = all.find((b) => b.sel.includes("[data-mode='dark']") && b.vars['--ink'])!.vars;
 
 describe('ERRATA 56: a more opaque glass for the surfaces that carry words over the page', () => {
-  it('every theme that sets its glass sets `--glass-read` too, at least 0.9 opaque', () => {
+  it('every theme that sets its glass sets `--glass-read` too, at least 0.94 opaque (0.90 still let a 60 px title ghost through on the after pictures)', () => {
     expect(themed.length).toBeGreaterThanOrEqual(8);
     for (const b of themed) {
       const v = b.vars['--glass-read'];
       expect(v, `${b.sel}: --glass-read`).toBeTruthy();
-      expect(color(v)[3], `${b.sel}: ${v}`).toBeGreaterThanOrEqual(0.9);
+      expect(color(v)[3], `${b.sel}: ${v}`).toBeGreaterThanOrEqual(0.94);
     }
   });
   it('« less transparency » (the setting, or the phone\'s): `--glass-read` is solid, like the other glass', () => {
@@ -75,6 +75,9 @@ describe('ERRATA 56: a more opaque glass for the surfaces that carry words over 
     expect(rule).toMatch(/var\(--glass-read\)/);
     expect(rule).toMatch(/var\(--glass-sheen\)/);
     expect(rule).toMatch(/backdrop-filter:\s*blur\(/);
+    // a red button behind must not blush through: less saturation than the strong glass's 170 %
+    const own = [...base.matchAll(/\.glass-read\s*\{([^}]*)\}/g)].map((m) => m[1]).find((r) => r.includes('var(--glass-read)')) ?? '';
+    expect(Number(/backdrop-filter:\s*blur\(\d+px\) saturate\((\d+)%\)/.exec(own)?.[1])).toBeLessThanOrEqual(130);
     expect(base).toMatch(/\.glass,\s*\.glass-strong,\s*\.glass-read\s*\{/);
     expect(base).toMatch(/\[data-glass='off'\][^{]*\.glass-read/);
     expect(base).toMatch(/prefers-reduced-transparency[\s\S]*\.glass-read/);
