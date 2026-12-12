@@ -106,11 +106,12 @@ describe('a moment in words (§3.4, §7.5)', () => {
   const m = (o: Partial<CardMoment> = {}): CardMoment => ({ n: 1, day: '2026-12-17', block: 'pm', win_start: null, win_end: null, flex: false, kind: 'truck', add_min: 12, unmeasured: false, best: true, ask: null, ...o });
   it('« Jeu. 17 déc. », the block’s hours, « Avec le camion », « + 12 min de route », « Meilleur »', () => {
     expect(dayShort('2026-12-17', 'fr')).toMatch(/^Jeu\.? 17 déc\.?$/);
-    expect(momentWords(m(), 'fr')).toEqual({ day: dayShort('2026-12-17', 'fr'), hours: '13 h – 17 h', kind: 'Avec le camion', road: '+ 12 min de route', best: true });
+    // the hours and the road never break across two lines (ERRATA 70: no-break spaces)
+    expect(momentWords(m(), 'fr')).toEqual({ day: dayShort('2026-12-17', 'fr'), hours: '13\u00a0h\u00a0–\u00a017\u00a0h', kind: 'Avec le camion', road: '+\u00a012\u00a0min\u00a0de\u00a0route', best: true });
     expect(momentWords(m({ kind: 'car' }), 'en').kind).toBe('With the car');
   });
   it('a window, a flexible day', () => {
-    expect(momentWords(m({ block: 'day', win_start: 840, win_end: 1080 }), 'fr').hours).toBe('14 h – 18 h');
+    expect(momentWords(m({ block: 'day', win_start: 840, win_end: 1080 }), 'fr').hours).toBe('14\u00a0h\u00a0–\u00a018\u00a0h');
     expect(momentWords(m({ block: 'day', flex: true }), 'fr').hours).toBe('Dans la journée');
   });
   it('not measured: said so, never « Meilleur »; an area: no minutes at all', () => {

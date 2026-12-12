@@ -266,13 +266,27 @@ export function labelOf(key: string | readonly string[], lang: MuseLang): string
   return dotted;
 }
 
-/** a value in words on a line */
-function said(v: unknown, lang: MuseLang): string {
+/** the words of a few values as the screens say them (ERRATA 70: « medium → high », « 1, 2, 3 », « note » were raw) */
+const EFFORT: Record<MuseLang, Record<string, string>> = { fr: { low: 'Bas', medium: 'Moyen', high: 'Élevé' }, en: { low: 'Low', medium: 'Medium', high: 'High' } };
+const SKIP_WORDS: Record<MuseLang, Record<string, string>> = { fr: { note: 'Note au dossier', job_change: 'Notes d’un rendez-vous' }, en: { note: 'Note on a file', job_change: 'Notes of an appointment' } };
+/** a value in words on a line: by its key (`path`), as the screens show it — the blocks « 8 h – 12 h », the detour « 30 % »
+    (stored 1.3), the effort « Moyen », the pilot's days by name, the skip in words, a decimal « 4,5 » in French — else
+    yes / no, a list, the value (ERRATA 70: blocks were JSON, « medium → high », days « 1, 2, 3 », the detour « 1.3 ») */
+function said(v: unknown, lang: MuseLang, path: string | readonly string[] = ''): string {
   const w = T[lang];
+  const key = (typeof path === 'string' ? path.split('.') : [...path]).pop() ?? '';
   if (v === undefined || v === null) return w.none;
   if (typeof v === 'boolean') return v ? w.yes : w.no;
+  if (key === 'effort' && typeof v === 'string') return EFFORT[lang][v] ?? v;
+  if (key === 'detour' && typeof v === 'number') return `${Math.round((v - 1) * 100)}\u00a0%`;
+  if (key === 'days' && Array.isArray(v) && v.every((d) => Number.isInteger(d) && d >= 0 && d <= 6)) return v.length ? v.map((d) => DOW[lang][d as number]).join(', ') : w.none;
+  if (key === 'skip' && Array.isArray(v)) return v.length ? v.map((x) => SKIP_WORDS[lang][String(x)] ?? String(x)).join(', ') : w.none;
+  if (key === 'blocks' && Array.isArray(v) && v.every((b) => b && typeof b === 'object' && typeof (b as { start?: unknown }).start === 'number')) {
+    return v.map((b) => { const x = b as { start: number; end: number }; return `${clock(x.start, lang)} – ${clock(x.end, lang)}`; }).join(', ');
+  }
   if (Array.isArray(v)) return v.length ? v.map((x) => said(x, lang)).join(', ') : w.none;
   if (typeof v === 'object') return JSON.stringify(v);
+  if (typeof v === 'number' && lang === 'fr') return String(v).replace('.', ',');
   return String(v);
 }
 const rangesSaid = (r: Range[] | undefined | null, lang: MuseLang) =>
@@ -473,7 +487,7 @@ async function readCol(db: SupabaseClient, cols: string): Promise<Record<string,
 }
 /** the lines of a key change */
 const keyLines = (keys: KeyChange[], lang: MuseLang): CardLine[] =>
-  keys.map((c) => ({ label: labelOf(c.path, lang), before: c.had ? said(c.before, lang) : T[lang].byDefault, after: c.drop ? T[lang].byDefault : said(c.after, lang) }));
+  keys.map((c) => ({ label: labelOf(c.path, lang), before: c.had ? said(c.before, lang, c.path) : T[lang].byDefault, after: c.drop ? T[lang].byDefault : said(c.after, lang, c.path) }));
 
 /** the jobs of the vehicle booked on the days the new hours cover, whose arrival falls outside them (read as him) */
 async function jobsOutside(db: SupabaseClient, a: Extract<SettingArgs, { part: 'hours' }>, lang: MuseLang) {

@@ -18,7 +18,7 @@ import { CustomerPicker } from '../../customers/CustomerPicker';
 import { CardMap } from './CardMap';
 import { SmsLine } from './SmsLine';
 import { PlaceField } from './PlaceField';
-import { momentWords } from './words';
+import { momentWords, midLine, overlaps } from './words';
 import type { CardFlow } from './useCard';
 
 export function BookingCardView(p: { flow: CardFlow }) {
@@ -32,6 +32,7 @@ export function BookingCardView(p: { flow: CardFlow }) {
   const live = actionable(f.phase);
   const missing = bookingMissing(c, { first_name: typed.first_name, phone: typed.phone });
   const w = momentWords(c.moment, l, !!c.area && !picked);
+  const others = c.others.filter((m) => !overlaps(m, c.moment));
   const file = c.customer ? customerRow(c.customer.id) : undefined;
   const addressShown = picked?.address || file?.address || '';
   const name = c.customer?.name || [nc?.first_name, nc?.last_name].filter(Boolean).join(' ');
@@ -101,13 +102,19 @@ export function BookingCardView(p: { flow: CardFlow }) {
       <p style={{ margin: 0 }} data-testid="muse-booking-total"><b>{c.total_cents == null ? t('museCards.booking.totalByHour') : t('museCards.booking.total', { total: money(c.total_cents, l) })}</b></p>
       {/* the moment */}
       <p class="muse-card-when" style={{ margin: 0 }} data-testid="muse-booking-when">
-        <b>{w.day}</b> <span class="num">{w.hours}</span>{w.kind && <> <span>{w.kind}</span></>}{w.road && <> <span class="muted" data-testid="muse-booking-road">{w.road}</span></>}
+        {/* one line with its separators (ERRATA 70: « Jeu. 17 déc. 8 h – 12 h Avec le camion + 26 min de route » ran together) */}
+        <b>{w.day}</b>{' · '}<span class="num">{w.hours}</span>{w.kind && <>{' · '}<span>{midLine(w.kind)}</span></>}{w.road && <>{' · '}<span class="muted" data-testid="muse-booking-road">{w.road}</span></>}
         {c.area && !picked && <> <span class="muted">({t('museCards.moments.near', { label: c.area.label })})</span></>}
       </p>
       <CardMap ask={c.moment.ask} area={picked ? null : c.area} day={c.moment.day} name={name} address={addressShown} noAdds />
-      {live && c.others.length > 0 && (
-        <div class="row-wrap" data-testid="muse-booking-others" aria-label={t('museCards.booking.others')}>
-          {c.others.map((m) => { const o = momentWords(m, l, !!c.area && !picked); return <Button key={m.n} size="sm" onClick={() => f.pick(m.n)} data-testid={`muse-booking-other-${m.n}`}>{`${o.day}, ${o.hours}`}</Button>; })}
+      {/* the other moments under their heading, never one that overlaps the chosen moment (ERRATA 70: « 9 h – 13 h » and
+          « 10 h – 14 h » were offered beside a chosen « 8 h – 12 h », with no word of what they were) */}
+      {live && others.length > 0 && (
+        <div class="stack muse-booking-others" data-testid="muse-booking-others">
+          <p class="small muted" style={{ margin: 0 }}>{t('museCards.booking.others')}</p>
+          <div class="row-wrap">
+            {others.map((m) => { const o = momentWords(m, l, !!c.area && !picked); return <Button key={m.n} size="sm" onClick={() => f.pick(m.n)} data-testid={`muse-booking-other-${m.n}`}>{`${o.day}, ${o.hours}`}</Button>; })}
+          </div>
         </div>
       )}
       {/* the address of this appointment */}

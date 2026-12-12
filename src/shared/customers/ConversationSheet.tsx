@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { RefreshCw, Send } from 'lucide-preact';
 import { t, lang } from '../../lib/i18n';
-import { stamp } from '../../lib/dates';
+import { talkStamp } from '../../lib/dates';
 import { customer as customerRow, customerName } from '../../data/select';
 import { conversation, sendChat, errorMessage, type ChatMessage } from '../../data/api';
 import { net } from '../../data/sync';
@@ -128,7 +128,7 @@ function Open(p: { customerId: string; onClose: () => void; extra?: (api: SlotAp
             <div key={m.id} class={`conv-msg is-${m.dir}`} data-testid={`conversation-${m.dir}`}>
               <Attachments files={m.files} />
               {m.body.trim() && <p>{m.body}</p>}
-              <span class="conv-meta">{m.dir === 'in' ? t('conversation.them') : t('conversation.us')}{m.at ? `, ${stamp(m.at, l)}` : ''}</span>
+              <span class="conv-meta">{m.dir === 'in' ? t('conversation.them') : t('conversation.us')}{m.at ? `, ${talkStamp(m.at, l)}` : ''}</span>
             </div>
           ))}
           <div ref={end} />

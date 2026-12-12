@@ -93,7 +93,7 @@ describe('an `action` card: the server’s preview, the real map, the buttons it
     expect(q('muse-map')).toBeTruthy();
     expect(maps().some((m) => m.markers.some((k) => k.id === 'new-stop'))).toBe(true);
     // the moved stop is the customer, never « Nouveau rendez-vous » (review-app F12)
-    expect(maps().at(-1)!.markers.find((k) => k.id === 'new-stop')).toMatchObject({ label: 'Jean T.' });
+    expect(maps().at(-1)!.markers.find((k) => k.id === 'new-stop')).toMatchObject({ label: 'Jean' });  // the strip's name form (ERRATA 70)
     expect(all('muse-card-actions')[0].textContent).toBe('ConfirmerModifierAnnuler');
     expect(q('muse-card-state')!.textContent).toBe('En attente de ta confirmation');
     expect(q('muse-card-taint')).toBeNull();
@@ -242,8 +242,8 @@ describe('the `moments` card (§7.5)', () => {
   it('each place in words: day, hours, car or truck, what it adds; « Meilleur » on the first measured only; never a name', async () => {
     await show(card());
     const rows = all('muse-moments')[0].querySelectorAll('.muse-moment-pick');
-    expect(rows[0].textContent).toMatch(/^Jeu\.? 17 déc\.?13 h – 17 hAvec le camion\+ 12 min de routeMeilleur$/);
-    expect(rows[1].textContent).toMatch(/Avec la voitureRoute pas encore mesurée$/);
+    expect(rows[0].textContent!.replace(/[\u00a0\u202f]/g, ' ')).toMatch(/^Jeu\.? 17 déc\.?13 h – 17 havec le camion\+ 12 min de routeMeilleur$/);
+    expect(rows[1].textContent).toMatch(/avec la voitureRoute pas encore mesurée$/);
     expect(text()).not.toMatch(/Saleh|Adam|Camion Complet/);
   });
   it('an area: « près de Laval », no minutes, its map a pin with no « + N min »', async () => {
@@ -270,12 +270,12 @@ describe('the `booking` card (§7.5)', () => {
   it('the customer, the car, the lines at their list price, « Total : … + tx », the moment, the map, the text line', async () => {
     await show(booking());
     expect(q('muse-booking-customer')!.textContent).toBe('Marc Tremblay');
-    expect(q('muse-booking-car')!.textContent).toBe('Voiture : 2012 Honda Civic');
+    expect(q('muse-booking-car')!.textContent!.replace(/[\u00a0\u202f]/g, ' ')).toBe('Véhicule du client : 2012 Honda Civic');  // ERRATA 70
     expect(q('muse-booking-services')!.textContent).toMatch(/Changement d’huile89,99\s\$/);
     expect(q('muse-booking-total')!.textContent).toMatch(/^Total : 89,99\s\$ \+ tx$/);
-    expect(q('muse-booking-road')!.textContent).toBe('+ 12 min de route');
+    expect(q('muse-booking-road')!.textContent!.replace(/[\u00a0\u202f]/g, ' ')).toBe('+ 12 min de route');
     expect(q('muse-map')).toBeTruthy();
-    expect(q('muse-booking-text')!.textContent).toBe('Marc recevra le texto de confirmation');
+    expect(q('muse-booking-text')!.textContent).toBe('Marc recevra le texto de confirmation.');  // its full stop (ERRATA 70)
     expect(all('muse-card-actions')[0].textContent).toBe('RéserverModifierAnnuler');
     expect((q('muse-booking-book') as HTMLButtonElement).disabled).toBe(false);
   });
@@ -295,7 +295,7 @@ describe('the `booking` card (§7.5)', () => {
     api.reviseCard.mockResolvedValue({ ok: true, card: booking({ area, place: { required: true, prefill: null, picked }, moment: moment({ add_min: 18 }) }) });
     await tap('fake-pick');
     expect(api.reviseCard).toHaveBeenCalledWith(ID, { place: picked });
-    expect(q('muse-booking-road')!.textContent).toBe('+ 18 min de route');
+    expect(q('muse-booking-road')!.textContent!.replace(/[\u00a0\u202f]/g, ' ')).toBe('+ 18 min de route');
     expect((q('muse-booking-book') as HTMLButtonElement).disabled).toBe(false);
   });
   it('« Réserver »: the confirmation text already went; its outcome with the app’s words', async () => {
@@ -356,7 +356,7 @@ describe('the `booking` card (§7.5)', () => {
     await act(async () => { all('muse-booking-car-pick')[1].click(); });
     await tick();
     expect(api.reviseCard).toHaveBeenCalledWith(ID, { vehicle_id: 'V2' });
-    expect(q('muse-booking-car')!.textContent).toBe('Voiture : 2019 Mazda CX-5');
+    expect(q('muse-booking-car')!.textContent!.replace(/[\u00a0\u202f]/g, ' ')).toBe('Véhicule du client : 2019 Mazda CX-5');
   });
   it('« Modifier »: the booking screen filled from the proposal, the card « Continué dans l’app »', async () => {
     await show(booking());

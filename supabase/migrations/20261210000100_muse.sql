@@ -150,7 +150,7 @@ alter table public.settings add column if not exists muse jsonb not null default
      "chat": { "draft_open": true, "bot_staff": null,
        "auto": { "mode": "off", "shadow_since": null, "hours": { "from": "08:00", "to": "20:00", "days": [1,2,3,4,5,6] },
          "wait_s": 60, "caps": { "per_number_day": 3, "per_day": 30, "bookings_day": 6, "booking_per_customer_days": 7 },
-         "budget_usd": 20, "book": true, "services": null, "sign": "— Muse, l''assistant de H.I.S. Écrivez HUMAIN pour parler à quelqu''un." } } }'::jsonb
+         "budget_usd": 20, "book": true, "services": null, "sign": "— Muse, l’assistant de H.I.S. Écrivez HUMAIN pour parler à quelqu’un." } } }'::jsonb
   check (jsonb_typeof(muse) = 'object');
 grant update (muse) on public.settings to authenticated;
 

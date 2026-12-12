@@ -90,11 +90,11 @@ import { RouteInline } from '../../moment/RoutePreview';
 describe('ERRATA 57 a, f: ONE drive time on a booking card (the planner\'s); a full stop between two sentences', () => {
   it('the card says « + 12 min de route » once; its map says where the stop goes, with its full stop, and no other figure', async () => {
     await show(booking());
-    expect(q('muse-booking-road')!.textContent).toBe('+ 12 min de route');
+    expect(q('muse-booking-road')!.textContent!.replace(/[\u00a0\u202f]/g, ' ')).toBe('+ 12 min de route');  // never broken (ERRATA 70)
     const facts = q('route-inline-facts')!.textContent!;
     expect(facts).toMatch(/^Arrêt \d sur \d dans la journée, sur .+\.$/);
     expect(facts).not.toMatch(/ajoute|Route ajoutée/);
-    expect(text().match(/de route/g)).toHaveLength(1);
+    expect(text().match(/de[\s\u00a0]route/g)).toHaveLength(1);
   });
   it('the app\'s own small map (no planner line beside it) still says what the stop adds, after a full stop', async () => {
     await act(async () => { render(<RouteInline ask={{ day: '2026-12-17', block: 'pm', truckId: 'T1', lat: 45.5, lng: -73.62, name: 'Marc', address: '', when: 'Jeudi', eta: null, exact: false, exclude: null, row: null }} />, box); });
@@ -146,7 +146,7 @@ describe('ERRATA 57 c: « Places possibles » — at most 4 places that do not o
   const card = (offers: CardMoment[]): MomentsCard => ({ type: 'moments', id: ID, status: 'draft', expires_at: LATER, offers, area: null, taken: false, tainted: null });
   it('ten 4-hour windows (nine on one day): 8–12, 12–16, 16–20 and the other day first; « Voir plus (6) » shows the rest', async () => {
     await show(card(ten));
-    const hours = () => [...box.querySelectorAll('.muse-moment-pick')].map((b) => `${b.querySelector('.muse-moment-day')!.textContent} ${b.querySelector('.muse-moment-hours')!.textContent}`);
+    const hours = () => [...box.querySelectorAll('.muse-moment-pick')].map((b) => `${b.querySelector('.muse-moment-day')!.textContent} ${b.querySelector('.muse-moment-hours')!.textContent}`.replace(/[\u00a0\u202f]/g, ' '));
     expect(hours()).toEqual(['Jeu. 17 déc. 8 h – 12 h', 'Jeu. 17 déc. 12 h – 16 h', 'Jeu. 17 déc. 16 h – 20 h', 'Ven. 18 déc. 8 h – 12 h']);
     expect(q('muse-moments-more')!.textContent).toBe('Voir plus (6)');
     await tap('muse-moments-more');
@@ -165,7 +165,7 @@ describe('ERRATA 57 c: « Places possibles » — at most 4 places that do not o
   });
   it('the car and the truck in the same window are two real choices: both shown', async () => {
     await show(card([WIN(1, 480), { ...WIN(2, 480), kind: 'car' }, WIN(3, 540)]));
-    expect([...box.querySelectorAll('.muse-moment-kind')].map((k) => k.textContent)).toEqual(['Avec le camion', 'Avec la voiture']);
+    expect([...box.querySelectorAll('.muse-moment-kind')].map((k) => k.textContent)).toEqual(['avec le camion', 'avec la voiture']);  // mid-line (ERRATA 70)
     expect(q('muse-moments-more')!.textContent).toBe('Voir plus (1)');
   });
   it('a place\'s map does not say a second drive time either (the line says the planner\'s)', async () => {
@@ -185,7 +185,7 @@ describe('ERRATA 60: on the move card the moved stop sits on its route, with its
     expect(fresh.number).toBe(2);
     expect(last.markers.find((m) => m.id === 'J1')!.number).toBe(1);
     expect(last.lines.some((l) => l.points.some(([la, ln]) => la === 45.5 && ln === -73.62)), 'a leg of the route ends at it').toBe(true);
-    expect(q('route-inline-stops')!.textContent).toContain('2Jean T.');
+    expect(q('route-inline-stops')!.textContent).toContain('2Jean');  // the strip's name form (ERRATA 70)
   });
   it('without it (the app\'s own exact move): as before, a pin without a number', async () => {
     await show(move({ ask: { ...EXACT, row: null } }));

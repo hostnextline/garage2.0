@@ -30,11 +30,30 @@ export function momentWords(m: CardMoment, l: Lang, area = false): MomentWords {
   let road: string | null = null;
   if (!area) {
     if (m.unmeasured) road = t('museCards.moments.unmeasured', undefined, l);
-    else if (m.add_min != null) road = t('museCards.moments.road', { d: duration(m.add_min, l) }, l);
+    // never broken inside (ERRATA 70: « + » alone at the end of a line, « route » alone on the next)
+    else if (m.add_min != null) road = unbroken(t('museCards.moments.road', { d: duration(m.add_min, l) }, l));
   }
-  return { day: dayShort(m.day, l), hours, kind, road, best: m.best && !m.unmeasured && !area };
+  // a clock's hours never break (« 8 h – 12 h »); « Dans la journée » is words
+  const timed = m.block !== 'day' && m.block != null || (m.win_start != null && m.win_end != null);
+  return { day: dayShort(m.day, l), hours: timed ? unbroken(hours) : hours, kind, road, best: m.best && !m.unmeasured && !area };
 }
 
+/** words that never break across two lines (ERRATA 70: « 45 » then « min », « + » then « 26 min de route »): every space a
+    no-break space */
+export const unbroken = (s: string): string => s.replace(/ /g, '\u00a0');
+/** « Avec le camion » in the middle of a line: « avec le camion » (ERRATA 70) */
+export const midLine = (s: string): string => s.charAt(0).toLocaleLowerCase() + s.slice(1);
+/** two moments overlap: the same day, the same vehicle kind (or one not said), overlapping hours (a block's, a window's, or
+    the whole day) */
+export function overlaps(a: CardMoment, b: CardMoment): boolean {
+  const span = (m: CardMoment): [number, number] => {
+    if (m.block && m.block !== 'day') { const k = blockOfKey(m.block as 'am' | 'pm' | 'eve'); return [k.start, k.end]; }
+    return m.win_start != null && m.win_end != null ? [m.win_start, m.win_end] : [0, 1440];
+  };
+  if (a.day !== b.day || !(a.kind === b.kind || a.kind == null || b.kind == null)) return false;
+  const [x, y] = span(a), [c, d] = span(b);
+  return x < d && c < y;
+}
 /** how many places the « Places possibles » card shows first (ERRATA 57 c: at most 4, « Voir plus » for the rest) */
 export const FIRST_MOMENTS = 4;
 /** the places shown first: in the server's order (the best first), each one that does not overlap a place already kept

@@ -149,7 +149,7 @@ export interface AutoCfg {
 }
 export interface ChatCfg { draft_open: boolean; bot_staff: string | null; auto: AutoCfg }
 
-export const SIGN = "— Muse, l'assistant de H.I.S. Écrivez HUMAIN pour parler à quelqu'un.";
+export const SIGN = '— Muse, l’assistant de H.I.S. Écrivez HUMAIN pour parler à quelqu’un.';
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {});
 const num = (v: unknown, d: number, min: number, max: number) => { const n = Number(v); return v != null && Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : d; };
 

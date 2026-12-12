@@ -25,6 +25,9 @@ export function ActionCardView(p: { flow: CardFlow }) {
   const live = actionable(f.phase);
   const j = jobRow(c.target.job_id);
   const name = j ? customerName(customerRow(j.customer_id)) : '';
+  // on the map and its strip the stops are named by their first name (« Alice », « Benoit »): the moved one too (ERRATA 70)
+  const cu = j ? customerRow(j.customer_id) : null;
+  const first = (cu?.first_name || '').trim() || cu?.company || name;
   const modify = () => { const w = f.modify(); if (w === 'words' && c.message) setWords(c.message.words); else if (w === 'tell') setTell(true); };
   // a move that makes someone late: one primary « Confirmer » (with their names), « Choisir une autre heure » beside it
   const late = c.kind === 'move' && c.choices.some((x) => x.choice === 'late_ok');
@@ -33,7 +36,7 @@ export function ActionCardView(p: { flow: CardFlow }) {
       <LineList lines={c.lines} />
       <WarningList warnings={c.warnings} />
       {/* a move: the stop on the map is the customer moved, never « Nouveau rendez-vous » (review-app F12) */}
-      {c.ask && <CardMap ask={c.ask} name={name} label={c.kind === 'move' && name ? name : undefined} address={c.place?.picked?.address || j?.address || ''} />}
+      {c.ask && <CardMap ask={c.ask} name={name} label={c.kind === 'move' && first ? first : undefined} address={c.place?.picked?.address || j?.address || ''} />}
       {c.place && (live || f.local.busy) && <PlaceField field={c.place} open={live} onPlace={(place) => void f.revise({ place })} />}
       {c.message && (
         <div class="muse-card-message stack" data-testid="muse-card-message">

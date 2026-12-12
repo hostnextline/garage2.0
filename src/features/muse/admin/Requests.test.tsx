@@ -43,7 +43,7 @@ describe('« Demandes de changement »', () => {
     expect(item.textContent).toContain('Bouton Réserver vert');
     expect(item.textContent).toContain('Envoyée le 10 déc. 2026');
     // ERRATA 57 e: the screen's name, never its address
-    expect(item.textContent).toContain('Écran : Réserver');
+    expect(item.textContent!.replace(/[\u00a0\u202f]/g, ' ')).toContain('Écran : Réserver');  // no-break spaces (ERRATA 70)
     expect(item.textContent).not.toContain('/book');
     expect(item.textContent).toContain('1 capture d’écran');
     expect(item.textContent).toContain('Plus foncé.');

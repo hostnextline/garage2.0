@@ -115,7 +115,7 @@ export const museChat = {
   },
   /* Réglages → Muse → « Pilote automatique » (§21.5, errata 2 : le compte de Hassan) */
   settings: {
-    help: 'Muse répond seul aux textos des clients, comme quelqu’un du bureau. Commence par « Essai » : Muse écrit ce qu’il AURAIT envoyé, rien ne part. Tout est dans « Questions de l’équipe » → « Pilote automatique ».',
+    help: 'Muse répond seul aux textos des clients, comme quelqu’un du bureau. Commence par «\u00a0Essai\u00a0»\u00a0: Muse écrit ce qu’il AURAIT envoyé, rien ne part. Tout est dans «\u00a0Questions de l’équipe\u00a0» → «\u00a0Pilote automatique\u00a0».',
     mode: 'Mode',
     modes: { off: 'Éteint', shadow: 'Essai', on: 'En vrai' },
     modeHelp: { off: 'Muse ne répond pas seul.', shadow: 'Essai : Muse écrit ce qu’il AURAIT envoyé, rien ne part.', on: 'Muse répond et réserve seul, selon les règles ci-dessous.' },

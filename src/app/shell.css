@@ -16,8 +16,10 @@
 .tabbar { position: fixed; z-index: 30; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); display: flex; align-items: stretch; justify-content: space-around;
   border-radius: 22px; padding: 6px; }
 .tab { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 56px; border-radius: 16px;
-  color: var(--ink-2); text-decoration: none; font-size: 11.5px; font-weight: 520; font-stretch: 96%; border: 0; background: transparent; padding: 0 2px; }
-.tab span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  color: var(--ink-2); text-decoration: none; font-size: 11.5px; font-weight: 520; font-stretch: 96%; border: 0; background: transparent; padding: 2px 2px; }
+/* a label is never cut (ERRATA 70: « Vue d'ense… »): it takes a second line when it must; every icon stays on one line */
+.tab span { max-width: 100%; white-space: normal; text-align: center; line-height: 1.1; overflow-wrap: normal; hyphens: none; }
+.tabbar .tab:not(.tab-add) { justify-content: flex-start; padding-top: 7px; }
 .tab[aria-current='page'] { color: var(--ink); background: var(--sunken); }
 .tab[aria-current='page'] svg { color: var(--accent-ink); }
 .tab-add { flex: 0 0 72px; }

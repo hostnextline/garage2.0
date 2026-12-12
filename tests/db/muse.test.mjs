@@ -110,7 +110,7 @@ test('settings.muse: the owner changes it, nobody else on the team; admin_staff 
   assert.equal(start.chat.bot_staff, null);
   assert.equal(start.chat.auto.mode, 'off');
   assert.equal(start.budget_usd, 100);
-  assert.equal(start.chat.auto.sign, '— Muse, l\'assistant de H.I.S. Écrivez HUMAIN pour parler à quelqu\'un.');
+  assert.equal(start.chat.auto.sign, '— Muse, l’assistant de H.I.S. Écrivez HUMAIN pour parler à quelqu’un.');
   // the owner: kept (the column's grant)
   await h.as(owner);
   assert.equal((await h.q(`update public.settings set muse = jsonb_set(muse, '{on}', 'true') where id = 1 returning id`)).length, 1);

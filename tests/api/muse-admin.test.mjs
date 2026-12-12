@@ -379,3 +379,24 @@ test('another owner\'s « Questions de l\'équipe » holds none of the admin\'s 
   const hisLog = await muse({ action: 'log' }, adminJwt);
   assert.ok(hisLog.questions.some((x) => x.staff_id === admin && x.private));
 });
+
+// ERRATA 70 (round 11): a setting card says its VALUES in the screens' words too — never JSON, a key or a stored multiplier
+test('ERRATA 70: the setting cards say their values in words (blocks « 8 h – 12 h », the detour « 30 % », « Moyen → Élevé », day names, « 4,5 », the skip in words)', async () => {
+  const cases = [
+    [{ part: 'booking', values: { blocks: [{ key: 'am', start: 480, end: 720 }, { key: 'pm', start: 720, end: 960 }, { key: 'eve', start: 960, end: 1200 }] } }, (a) => /^8 h – 12 h, 12 h – 16 h, 16 h – 20 h$/.test(a)],
+    [{ part: 'booking', values: { detour_pct: 30 } }, (a) => a === '30 %'],
+    [{ part: 'booking', values: { near_km: 4.5 } }, (a) => a === '4,5'],
+    [{ part: 'muse', values: { effort: 'high' } }, (a) => a === 'Élevé'],
+    [{ part: 'muse', values: { 'chat.auto.hours.days': [1, 2, 3, 4, 5] } }, (a) => a === 'lundi, mardi, mercredi, jeudi, vendredi'],
+    [{ part: 'muse', values: { skip: ['note'] } }, (a) => a === 'Note au dossier'],
+  ];
+  const seen = [];
+  for (const [args, ok] of cases) {
+    const r = await call(adminJwt, 'un réglage', 'propose_setting', args);
+    assert.ok(r.card, JSON.stringify(r.result));
+    const l = r.card.lines[0];
+    seen.push([l.label, l.before, l.after]);
+    assert.ok(ok(String(l.after).replace(/[  ]/g, ' ')), `${l.label}: « ${l.after} » (${JSON.stringify(seen)})`);
+    assert.doesNotMatch(String(l.before ?? ''), /[{}"]|medium|high|^\d\.\d/, `${l.label} before: ${l.before}`);
+  }
+});

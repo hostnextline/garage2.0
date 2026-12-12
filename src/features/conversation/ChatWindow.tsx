@@ -7,7 +7,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Minus, X, Send, UserRound, CalendarPlus } from 'lucide-preact';
 import { t, lang } from '../../lib/i18n';
-import { stamp } from '../../lib/dates';
+import { talkStamp } from '../../lib/dates';
 import { formatPhone } from '../../lib/text';
 import { errorMessage } from '../../lib/errors';
 import { conversation, conversationPhone, sendChat, sendChatPhone, type ChatMessage } from '../../data/api';
@@ -117,7 +117,7 @@ export function ChatWindow(p: { chat: Chat; texts: IncomingText[]; who: string |
           <div key={m.id} class={`conv-msg is-${m.dir}`} data-testid={`text-window-${m.dir}`}>
             <Attachments files={m.files} />
             {m.body.trim() && <p>{m.body}</p>}
-            <span class="conv-meta">{m.at ? stamp(m.at, l) : ''}</span>
+            <span class="conv-meta">{m.at ? talkStamp(m.at, l) : ''}</span>
           </div>
         ))}
         {state !== 'ok' && <p class="small muted conv-win-note" data-testid="text-window-note">{t(`conversation.bubble.${state === 'off' ? 'off' : 'error'}`)}</p>}

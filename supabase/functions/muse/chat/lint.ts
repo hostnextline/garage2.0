@@ -115,6 +115,9 @@ const HOUR_RE = /(?<![\d:])(\d{1,2})\s?h(?:eures?)?(?:\s?(\d{2}))?(?![\p{L}\d])|
 /** « 1 h de travail », « environ 2 h »: a length, not a time of day */
 const LENGTH_BEFORE = /(?:environ|à peu près|a peu pres|pendant|prend|prendra|dure|durée|duree|en|about|around|takes|take|for|within|in)\s*$/iu;
 const LENGTH_AFTER = /^\s*(?:de travail|of work|de route|of driving)/iu;
+/** a length of time after a number (« environ 45 minutes », « 45 minutes de travail »: ERRATA 70, never a number to flag when
+    said as a length — LENGTH_BEFORE before it, or « de travail / de route » after the unit) */
+const DURATION_AFTER = /^\s*(?:minutes?|mins?|heures?|hours?|hrs?)(?![\p{L}])/iu;
 
 /* ———— promises Muse never makes (fr / en): a gift, a discount in any words (« prix d'ami », « on vous l'offre »,
    « offert », « un spécial », « deal », « aucuns frais »: fix2 C), a percentage (« 50 % de réduction », « 50% off »; the
@@ -272,6 +275,8 @@ export function lint(words: string, f: LintFacts): Flag[] {
     const cents = centsOf(m[1], m[2]), n = Number(m[1].replace(/\D/g, ''));
     if (allowed.has(cents)) continue;
     if (m[2] == null && (years.has(n) || (n >= 1 && n <= 31 && doms.has(n)) || (n <= 20 && COUNTED.test(text.slice(b))))) continue;
+    const unit = m[2] == null ? DURATION_AFTER.exec(text.slice(b)) : null;
+    if (unit && (LENGTH_BEFORE.test(text.slice(Math.max(0, a - 24), a)) || LENGTH_AFTER.test(text.slice(b + unit[0].length)))) continue;
     add('number', m[0]);
   }
 

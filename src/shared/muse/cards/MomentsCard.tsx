@@ -14,7 +14,7 @@ import { RouteListsInline } from '../../moment/RouteListsInline';
 import type { CardMoment, MomentsCard as MomentsCardT } from '../cardTypes';
 import { CardShell, StateLine, TaintLine } from './parts';
 import { previewAsk, mapAccess } from './CardMap';
-import { momentWords, distinctMoments } from './words';
+import { momentWords, distinctMoments, midLine } from './words';
 import type { CardFlow } from './useCard';
 
 export function MomentsCardView(p: { flow: CardFlow }) {
@@ -45,7 +45,7 @@ export function MomentsCardView(p: { flow: CardFlow }) {
               <button type="button" class="muse-moment-pick" disabled={!open || f.local.busy} onClick={() => f.pick(m.n)} data-testid={`muse-moment-${m.n}`}>
                 <b class="muse-moment-day">{w.day}</b>
                 <span class="muse-moment-hours num">{w.hours}</span>
-                {w.kind && <span class="muse-moment-kind">{w.kind}</span>}
+                {w.kind && <span class="muse-moment-kind">{midLine(w.kind)}</span>}
                 {w.road && <span class="muse-moment-road" data-testid="muse-moment-road">{w.road}</span>}
                 {w.best && <Pill tone="ok">{t('museCards.moments.best')}</Pill>}
               </button>
@@ -58,7 +58,7 @@ export function MomentsCardView(p: { flow: CardFlow }) {
       </ul>
       {!more && rest.length > 0 && (
         <div class="row">
-          <Button size="sm" variant="ghost" onClick={() => setMore(true)} data-testid="muse-moments-more">{t('museCards.moments.more', { n: rest.length })}</Button>
+          <Button size="sm" onClick={() => setMore(true)} data-testid="muse-moments-more">{t('museCards.moments.more', { n: rest.length })}</Button>
         </div>
       )}
       <TaintLine tainted={c.tainted} />

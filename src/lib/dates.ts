@@ -185,6 +185,17 @@ export function stamp(iso: string | null | undefined, lang = 'fr'): string {
   return p ? `${shortDate(p.day, lang)}, ${clock(p.minute, lang)}` : '';
 }
 
+/** a text's time in a conversation (ERRATA 70: « 12 déc. 2026, 2 h 51 » for a text of today): today its time only, this
+    year its day and time, another year as `stamp` */
+export function talkStamp(iso: string | null | undefined, lang = 'fr'): string {
+  if (!iso) return '';
+  const p = garageParts(new Date(iso));
+  if (!p) return '';
+  if (p.day === today()) return clock(p.minute, lang);
+  if (p.day.slice(0, 4) === today().slice(0, 4)) return `${write(p.day, lang, { day: 'numeric', month: 'short' })}, ${clock(p.minute, lang)}`;
+  return stamp(iso, lang);
+}
+
 /* ---------- blocks ---------- */
 /** 'day': the whole day, when the garage books by 4-hour arrival windows (« plages d'arrivée », settings.booking.windows_on) */
 export type BlockKey = 'am' | 'pm' | 'eve' | 'day';

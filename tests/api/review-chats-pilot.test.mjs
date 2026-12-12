@@ -16,7 +16,7 @@ const q = async (sql, p = []) => (await db.query(sql, p)).rows;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const made = { users: [], customers: [], trucks: [], services: [] };
 let snap, ghlBefore, hookBefore, vapidBefore, startedAt, owner, owner2, bot, truck, service, hook;
-const SIGN = "— Muse, l'assistant de H.I.S. Écrivez HUMAIN pour parler à quelqu'un.";
+const SIGN = '— Muse, l’assistant de H.I.S. Écrivez HUMAIN pour parler à quelqu’un.';
 
 /* ———————————— people, places ———————————— */
 
