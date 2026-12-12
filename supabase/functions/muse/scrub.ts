@@ -1795,6 +1795,10 @@ function explained(x: Text, n: Num): string | null {
   }
   // a model's number, from its make's closed list (ERRATA 29)
   if (n.digits <= 4 && n.last === n.i && modelNumber(x, n.i)) return 'model';
+  // ERRATA 44 (round 8, the price; each under the veto, `hiddenWhy`): a date range, an hour said in words, a 24-hour time
+  // beside a word of time, a part's code, a price asked
+  const win = priceWin(x, n, p, pw);
+  if (win) return win;
   // a 24-hour time (« vers 1430 », « à 0730 »: ERRATA 34)
   const time24 = (w: string) => /^(?:[01]\d|2[0-3])[0-5]\d$/.test(w);
   if (n.digits === 4 && n.last === n.i && !n.tail && time24(n.value) && p >= 0 && (TIME_BEFORE.has(pw) || accentedA(x, p)
@@ -1818,6 +1822,68 @@ function explained(x: Text, n: Num): string | null {
   if (listPartner(x, n) >= 0 || (p >= 0 && /^[ ]+$/.test(raw(x, p)) && PLURAL_DET.has(pw))) return 'list';
   if (p >= 0 && /^[ ]+$/.test(raw(x, p)) && VEHICLE_WORDS.has(pw)) return 'vehicle';
   if (gap(x, n.last) === 'space' && THING_AFTER.has(x.T[n.last + 1]?.w ?? '')) return 'thing';
+  return null;
+}
+/** ERRATA 44: the words of time a 24-hour time stands beside (« done 1610 », « ETA 1430 », « arrivé 0815 », « job finie
+    1645 ») */
+const TIME_WORDS = set('fini finie finis finies termine terminee termines terminees arrive arrivee arrives arrivees parti partie partis parties commence commencee ' +
+  'done started finished left arrived eta');
+/** ERRATA 44: the English words before an hour (« until 6 », « till 5 », « by 3 », « from 9 », « at 7 ») */
+const HOUR_BEFORE = set('until till til by from at');
+/** ERRATA 44: a text that asks a price (« combien », « prix », « coûte », « cher », « estimé », « soumission », « quote », « how
+    much ») */
+const PRICE_ASK = set('combien prix coute coutent coutera couterait cher chere estime estimee soumission quote');
+const priceAsked = (x: Text) => x.T.some((t, k) => PRICE_ASK.has(t.w) || (t.w === 'much' && x.T[k - 1]?.w === 'how'));
+/** a 24-hour time (« 1430 », « 0730 ») */
+const time24 = (w: string) => /^(?:[01]\d|2[0-3])[0-5]\d$/.test(w);
+/** ERRATA 44's closed contexts (round 8), or null: `date` (« du 22 au 29 », « entre le 12 et le 15 », days 1–31), `time`
+    (« 9 to 5 », « until / till / by / from / at N » with N of 1–12 or a 24-hour time; « jusqu'à N », « à partir de N » with N
+    of 1–24 or a 24-hour time), `time24` (a 24-hour time beside a word of time: « done 1610 », « ETA 1430 »), `code` (a number
+    joined by a dash to a group holding letters: « 15400-PLM-A02 »; never a civic's letter « 4500-A »), `price` (in a text that
+    asks a price, 2–4 digits then « ? »: « C'est combien? 250? 300? ») */
+function priceWin(x: Text, n: Num, p: number, pw: string): string | null {
+  if (n.last !== n.i || n.decimal || n.tail) return null;
+  const v = Number(n.value), bef = x.f.slice(Math.max(0, n.start - 24), n.start), rest = x.f.slice(n.end, n.end + 24);
+  const day = (s: string) => Number(s) >= 1 && Number(s) <= 31;
+  const hour12 = (s: string) => /^\d{1,2}$/.test(s) && Number(s) >= 1 && Number(s) <= 12;
+  // a date range of days: « du 22 au 29 », « entre le 12 et le 15 » (both numbers)
+  if (n.digits <= 2 && day(n.value)) {
+    let m = /^[ \t]+au[ \t]+(\d{1,2})(?![\p{L}\p{N}])/u.exec(rest);
+    if (m && day(m[1]) && /(?:^|[^\p{L}\p{N}])du[ \t]+$/u.test(bef)) return 'date';
+    m = /(?:^|[^\p{L}\p{N}])du[ \t]+(\d{1,2})[ \t]+au[ \t]+$/u.exec(bef);
+    if (m && day(m[1])) return 'date';
+    m = /^[ \t]+et[ \t]+le[ \t]+(\d{1,2})(?![\p{L}\p{N}])/u.exec(rest);
+    if (m && day(m[1]) && /(?:^|[^\p{L}\p{N}])entre[ \t]+le[ \t]+$/u.test(bef)) return 'date';
+    m = /(?:^|[^\p{L}\p{N}])entre[ \t]+le[ \t]+(\d{1,2})[ \t]+et[ \t]+le[ \t]+$/u.exec(bef);
+    if (m && day(m[1])) return 'date';
+  }
+  const hourOr24 = hour12(n.value) || (n.digits === 4 && time24(n.value));
+  // English: « 9 to 5 » (each side an hour of 1–12 or a 24-hour time), « until / till / by / from / at N »
+  if (hourOr24) {
+    const m = /^[ \t]+to[ \t]+(\d{1,4})(?![\p{L}\p{N}])/u.exec(rest);
+    if (m && (hour12(m[1]) || (m[1].length === 4 && time24(m[1])))) return n.digits === 4 ? 'time24' : 'time';
+    const b = /(?:^|[^\p{L}\p{N}])(\d{1,4})[ \t]+to[ \t]+$/u.exec(bef);
+    if (b && (hour12(b[1]) || (b[1].length === 4 && time24(b[1])))) return n.digits === 4 ? 'time24' : 'time';
+    if (p >= 0 && /^[ \t]+$/.test(raw(x, p)) && HOUR_BEFORE.has(pw)) return n.digits === 4 ? 'time24' : 'time';
+  }
+  // French: « jusqu'à 6 », « à partir de 9 » (an hour of 1–24 or a 24-hour time)
+  if ((n.digits <= 2 && v >= 1 && v <= 24) || (n.digits === 4 && time24(n.value))) {
+    const kind = n.digits === 4 ? 'time24' : 'time';
+    if (p >= 1 && pw === 'a' && x.T[p - 1].w === 'jusqu' && raw(x, p - 1) === "'" && /^[ \t]+$/.test(raw(x, p))) return kind;
+    if (p >= 2 && pw === 'de' && x.T[p - 1].w === 'partir' && accentedA(x, p - 2) && /^[ \t]+$/.test(raw(x, p))) return kind;
+  }
+  // a 24-hour time right beside a word of time (« done 1610 », « ETA: 1430 », « 1610 done »)
+  if (n.digits === 4 && time24(n.value)) {
+    const bp = before(x, n, /^[ \t:]+$/);
+    if ((bp >= 0 && TIME_WORDS.has(x.T[bp].w)) || (gap(x, n.last) === 'space' && TIME_WORDS.has(x.T[n.last + 1]?.w ?? ''))) return 'time24';
+  }
+  // a part's code: the number, a dash, a group holding letters (« 15400-PLM-A02 », « 15400-RTA-003 »)
+  // (the veto read after the whole code: « 15400-PLM papineau » is no part)
+  if (raw(x, n.last) === '-' && x.T[n.last + 1] && /\p{L}/u.test(x.T[n.last + 1].w) && (x.T[n.last + 1].w.length >= 2 || gap(x, n.last + 1) === 'join')) {
+    return streetAfter(x, runEnd(x, n.last), n.digits) ? null : 'code';
+  }
+  // a price asked: 2–4 digits then « ? » in a text that asks a price
+  if (n.digits >= 2 && n.digits <= 4 && /^[ \t]*\?/.test(rest) && priceAsked(x)) return 'price';
   return null;
 }
 /** the shop's services: a price said right after one (« Alignement 129 », « pose 120 ») or « pour » one after it (round 7) */

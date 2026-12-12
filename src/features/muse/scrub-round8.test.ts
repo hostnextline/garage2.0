@@ -140,3 +140,41 @@ describe('ERRATA 43: a unit word and ONE letter is a unit — the letter becomes
     for (const s of ['suite à votre visite', 'suite a votre appel', "l'app a planté", 'mon app y est pas', 'the app I use', 'app B12 installée']) expect(scrubText(s), s).toBe(s);
   });
 });
+
+describe('ERRATA 44: price wins, each a closed context under the street veto (verify7\'s everyday losses)', () => {
+  it('« du N au M », « entre le N et le M » (days 1–31) are date ranges', () => {
+    expect(scrubText('RDV déplacé du 22 au 29. Client dit 1430 ok. Camion 1')).toBe(`RDV déplacé du 22 au 29. Client dit ${N} ok. Camion 1`);
+    for (const s of ['entre le 12 et le 15 si possible', 'je suis parti du 3 au 10, revenez après', 'Fermé du 24 au 2 janvier']) expect(scrubText(s), s).toBe(s);
+  });
+  it('English times « 9 to 5 », « until / till / by / from / at N » (1–12, or a 24-hour 0000–2359)', () => {
+    for (const s of ['Can we do the 15th instead? I work 9 to 5 on weekdays', 'off from 9 to 5', 'open till 5 tomorrow', 'can you be here by 3 please', 'free from 10 on Friday',
+      'see you at 7 then', 'Unit ready by 1630 tomorrow', 'until 1700 only']) {
+      expect(scrubText(s), s).toBe(s);
+    }
+    expect(scrubText("I'm at work on Décarie until 6, can you do it after 6:30?")).toBe(`I'm at work on ${R} until 6, can you do it after 6:30?`);
+  });
+  it('French « jusqu\'à N », « à partir de N »', () => {
+    for (const s of ['je suis là jusqu\'à 6, après ça va', 'dispo à partir de 9 demain', 'jusqu\'à 1730 seulement', 'à partir de 13 ça marche']) expect(scrubText(s), s).toBe(s);
+  });
+  it('a 24-hour time next to a closed list of time words (fini, terminé, arrivé, parti, commencé, done, started, finished, left, arrived, ETA)', () => {
+    expect(scrubText('Truck 3 on site 1430, done 1610. Rotors 2x @ 89.99')).toBe(`Truck 3 on site ${N}, done 1610. Rotors 2x @ 89.99`);
+    for (const s of ['ETA 1430', 'arrivé 0815, parti 0940', 'job finie 1645', 'started 0700 finished 0915', 'Truck 2 left 1550']) expect(scrubText(s), s).toBe(s);
+  });
+  it('a number joined by a hyphen to a group holding letters is a part code (« 15400-PLM-A02 »); a civic\'s letter is not (« 4500-A »)', () => {
+    for (const s of ['The part number on the old filter is 15400-PLM-A02 if that helps', 'filtre 15400-RTA-003 en stock']) expect(scrubText(s), s).toBe(s);
+    expect(scrubText('au 4500-A rue Fleury')).toBe('au [adresse]');
+  });
+  it('in a text holding a price word (combien, prix, coûte, cher, estimé, soumission, quote, how much), a 2–4-digit number then « ? » or « $ » is a price', () => {
+    expect(scrubText("Salut, le gars est venu le 4, il a dit qu'il fallait changer la batterie. C'est combien? 250? 300?"))
+      .toBe(`Salut, le gars est venu le ${N}, il a dit qu'il fallait changer la batterie. C'est combien? 250? 300?`);
+    for (const s of ['Le prix, 120 ? ou 140 ?', 'how much? 80?', 'Trop cher, 900?', 'La soumission disait 450?']) expect(scrubText(s), s).toBe(s);
+    // no price word: a 3-digit number then « ? » stays hidden (ERRATA 21)
+    expect(scrubText('on se voit au 450?')).toBe(`on se voit au ${N}?`);
+  });
+  it('the street veto beats every one of them', () => {
+    for (const [s, out] of [['du 12 au 14 Fleury', `du ${N} au [adresse]`], ['till 5 papineau st', 'till [adresse]'], ['ETA 1430 rue Fleury', 'ETA [adresse]'],
+      ['combien pour le 4500 papineau?', 'combien pour le [adresse]?'], ['jusqu\'à 12 Fleury', `jusqu'à [adresse]`], ['15400-PLM papineau', '[n°]-PLM papineau']] as const) {
+      expect(scrubText(s), s).toBe(out);
+    }
+  });
+});
