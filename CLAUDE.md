@@ -218,17 +218,23 @@ end $do$;
   files' streets, the generic forms, and the region's 16 948 street names from OpenStreetMap, `muse/data/region-streets.ts`,
   rebuilt by `ops/generateurs/rues/build.mjs`, © les contributeurs d'OpenStreetMap, ODbL; the text normalised first, Meta
   gets it normalised (any script's digits, keycaps, invisible and double-circled characters, a unit glued to its number
-  split: ERRATA 28, 37); then TWO NETS, round 7 (ERRATA 36–41): net 1, the numbers (a CLOSED context next to a number
+  split: ERRATA 28, 37); then TWO NETS, rounds 7–8 (ERRATA 36–46): net 1, the numbers (a CLOSED context next to a number
   explains it, a street right after it — ANY name of the region's list, the deny list included, on file, or one edit off,
   never a word of the 50 000-word vocabulary `muse/data/vocabulary.ts`, hermitdave/FrequencyWords, CC BY-SA 4.0, rebuilt by
   `ops/generateurs/vocabulaire/build.mjs` — always wins; units always hidden, 3–5 digits hidden unless explained, 1–2
-  digits hidden when a word follows; a count agrees; « reste » = « habite »; a day before a month is a date); net 2, the
-  street MENTIONS → « [rue] » (a type and its name, a street on file, « sur / coin / près de… » or « j'habite » + a name of
-  the list, a name + a direction, a corner, a name + a small number, a text that is only a name; never a town); ERRATA 31
+  digits hidden when a word follows; a count agrees; « reste » = « habite » unless the text holds a money word; a day before a
+  month is a date; a text that is only « le 12 » / « numéro 9 » / « #12 » hides it; a unit letter « app B » hidden; round 8's
+  closed wins, each under the veto: « du 22 au 29 », « 9 to 5 », « until 6 », « jusqu'à 6 », « done 1610 », « 15400-PLM-A02 »,
+  « combien? 250? »); net 2, the street MENTIONS → « [rue] » (a type and its name, a street on file, « sur / su / coin / près
+  de / dans le bout de / pas loin de / near / corner of… », « la rue c'est X » or « j'habite » + a name of the list, a name + a
+  direction, a corner, a name before « le / au / # / numéro » + a small number whatever explains it, a text that is only a
+  name; a town only after « sur / su / on », with a type or before a direction: « sur Sherbrooke »); ERRATA 31
   withdrawn; a LEAK = a civic with its street in any order, a unit with its street, a full postal code or phone, read by
-  `tests/fixtures/leaks.mjs` after its own normalisation; the server's own day words (`own()`) never scrubbed; the pilot's
+  `tests/fixtures/leaks.mjs` after its own normalisation (never a phone across a car's year and a mileage; a street with or
+  without its particle; « 4.500 »: ERRATA 45); the server's own day words (`own()`) never scrubbed; the pilot's
   second read sees its words without the number layer; accepted residual: numbers spelled out, letters for digits, Roman
-  numerals, the rare forms of docs/ARCHITECTURE.md); words a customer or another member
+  numerals, the rare forms of docs/ARCHITECTURE.md; the accepted price of ERRATA 42 P1: a person's name that is a street,
+  right before « le N », becomes « [rue] »); words a customer or another member
   wrote mark the question (then one proposal at most, on what the person named). Phone: a full-screen sheet that folds when
   Muse opens a screen; computer: docked right from 1 280 px of window, the « Texto entrant » window stays beside it;
   narrower (960–1 279), over the page as a sheet (one tap folds it); « Muse a ouvert … » is a line in the page's flow. Photos (JPEG ≤ 1600 px, redrawn:

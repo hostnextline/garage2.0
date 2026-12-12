@@ -1030,7 +1030,12 @@ const KEPT = /([-])/g;
    - 3 to 5 digits: « [n°] » unless (1) explains it (ERRATA 21: DEFAULT-DENY); a 24-hour time only with no street within 3
      words after it and no street mention in the text (ERRATA 38);
    - 1 or 2 digits: « [n°] » when a word follows it (on the same line or after line breaks) and nothing in (1) explains it
-     (ERRATA 27a; a count agrees, ERRATA 37); a weak lead (« au », « c'est le ») before it with nothing after → « [n°] ».
+     (ERRATA 27a; a count agrees, ERRATA 37); a weak lead (« au », « c'est le ») before it with nothing after → « [n°] »; a
+     text that is ONLY « le / au / # / n° / no / numéro / number » and that number, or the number alone → « [n°] » whatever
+     explains it (ERRATA 42 P2, round 8).
+   Round 8 (ERRATA 43, 44): « reste N » is money only in a text holding a money word; a unit word and ONE letter hides the
+   letter (« app B »); `priceWin`'s closed contexts (a range of days, an hour said in words, a 24-hour time beside a word of
+   time, a part's code, a price asked), each under the veto.
    A word list made to keep a NAME (the deny list) never keeps a number. The card's address box (words.ts) is not this
    layer: it reads the card's own words from the person's raw texts (§12). */
 
@@ -1377,10 +1382,15 @@ function nearName(words: readonly string[]): boolean {
    (e) two names of the list joined by « coin / angle / intersection / & / / » (a corner), or « coin / angle /
        intersection » + a name « et » a name;
    (f) a name of the list or a near-match, then within 3 words « # / no / n° / numéro / le / au » and a number of 1 or 2
-       digits that nothing explains but a count, or a number of 1 or 2 digits nothing explains (« Wagner, le 12 :) »,
-       « Wagner #12 »); and the name a hidden civic stands right before (« [n°] beaubein »);
+       digits WHATEVER explains it but a month after it (ERRATA 42 P1, round 8: « c'est Papineau le 22 avec le balcon bleu »),
+       or a number of 1 or 2 digits nothing explains (« Wagner, le 12 :) », « Wagner #12 »); and the name a hidden civic
+       stands right before (« [n°] beaubein »);
    (g) a text that is ONLY a name of the list or a near-match (with at most a street type, a direction, « c'est », signs or
        emoji).
+   Round 8 (ERRATA 42): (c) also after « su / sul / dans le bout de / en arrière de / pas loin de » (P3), « near / behind /
+   off / corner of / across from / next to » (P5) and « la rue c'est / ma rue est / the street is » (P4); a town that is
+   also a street of the region after « sur / su / on », or before a direction (P6: « sur Sherbrooke », « Sherbrooke est »;
+   with a type it was (a) already).
    A deny-list name (make, model, brand, colour, common word: `DENY`) becomes « [rue] » only under (a), (b), or (c) and (f)
    written with a capital (« sur Wagner », « Wagner #12 »; never « sur wagner », « 12 golf »). A name right after a title
    (« Mme Fleury », « M. Garnier ») is a person's. A person's name field (`names`: a customer's or a member's name) reads

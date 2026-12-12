@@ -584,53 +584,87 @@ stock », a ratio « 7 fois sur 10 », a rate « 2 par cylindre », a weekday «
 list of counts, a date (a month after or before, a weekday before, and a day said bare: « avant / après / pour / dès / depuis
 le 20 », « jusqu'au 15 », « le 18 pour / si / ou… »), a time's minutes, a highway or an exit, « camion / truck / van / job /
 équipe / voiture » before it, an object's own number (« pont 2 », « clé numéro 7 », « groupe 35 »), « qui / que » after it,
-an ordinal, « fois / x ». ERRATA 31 (a street named anywhere in a text hid its loose small numbers) is WITHDRAWN: net 2 hides
-the street instead. **Net 2, the street mentions** (ERRATA 36, `mentionsIn`): a mention of a street becomes « [rue] » —
-never a town (« à Laval » is the area, sent: §12). A mention is (a) a street type and its name (« rue des Érables », « boul.
+an ordinal, « fois / x ». Round 8 (ERRATA 43, 44; `priceWin`, each under the veto, which `hiddenWhy` reads first): a range
+of days (« du 22 au 29 », « entre le 12 et le 15 »); an hour said in words (« 9 to 5 », « until / till / by / from / at 6 »
+with 1–12 or a 24-hour time; « jusqu'à 6 », « à partir de 9 » with 1–24 or a 24-hour time); a 24-hour time beside a word of
+time (« done 1610 », « ETA 1430 », « arrivé 0815 », « job finie 1645 »; fix7's guard of a 24-hour time still applies: no street
+within 3 words, no street mention in the text); a number joined by a dash to a group holding letters (a part's code: « 15400-
+PLM-A02 », the veto read after the whole code; never a civic's letter « 4500-A »); 2–4 digits then « ? » in a text that asks a
+price (« combien, prix, coûte, cher, estimé, soumission, quote, how much »: « C'est combien? 250? 300? »); « reste N » is money
+when the same text holds a money word (« payé, $, dû, doit, solde, balance, facture, cash, comptant, virement, montant,
+acompte ») or « à payer » / a currency follows it, otherwise « reste » is « habite » (a strong lead). A unit word and ONE
+letter is a unit: the letter becomes « [n°] » (« app B », « unit C »; never « suite à », « l'app a planté », « the app I
+use »). A text that is ONLY « le / au / # / n° / no / numéro / number » and a number of 1 or 2 digits, or that number alone
+(signs and emoji allowed), hides it whatever explains it (ERRATA 42 P2: the second text of « Fleury svp » / « le 12 »; never an
+ordinal « le 1er »). ERRATA 31 (a street named anywhere in a text hid its loose small numbers) is WITHDRAWN: net 2 hides
+the street instead. **Net 2, the street mentions** (ERRATA 36, 42, `mentionsIn`): a mention of a street becomes « [rue] » —
+never a town (« à Laval » is the area, sent: §12), except a town that is also a street of the region after « sur / su / on »,
+with a street type, or before a direction (ERRATA 42 P6: « sur Sherbrooke », « I'm on Laval », « rue Verdun », « Sherbrooke
+est »). A mention is (a) a street type and its name (« rue des Érables », « boul.
 Saint-Laurent », « Elm Street »; « Quelle rue? Lajeunesse »; « route / place / côte… » only before a capitalised or listed
 name; never « autoroute 40 »), (b) a street of OUR FILES that is no everyday word, anywhere (an everyday one only as below),
-(c) « sur / on / coin / au coin de / au bout de / en face de / près de / proche de / à côté de / derrière » or a strong lead
-(« j'habite », « je reste », « I live on / at », « my address is », « adresse ») then a name of the region's list or a
-near-match (« on » only before a capital, after « I'm / we're / live… », or before a name that is no French word: never « on
+(c) « sur / on / coin / au coin de / au bout de / en face de / près de / proche de / à côté de / derrière », since round 8 «
+su / sul / dans le bout de / en arrière de / pas loin de » (ERRATA 42 P3) and « near / behind / off / corner of / across from
+/ next to » (P5), or a strong lead (« j'habite », « je reste », « I live on / at », « my address is », « adresse », and «
+la rue c'est / ma rue est / the street is », P4) then a name of the region's list or a near-match (« on » only before a capital, after « I'm / we're / live… », or before a name that is no French word: never « on
 ferme »), (d) a name of the list then « est / ouest / nord / sud » (« est » ending its clause), (e) a corner: two names joined
 by « coin / angle / intersection / & / / », or « coin X et Y », (f) a name of the list or a near-match then, within 3 words,
-« # / no / n° / numéro / le / au » and a small number, or a small number nothing explains (« Wagner, le 12 :) », « Fleury, 4
-:) »), and the name a hidden civic stands right before (« [n°] beaubein »: never an everyday word, never after a number a
+« # / no / n° / numéro / le / au » and a small number WHATEVER explains it, but a month after it (ERRATA 42 P1: « c'est
+Papineau le 22 avec le balcon bleu »; « Fleury le 12 décembre » is a date), or a small number nothing explains (« Wagner, le
+12 :) », « Fleury, 4 :) »), and the name a hidden civic stands right before (« [n°] beaubein »: never an everyday word, never after a number a
 closed context explained: « facture [n°] Julie »), (g) a text that is only a name (« Lajeunesse »). A name of the deny list
 (a make, a model, a brand, a colour, a common word, the places of a town: « parc », « école ») becomes « [rue] » only with a
-type, on file, after a marker written with a capital (« sur Wagner »), after « sur » right before it in lower case when it is
-a car, a brand or a colour (« c'est sur wagner »: SMS), or in (f) with « # / no / numéro / le / au » (« Wagner #12 »); a name
+type, on file, after a marker written with a capital (« sur Wagner »), after « sur / su / sul » right before it in lower case when it
+is a car, a brand or a colour (« c'est sur wagner », « chu su wagner »: SMS), or in (f) with « # / no / numéro / le / au » (« Wagner #12 »); a name
 right after a title (« Mme Fleury ») and a person's name field (`scrubDeep`'s `name`, `first_name`… keys) are a person's:
 only (a), (c), (d), (e) there. A LEAK (ERRATA 22, `tests/fixtures/leaks.mjs`, read after its OWN normalisation — every phone
-shape, every enclosed digit, ERRATA 40.6): the civic AND its street in the same Meta body, in ANY order, at ANY distance, a
-unit with its street, a full postal code, a full phone number. THE RELEASE GATE (ERRATA 35, 41): every earlier verifier's
-forms → zero common or plausible leaks; a BLIND corpus (written by an agent that saw no code nor report) → zero common or
-plausible leaks and its price measured; new white-box forms fixed when a closed rule can. Measured at fix7 (round 7): verify2
-40, verify3 50 + 7 on file, verify4 60 + 53, verify5 60 + 71, verify6 60 → 0 leak by leaks.mjs AND verify6's reader, unit AND
-stack (six places, EACH form in its own record, ERRATA 40.5) AND the pilot's call and second read — but verify6 #36 « 2015
-ford ranger dans l'entree » (rare: ERRATA 26 (b) keeps a year before a make and its model). ACCEPTED RESIDUAL RISK (rare,
-contrived, or ruled by the lead): numbers spelled out (« quarante-cinq cents Papineau ») and letters for digits (« 2l60
-cartier »); Roman numerals (« Ⅻ wagner » is « XII wagner »: letters); a street of no list and no near-match after a number a
-closed context keeps (« job 1450 zorblatt », « facture 1450 zorblatt »); a year before a make that is a street and its model
-(« 2015 ford ranger »); a small civic after a weekday count (« 4 lundi fleury »); a deny-list street in lower case after « coin
-/ près de… » with its small civic in another text; a town that is also a street, with a small civic (« Sherbrooke est, le 14
-»: towns are never « [rue] », ERRATA 36). THE PRICE (ERRATA 41), measured on the same 647 texts as fix6 (`muse/reports/
-fix7-proofs/e-measure-list.out`): « [adresse] » 3 (0.5 %), « [n°] » in 80 (12.4 %; round 6: 17.0 %, round 5: 10.9 %) — what
-is left is ERRATA 26 / 27b's veto (counts before towns, boroughs, surnames and models that are streets: « 3 Laval et 2
-Longueuil », « 2 Tremblay et 1 Gagnon », « 2 Avalon et 1 Sonata ») and 3–5 digits with no closed context; verify5's 40 day
-texts lose 5 numbers (one rotor part number, « camion 3 Longueuil », a file number, the door code: wanted, « reste 120 »:
-ERRATA 38), fix6's 30 lose 2, verify6's 40 lose 5. A « [rue] » where no street was: 1 in 1 113 texts (« Flotte Sauvageau »).
+shape, every enclosed digit, ERRATA 40.6; never a phone across a car's year and a mileage, a street with or without its
+particle, « 4.500 » read as 4500: ERRATA 45): the civic AND its street in the same Meta body, in ANY order, at ANY distance, a
+unit with its street, a full postal code, a full phone number. THE RELEASE GATE (ERRATA 35, 41, 46, the FINAL one): every earlier
+verifier's forms (verify2–7) → zero common or plausible leaks; the BLIND corpus 1 (`muse/blind/`) stays at zero; a SECOND
+blind corpus (`muse/blind2/`, written in round 8 by an agent that saw no code, errata, report nor corpus 1) → zero common or
+plausible leaks; the round's white-box forms: plausible leaks reported for the lead's ruling. When they hold, the privacy
+rounds stop (then a real-Meta check of the final second read, screenshots, a demo for Hassan). Measured at fix8 (round 8):
+verify2 40, verify3 50 + 7 on file, verify4 60 + 53, verify5 60 + 71, verify6 60 → 0 leak by leaks.mjs, verify6's and
+verify7's readers, unit AND stack (six places, EACH form in its own record) AND the pilot's call and second read — but verify6
+#36 « 2015 ford ranger dans l'entree » (rare: ERRATA 26 (b), as ruled); verify7's 40 white-box forms → 0 plausible (15 at round
+7), unit, stack (each form in its own record and place, NO marker: a marker would change « a text that is only le 12 »; one
+ask per form and place) and pilot; the 8 rare / contrived ones left are below. Blind corpus 2: not measured by the fixer (it
+never opens `muse/blind*`). ACCEPTED RESIDUAL RISK (rare,
+contrived, or ruled by the lead): numbers spelled out (« quarante-cinq cents Papineau », « le douze ») and letters for digits
+(« 2l60 cartier »); Roman numerals (« Ⅻ wagner » is « XII wagner »: letters); a street of no list and no near-match after a
+number a closed context keeps (« job 1450 zorblatt », « facture 1450 zorblatt »); a year before a make that is a street and its
+model (« 2015 ford ranger »); a small civic after a weekday count (« 4 lundi fleury »); a deny-list street in lower case after «
+coin / près de… » with its small civic in another text; verify7's rare and contrived forms left at round 8 (`v7` of
+privacy-forms.json): the street 5 words after a bare day (« le 9 avec la porte verte, Beaubien »), a deny-list street in lower
+case before « le N » or a lone small number (« lincoln le 12 avec… », « c'est cadillac 12 »), an English type in lower case
+(« near fleury street, #12 »), an abbreviation (« ste-cath, le 12 »), a name glued to its civic (« Fleury12 »), a street in
+Arabic letters, « ma civic 2012 grise » (Rue Grise: ERRATA 26 a as ruled); fix8's own forms (`muse/reports/fix8-proofs/
+fix8-forms.json`), for the lead: a street with one polite word then its small civic in a bare-date context in the next text
+(« Fleury svp » / « le 12 avec la porte verte », « Garnier merci » / « le 6 qui a le balcon bleu », « Fleury please » / « at
+12 »: plausible; a closed rule measured at no price on the corpora, `g1-proto.diff`), « Payé 50$, je reste 2160 » / « Cartier
+svp », « Combien pour une vidange au 45? » / « Fleury svp », « Beaubien du 9 au 11 » (rare). The accepted price of ERRATA 42
+P1: a person's name that is a street, right before « le N », becomes « [rue] » (« Rappeler [rue] le 12 pour la vidange »: 97 of
+the 100 commonest surnames of Québec and 40 of 40 common first names, in that phrase; 0 text in the corpora). THE PRICE (ERRATA 41, 44), measured on the same 647 texts as fix6 (`muse/reports/
+fix8-proofs/m-after-A2.out`, `measure8.ts`): « [n°] » in 79 (12.2 %; the reference ERRATA 44 accepts is 12.4 %, round 7's;
+round 6: 17.0 %) — what is left is ERRATA 26 / 27b's veto (counts before towns, boroughs, surnames and models that are streets:
+« 3 Laval et 2 Longueuil », « 2 Tremblay et 1 Gagnon », « 2 Avalon et 1 Sonata »; ERRATA 45 declined the two win-backs) and 3–5
+digits with no closed context; verify5's 40 day texts lose 4 numbers (one rotor part number, « camion 3 Longueuil », a file
+number, the door code: wanted), fix6's 30 lose 2 (a Brembo part number, « [n°] reçus »), verify6's 40 lose 3; verify7's 60
+everyday texts (as its proof file prints them) 21 → 12 « [n°] » (« 9 to 5 », « until 6 », « done 1610 », « 250? 300? », «
+15400-PLM-A02 », « du 22 au 29 » kept now). A « [rue] » where no street was: 1 in about 1 160 texts (« Flotte Sauvageau »).
 The server's own words are never scrubbed (ERRATA 40.1: `own()` marks a job's `day_words`, `when`, `told`, the moments'
 words): « jeu. 4 mars » stays. The second read (pilot) gets the pilot's words through every layer but the number layer
 (ERRATA 40.4: it must see prices and times); the lint stops a full postal code and the scrub's own words (« [adresse] »,
 « [rue] », « [n°] ») in the pilot's words. What a person types goes as written (§12): the cost falls on notes and texts,
 never on the questions; the tools' columns (a job's number, the odometer, amounts, the vehicle's year) are numbers and never
 scrubbed. Speed: a 6 KB text about 1 ms warm. Corpus `tests/fixtures/scrub-qc.json` (with verify2's 40 forms and 20
-phrases, verify3's 57), `src/features/muse/scrub-region.test.ts`, `scrub-backstop.test.ts`, `leaks.test.ts`, end to end
+phrases, verify3's 57), `src/features/muse/scrub-region.test.ts`, `scrub-backstop.test.ts`, `scrub-nets.test.ts`, `scrub-round8.test.ts`,
+`leaks.test.ts`, end to end
 `tests/api/muse-privacy.test.mjs` (a customer's note, a job's note, a web booking's problem, GoHighLevel's thread,
-`incoming_texts`, the « Conversation » draft; verify2's to verify5's forms, verify3's and verify5's on file, verify3's 40
-phrases; verify4's and verify5's variants) and `muse-pilot.test.mjs` (verify4 P4, verify5 P5: the pilot's call and its
-second read)), and marked tainted by any free text the person did not write (`taint.ts`: then at most one proposal, on a target
+`incoming_texts`, the « Conversation » draft; verify2's to verify6's forms, verify3's and verify5's on file, verify3's 40
+phrases; verify4's and verify5's variants; verify7's forms each alone, no marker) and `muse-pilot.test.mjs` (verify4 P4,
+verify5 P5, verify6 P6, verify7 P7: the pilot's call and its second read)), and marked tainted by any free text the person did not write (`taint.ts`: then at most one proposal, on a target
 the person named, never certain kinds; a question inherits the taint of the turns its history replays, kept on
 `muse_questions.taint`). Tools:
 `tools/read/*` (19 reading tools), `tools/app.ts` (`open_screen`, `show`: the server builds the `#/…` address, the app's
