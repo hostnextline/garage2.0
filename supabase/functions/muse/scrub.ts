@@ -1561,7 +1561,8 @@ function mentionsIn(x: Text, as: ScrubAs = {}, hiddenCivics: readonly Street[] =
       const s = nameAt(x, j);
       // (« sur » right before a car, a brand or a colour that is a street, in lower case — « c'est sur wagner », « on est sur
       // avalon »: SMS writes streets in lower case; fix7's own forms: the street said, its small civic in the next text)
-      const surBare = w === 'sur' && s && s.k === k + 1 && (s.deny === 'car' || s.deny === 'brand' || s.deny === 'colour');
+      // (round 8: Québécois « su / sul » are « sur », ERRATA 42 P3)
+      const surBare = (w === 'sur' || w === 'su' || w === 'sul') && s && s.k === k + 1 && (s.deny === 'car' || s.deny === 'brand' || s.deny === 'colour');
       if (s && !(s.near && w === 'on' && !x.T[j].up) && (!s.deny || x.T[s.k].up || anyCase || surBare)) {
         const e = withDirection(x, s.end);
         add(s.k, e, 'marker');

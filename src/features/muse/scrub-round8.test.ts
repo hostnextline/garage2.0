@@ -178,3 +178,13 @@ describe('ERRATA 44: price wins, each a closed context under the street veto (ve
     }
   });
 });
+
+describe('ERRATA 42 P3 with fix7\'s decision 2: « su » is « sur » — a car, a brand or a colour that is a street, in lower case, right after it is a mention', () => {
+  it('« chu su wagner le 7 avec la porte verte », « jsuis su avalon » / « le 12 »', () => {
+    for (const [texts, civic, street] of [[['chu su wagner le 7 avec la porte verte'], '7', 'wagner'], [['jsuis su avalon', 'le 12'], '12', 'avalon'], [['su rouge le 5 avec le balcon'], '5', 'rouge']] as const) {
+      const f = { id: 'x', place: 'ghl', cat: '', real: 'plausible', in: texts.join('\n'), civic, street };
+      const out = texts.map((t) => scrubText(t)).join('\n');
+      expect(leakIs(f, out).leak, `${JSON.stringify(texts)} → ${JSON.stringify(out)}`).toBe(false);
+    }
+  });
+});
