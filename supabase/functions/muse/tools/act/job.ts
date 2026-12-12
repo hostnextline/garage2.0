@@ -7,10 +7,10 @@ import type { Caller } from '../../../_shared/db.ts';
 import { fail } from '../../../_shared/http.ts';
 import type { Tool } from '../registry.ts';
 import type { CardLine, CardPlace, CardWarning } from '../../cards.ts';
-import { defineKind, opOf, propose, type KindDef, type Proposal, type Step, type StepOutcome } from '../../actions.ts';
+import { appointmentWords, comingJob, defineKind, opOf, propose, type KindDef, type Proposal, type Step, type StepOutcome } from '../../actions.ts';
 import { minutesOf, serviceAsks, servicesOf, type ServiceLine } from '../book/moments.ts';
 import { itemsOf } from './booking.ts';
-import { actionCard, actor, amber, editsItems, gateFor, insertOnce, line, mine, money, office, ownCar, rpcStep, saidNames, saidOfJob, typedPrice, updateOnce, type Shown } from './common.ts';
+import { actionCard, actor, amber, editsItems, gateFor, insertOnce, line, mine, money, office, ownCar, red, rpcStep, saidNames, saidOfJob, typedPrice, updateOnce, type Shown } from './common.ts';
 import { badArgs, refuse, isUuid, str, int, can, seesPrices, nameOf, carOf } from '../read/common.ts';
 
 type Row = Record<string, any>;
@@ -24,6 +24,8 @@ export async function jobOf(me: Caller, id: string): Promise<Row> {
   return data as Row;
 }
 const jobTitle = (j: Row) => `#${j.number} · ${nameOf(j.customers)}`;
+/** the first name an appointment's words name (its customer's) */
+const firstOfJob = (j: Row): string => String(j.customers?.first_name || j.customers?.company || '').trim();
 /** the job named by the tool (its customer for the target), or the model's refusal */
 async function named(me: Caller, id: unknown): Promise<Row | null> {
   if (!isUuid(id)) return null;
@@ -42,11 +44,14 @@ export const CANCEL = defineKind<CancelArgs, Shown & { status: string }>({
     const j = await jobOf(x.me, a.job_id);
     const fr = x.lang !== 'en';
     const after = a.reopen ? (fr ? 'Remis à venir' : 'Back to booked') : a.no_show ? (fr ? 'Absent' : 'No-show') : (fr ? 'Annulé' : 'Cancelled');
+    // « Remettre comme avant » of a cancel: the customer booked again meanwhile → the job never comes back (ERRATA 78, the
+    // same class: two appointments for one customer)
+    const again = a.reopen ? await comingJob(j.customer_id ?? null, j.vehicle_id ?? null, j.id) : null;
     return { preview: {
       title: a.reopen ? (fr ? `Remettre le rendez-vous ${jobTitle(j)}` : `Put back appointment ${jobTitle(j)}`)
         : (fr ? `Annuler le rendez-vous ${jobTitle(j)}` : `Cancel appointment ${jobTitle(j)}`),
       lines: [line(fr ? 'Rendez-vous' : 'Appointment', j.status, after), ...(a.reason ? [line(fr ? 'Raison' : 'Reason', null, a.reason)] : [])],
-      warnings: a.reopen ? [] : [amber(fr ? 'Le client ne sera pas texté.' : 'The customer will not be texted.')],
+      warnings: a.reopen ? (again ? [red(appointmentWords(again, firstOfJob(j), x.lang === 'en' ? 'en' : 'fr'))] : []) : [amber(fr ? 'Le client ne sera pas texté.' : 'The customer will not be texted.')],
       status: j.status, said: saidOfJob(j)
     }, basis: { status: j.status } };
   },
@@ -56,6 +61,11 @@ export const CANCEL = defineKind<CancelArgs, Shown & { status: string }>({
   },
   steps: (p, x) => [{ name: p.args.reopen ? 'reopen' : 'cancel', run: async (op) => {
     const a = p.args;
+    if (a.reopen) {
+      const j = await jobOf(x.me, a.job_id);
+      const again = await comingJob(j.customer_id ?? null, j.vehicle_id ?? null, j.id);
+      if (again) return { ok: false, code: 'has_job', error: appointmentWords(again, firstOfJob(j), x.lang === 'en' ? 'en' : 'fr') };
+    }
     const r = await rpcStep(x.db, 'job_step', { p_op: op, p_job: a.job_id, p_action: a.reopen ? 'reopen' : a.no_show ? 'no_show' : 'cancel', p_data: a.reason ? { reason: a.reason } : {} });
     return r.ok ? { ok: true, rows: (r.data.rows ?? {}) as Record<string, Row[]> } : r;
   } }],
@@ -115,6 +125,9 @@ export const JOB_CHANGE = defineKind<JobChangeArgs, JobChangePreview>({
       if (!cu) fail('not_found', 'Ce client n’existe plus (ou tu n’y as pas accès).', 404);
       lines.push(line(fr ? 'Client' : 'Customer', nameOf(j.customers), nameOf(cu)));
       warnings.push(amber(fr ? 'Le texto de réservation sera à renvoyer, les signatures sont effacées.' : 'The booking text will have to be sent again; the signatures are erased.'));
+      // the other customer already has an appointment of that car (or none named): it would be his second (ERRATA 78)
+      const has = await comingJob(cu.id, a.vehicle_id ?? null, j.id);
+      if (has) warnings.push(red(appointmentWords(has, String(cu.first_name || cu.company || ''), fr ? 'fr' : 'en')));
     } else if (a.vehicle_id !== undefined) {
       // a car of THIS appointment's customer only (review-server F3; job_customer checks its own)
       const v = a.vehicle_id ? await ownCar(x.me, a.vehicle_id, j.customer_id ?? null) : null;
@@ -156,6 +169,11 @@ export const JOB_CHANGE = defineKind<JobChangeArgs, JobChangePreview>({
     }
     if (a.customer_id) {
       out.push({ name: 'customer', run: async (op) => {
+        const has = await comingJob(a.customer_id!, a.vehicle_id ?? null, a.job_id);
+        if (has) {
+          const { data: cu } = await x.me.db.from('customers').select('first_name, company').eq('id', a.customer_id!).maybeSingle();
+          return { ok: false, code: 'has_job', error: appointmentWords(has, String((cu as Row | null)?.first_name || (cu as Row | null)?.company || ''), x.lang === 'en' ? 'en' : 'fr') };
+        }
         const r = await rpcStep(x.db, 'job_customer', { p_op: op, p_job: a.job_id, p_customer: a.customer_id, p_vehicle: a.vehicle_id ?? null });
         return r.ok ? { ok: true, rows: (r.data.rows ?? {}) as Record<string, Row[]> } : r;
       } });
@@ -364,13 +382,20 @@ export const WALK_IN = defineKind<WalkInArgs, Shown>({
       line(fr ? 'Client' : 'Customer', null, nameOf(cu)), ...(car ? [line(fr ? 'Auto' : 'Car', null, car)] : []),
       ...a.services.map((l) => line(l.name, null, [`× ${l.qty}`, prices && l.unit_cents != null ? money(l.unit_cents, x.lang) : null].filter(Boolean).join(' · ')))
     ];
-    return { preview: { title: fr ? `Ouvrir une job sur place pour ${nameOf(cu)}` : `Open a walk-in job for ${nameOf(cu)}`, lines, warnings: [], said: saidNames(nameOf(cu)) }, basis: null };
+    // he already has a job today (the same car or none named): a walk-in would be his second (ERRATA 78, the same class)
+    const today = await comingJob(cu.id, a.vehicle_id, null, true);
+    const warnings = today ? [red(appointmentWords(today, String(cu.first_name || cu.company || ''), fr ? 'fr' : 'en'))] : [];
+    return { preview: { title: fr ? `Ouvrir une job sur place pour ${nameOf(cu)}` : `Open a walk-in job for ${nameOf(cu)}`, lines, warnings, said: saidNames(nameOf(cu)) }, basis: null };
   },
   // the car is still this customer's, right before walk_in (which takes any vehicle_id)
   async basis(p, x) { if (p.args.vehicle_id) await ownCar(x.me, p.args.vehicle_id, p.args.customer_id); return null; },
   steps: (p, x) => [{ name: 'job', run: async (op): Promise<StepOutcome> => {
     const a = p.args;
     const id = await opOf(p.id, 'job');
+    // never a second job of his today (another card of the same answer, the agenda meanwhile…): the database checks it
+    // again right before writing (muse_book_guard)
+    const today = await comingJob(a.customer_id, a.vehicle_id, id, true);
+    if (today) return { ok: false, code: 'has_job', error: appointmentWords(today, '', x.lang === 'en' ? 'en' : 'fr') };
     const r = await rpcStep(x.db, 'walk_in', { p_op: op, p_items: itemsOf(a.services),
       p_job: { id, customer_id: a.customer_id, vehicle_id: a.vehicle_id, problem: a.problem, notes: a.notes, duration_min: minutesOf(a.services, null) } });
     return r.ok ? { ok: true, rows: (r.data.rows ?? {}) as Record<string, Row[]>, target: { job_id: id } } : r;

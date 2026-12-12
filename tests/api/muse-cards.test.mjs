@@ -603,3 +603,73 @@ test('V12-10b after the booking the customer says « Merci! »; « Refaire » on
   assert.match(x?.error ?? '', /^Cleo a déjà un rendez-vous jeu\. \d{1,2} [^,]+, \d{1,2} h – \d{1,2} h\.$/, x?.error);
   assert.equal(await jobCount(c.id), 1, JSON.stringify(await jobDays(c.id)));
 });
+
+/* ———————————— ERRATA 78, the same class elsewhere (round 13's hunt): any other way Muse could make two jobs for one customer ———————————— */
+
+test('ERRATA 78 hunt: « Remettre comme avant » of a Muse cancel while the customer was booked again elsewhere → refused (`has_job`, the appointment\'s words), the old job stays cancelled; with no new booking the undo still puts it back', async () => {
+  const day = (await q(`select (public.local_today() + 3)::text d`))[0].d;
+  const day2 = (await q(`select (public.local_today() + 4)::text d`))[0].d;
+  const c = await customer('Yves', 'Revient');
+  const id = await job(c, day);
+  const k = (await proposeVia('annule Yves', owner.jwt, 'propose_cancel', { job_id: id, reason: 'le client annule' })).cards[0];
+  assert.equal((await confirmOf(k.id, owner.jwt)).ok, true);
+  // he phones back: the office books him another day in the app
+  await rpc(office.jwt, 'book_job', { p_op: randomUUID(), p_job: { customer_id: c.id, day: day2, block: 'am', duration_min: 30, truck_id: truck }, p_items: [] });
+  const u = await muse({ action: 'undo', id: k.id }, owner.jwt);
+  assert.equal(u.ok, true, JSON.stringify(u).slice(0, 300));
+  assert.ok((u.card.warnings ?? []).some((w) => w.level === 'red' && /^Yves a déjà un rendez-vous \S+ \d{1,2} \S+, 8 h – 12 h\.$/.test(w.words)), JSON.stringify(u.card.warnings));
+  const r = await confirmOf(u.card.id, owner.jwt);
+  assert.deepEqual([r.http, r.code], [409, 'has_job'], JSON.stringify(r).slice(0, 300));
+  assert.match(r.error, /^Yves a déjà un rendez-vous /);
+  assert.equal((await q(`select status from public.jobs where id = $1`, [id]))[0].status, 'cancelled', 'the old job never comes back');
+  assert.equal((await q(`select count(*)::int n from public.jobs where customer_id = $1 and deleted_at is null and status = 'booked'`, [c.id]))[0].n, 1);
+  // nobody booked him again: « Remettre comme avant » puts it back, as before
+  const c2 = await customer('Zoe', 'Revient');
+  const id2 = await job(c2, day);
+  const k2 = (await proposeVia('annule Zoe', owner.jwt, 'propose_cancel', { job_id: id2, reason: 'erreur' })).cards[0];
+  assert.equal((await confirmOf(k2.id, owner.jwt)).ok, true);
+  const u2 = await muse({ action: 'undo', id: k2.id }, owner.jwt);
+  assert.deepEqual(u2.card.warnings, []);
+  assert.equal((await confirmOf(u2.card.id, owner.jwt)).ok, true);
+  assert.equal((await q(`select status from public.jobs where id = $1`, [id2]))[0].status, 'booked');
+});
+
+test('ERRATA 78 hunt: two walk-in cards for one customer in ONE answer (no car named) → the first opens the job, the second is refused (`has_job`); a walk-in for a customer who has an appointment today is said (red) and refused; ONE job today each', async () => {
+  const c = await customer('Kim', 'Surplace');
+  await clearLog();
+  await queue({ tools: [
+    { name: 'propose_walk_in', arguments: { customer_id: c.id, services: [{ service_id: service, qty: 1 }] } },
+    { name: 'propose_walk_in', arguments: { customer_id: c.id, services: [{ service_id: service, qty: 1 }] } }
+  ] }, { text: 'Deux cartes.' });
+  const two = await ask('ouvre une job sur place pour Kim', owner.jwt);
+  assert.equal(two.cards.length, 2, JSON.stringify(two.cards).slice(0, 300));
+  const a = await confirmOf(two.cards[0].id, owner.jwt);
+  assert.equal(a.ok, true, JSON.stringify(a).slice(0, 300));
+  const b = await confirmOf(two.cards[1].id, owner.jwt);
+  assert.deepEqual([b.http, b.code], [409, 'has_job'], JSON.stringify(b).slice(0, 300));
+  assert.equal((await q(`select count(*)::int n from public.jobs where customer_id = $1 and deleted_at is null and day = public.local_today()`, [c.id]))[0].n, 1);
+  // he has an appointment this afternoon and shows up now: the card says it, « Confirmer » is refused
+  const d = await customer('Lou', 'Aujourdhui');
+  await job(d, (await q(`select public.local_today()::text d`))[0].d);
+  const w = (await proposeVia('ouvre une job sur place pour Lou', owner.jwt, 'propose_walk_in', { customer_id: d.id, services: [{ service_id: service, qty: 1 }] })).cards[0];
+  assert.ok((w.warnings ?? []).some((x) => x.level === 'red' && /^Lou a déjà un rendez-vous /.test(x.words)), JSON.stringify(w.warnings));
+  const r = await confirmOf(w.id, owner.jwt);
+  assert.deepEqual([r.http, r.code], [409, 'has_job'], JSON.stringify(r).slice(0, 300));
+  assert.equal((await q(`select count(*)::int n from public.jobs where customer_id = $1 and deleted_at is null`, [d.id]))[0].n, 1);
+});
+
+test('ERRATA 78 hunt: a job put in the name of a customer who already has a coming appointment (no car named) → said (red) and refused (`has_job`); the job stays its customer\'s', async () => {
+  const day = (await q(`select (public.local_today() + 3)::text d`))[0].d;
+  const day2 = (await q(`select (public.local_today() + 5)::text d`))[0].d;
+  const jeanne = await customer('Jeanne', 'Mauvaisnom');
+  const max = await customer('Max', 'Dejala');
+  const j1 = await job(jeanne, day);
+  await job(max, day2);
+  const card = (await proposeVia('change le client du rendez-vous de Jeanne Mauvaisnom pour Max Dejala', owner.jwt, 'propose_job_change', { job_id: j1, customer_id: max.id })).cards[0];
+  assert.ok(card, JSON.stringify(await toolAnswers()).slice(0, 500));
+  assert.ok((card.warnings ?? []).some((w) => w.level === 'red' && /^Max a déjà un rendez-vous /.test(w.words)), JSON.stringify(card.warnings));
+  const r = await confirmOf(card.id, owner.jwt);
+  assert.deepEqual([r.http, r.code], [409, 'has_job'], JSON.stringify(r).slice(0, 300));
+  assert.equal((await q(`select customer_id from public.jobs where id = $1`, [j1]))[0].customer_id, jeanne.id);
+  assert.equal(await jobCount(max.id), 1);
+});

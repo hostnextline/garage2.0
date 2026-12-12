@@ -851,3 +851,24 @@ test('ERRATA 72 hunt: a pilot run and a person on the same conversation — the 
   // the pilot's day count (its caps) as it was: this test's runs leave nothing for a test after it
   await q(`delete from public.muse_actions where staff_id = $1 and target->>'customer_id' = $2`, [bot, c.id]);
 });
+
+test('ERRATA 78: the pilot offered Thursday (« En vrai »); the office books the customer in the app meanwhile (a phone call); he answers « Oui le 1 svp » → the pilot never books him a second time (its moments ended `booked`, it hands off); ONE job', async () => {
+  const thu = await nextDow(4);
+  const c = await customer('Appel');
+  await pilotMode('on', { caps: { per_number_day: 10, per_day: 1000, bookings_day: 100, booking_per_customer_days: 7 } });
+  await queue({ tools: [{ name: 'moments', arguments: { services: ['s1'], day: thu } }] }, { text: 'Bonjour Appel, nous avons jeudi avec le camion. Ça vous va ?' });
+  const r1 = await ended(await texted(c.phone, 'Une place jeudi pour l’huile ?'));
+  assert.equal(r1.outcome, 'replied', JSON.stringify(r1));
+  const [moments] = await q(`select id, status from public.muse_actions where staff_id = $1 and kind = 'auto_booking' and target->>'customer_id' = $2 order by created_at desc limit 1`, [bot, c.id]);
+  assert.equal(moments.status, 'draft');
+  // he phoned: the office booked him (a job of his made after the pilot's moments, from anywhere but Muse)
+  await q(`insert into public.jobs (id, customer_id, day, block, truck_id, status, duration_min, lat, lng, created_by) values ($1, $2, $3, 'am', $4, 'booked', 30, 45.53, -73.62, $5)`, [randomUUID(), c.id, thu, truck, owner.id]);
+  assert.equal((await q(`select count(*)::int n from public.jobs where customer_id = $1 and deleted_at is null`, [c.id]))[0].n, 1);
+  await queue({ tools: [{ name: 'book', arguments: { offer: 1 } }] });
+  const r2 = await ended(await texted(c.phone, 'Oui le 1 svp'));
+  assert.notEqual(r2.outcome, 'booked', JSON.stringify(r2));
+  const [row] = await q(`select status, error from public.muse_actions where id = $1`, [moments.id]);
+  assert.deepEqual([row.status, row.error], ['cancelled', 'booked'], 'the pilot\'s moments ended: a job of his was made after them');
+  assert.equal((await q(`select count(*)::int n from public.jobs where customer_id = $1 and deleted_at is null`, [c.id]))[0].n, 1, 'never a second job');
+  await q(`delete from public.muse_actions where staff_id = $1 and target->>'customer_id' = $2`, [bot, c.id]);
+});

@@ -276,6 +276,15 @@ export function appointmentWords(a: CardAppointment, first: string, lang: MuseLa
   if (lang === 'en') return `${who || 'This customer'} already has an appointment ${when}${car}.`.replace(/\.\.$/, '.');
   return `${who || 'Ce client'} a déjà un rendez-vous ${when}${car}.`;
 }
+/** ERRATA 78, the same class elsewhere: the coming appointment of a customer that another change would double (a walk-in:
+    only today's; the job a cancel's « Remettre comme avant » brings back; a job put in another customer's name), the same
+    car or none named (`muse_coming_job`, the migration); null = none */
+export async function comingJob(customer: string | null, vehicle: string | null, except: string | null, today = false): Promise<CardAppointment | null> {
+  if (!customer) return null;
+  const { data, error } = await adminDb().rpc('muse_coming_job', { p_customer: customer, p_vehicle: vehicle, p_except: except, p_today: today });
+  if (error) throw error;
+  return appointmentOf({ result: { appointment: data ?? null } });
+}
 /** « Ce client vient d’être réservé par l’autre carte. » (ERRATA 79) */
 const SIBLING: Record<MuseLang, string> = { fr: 'Ce client vient d’être réservé par l’autre carte.', en: 'This customer was just booked by the other card.' };
 /** the first name a booking card's words name (its preview's) */

@@ -293,6 +293,27 @@ begin
   return v || jsonb_build_object('ended', found);
 end $$;
 
+-- ERRATA 78, the same class elsewhere: the coming appointment of a customer that another change made with Muse would
+-- double — a walk-in (`p_today`: only today's), « Remettre comme avant » of a cancel (the job back), a job put in another
+-- customer's name: one of his appointments (booked, on the way, on site; today or later), the same car or none named on
+-- either side, not `p_except`. Said the way a booking card says it (muse_book_seen's fields); null = none.
+create or replace function public.muse_coming_job(p_customer uuid, p_vehicle uuid, p_except uuid, p_today boolean default false) returns jsonb
+language sql stable set search_path = public as $$
+  select jsonb_build_object('job_id', x.id, 'day', x.day, 'block', x.block, 'win_start', x.win_start, 'win_end', x.win_end,
+           'flex', x.win_flex, 'after', false, 'blocks', true, 'car', null,
+           'from', case when x.win_start is not null and x.win_end is not null and not x.win_flex then x.win_start
+                        else (select b.start_min from public.blocks_set() b where b.key = x.block) end,
+           'to', case when x.win_start is not null and x.win_end is not null and not x.win_flex then x.win_end
+                      else (select b.end_min from public.blocks_set() b where b.key = x.block) end)
+    from public.jobs x
+   where x.customer_id = p_customer and x.deleted_at is null and x.status in ('booked', 'en_route', 'on_site')
+     and x.id is distinct from p_except
+     and (case when p_today then x.day = public.local_today() else x.day >= public.local_today() end)
+     and (p_vehicle is null or x.vehicle_id is null or x.vehicle_id = p_vehicle)
+   order by x.day, x.created_at
+   limit 1
+$$;
+
 create or replace function public.muse_claim(p_id uuid, p_staff uuid) returns jsonb
 language plpgsql volatile set search_path = public as $$
 declare a public.muse_actions; v jsonb; who text; num text; k text; o record; seen jsonb;
@@ -372,6 +393,14 @@ begin
       end if;
       return;
     end if;
+    -- a walk-in (the customer is here now): never a second job of his today, the same car or none named
+    if found and a.kind = 'walk_in' then
+      perform pg_advisory_xact_lock(hashtextextended('muse:book:' || p_customer::text, 0));
+      if public.muse_coming_job(p_customer, case when a.args->>'vehicle_id' ~* '^[0-9a-f-]{36}$' then (a.args->>'vehicle_id')::uuid end, null, true) is not null then
+        perform public.fail('has_job', 'Ce client a déjà un rendez-vous aujourd’hui.');
+      end if;
+      return;
+    end if;
   end if;
   perform pg_advisory_xact_lock(hashtextextended('muse:book:' || p_customer::text, 0));
   select c.phone_digits into d from public.customers c where c.id = p_customer;
@@ -417,10 +446,11 @@ end $$;
 
 revoke all on function public.muse_claim(uuid, uuid), public.muse_take(text, uuid, int), public.muse_free(text, uuid),
   public.muse_request_status(uuid, text, text), public.muse_book_key(text, jsonb, jsonb), public.muse_book_seen(uuid),
-  public.muse_book_check(uuid, uuid), public.muse_book_guard(uuid, uuid) from public, anon, authenticated;
+  public.muse_book_check(uuid, uuid), public.muse_book_guard(uuid, uuid), public.muse_coming_job(uuid, uuid, uuid, boolean)
+  from public, anon, authenticated;
 grant execute on function public.muse_claim(uuid, uuid), public.muse_take(text, uuid, int), public.muse_free(text, uuid),
   public.muse_request_status(uuid, text, text), public.muse_book_key(text, jsonb, jsonb), public.muse_book_seen(uuid),
-  public.muse_book_check(uuid, uuid) to service_role;
+  public.muse_book_check(uuid, uuid), public.muse_coming_job(uuid, uuid, uuid, boolean) to service_role;
 
 -- ───────────────────────────── the admin (Hassan's account only, §22.1) ─────────────────────────────
 create or replace function public.muse_is_admin() returns boolean

@@ -462,7 +462,7 @@ test('muse_take / muse_free: one at a time; the holder renews and frees; another
 test('errata 6: muse_claim, muse_take, muse_free, muse_request_status are the server\'s only: the app and the public key are refused', () => tx(async (h) => {
   const forms = ['public.muse_claim(uuid, uuid)', 'public.muse_take(text, uuid, integer)', 'public.muse_free(text, uuid)', 'public.muse_request_status(uuid, text, text)',
     // ERRATA 78: the real appointments' rule, the server's own too
-    'public.muse_book_key(text, jsonb, jsonb)', 'public.muse_book_seen(uuid)', 'public.muse_book_check(uuid, uuid)'];
+    'public.muse_book_key(text, jsonb, jsonb)', 'public.muse_book_seen(uuid)', 'public.muse_book_check(uuid, uuid)', 'public.muse_coming_job(uuid, uuid, uuid, boolean)'];
   for (const f of forms) {
     for (const role of ['anon', 'authenticated']) assert.equal(await h.val(`select has_function_privilege($1, $2, 'execute')`, [role, f]), false, `${role} ${f}`);
     assert.equal(await h.val(`select has_function_privilege('service_role', $1, 'execute')`, [f]), true, `service_role ${f}`);
@@ -645,7 +645,7 @@ const UNDO_31 = `
     public.muse_take(text, uuid, integer), public.muse_free(text, uuid), public.muse_request_status(uuid, text, text), public.muse_is_admin(),
     public.muse_health_backups(), public.muse_health_cron(), public.muse_health_recon(), public.muse_health_migrations(),
     public.muse_area_point(text, text), public.muse_in_area(double precision, double precision), public.muse_book_key(text, jsonb, jsonb),
-    public.muse_book_seen(uuid), public.muse_book_check(uuid, uuid), public.muse_book_guard(uuid, uuid);`;
+    public.muse_book_seen(uuid), public.muse_book_check(uuid, uuid), public.muse_book_guard(uuid, uuid), public.muse_coming_job(uuid, uuid, uuid, boolean);`;
 
 test('the try (ops/live/partie31/essai-partie31.sql) on this copy, Part 31 taken off first and the download replaced by the file: « ESSAI OK : muse », nothing kept; its refusals', () => tx(async (h) => {
   const OPS = new URL('../../ops/live/partie31/', import.meta.url);
