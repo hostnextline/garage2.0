@@ -4,6 +4,7 @@
 export const museCards = {
   confirm: 'Confirmer',
   modify: 'Modifier',
+  otherTime: 'Choisir une autre heure',
   cancel: 'Annuler',
   book: 'Réserver',
   save: 'Enregistrer',
@@ -68,6 +69,7 @@ export const museCards = {
     near: 'près de {label}',
     exactLater: 'l’heure exacte avec l’adresse',
     see: 'Voir sur la carte',
+    more: 'Voir plus ({n})',
     taken: 'Ce moment n’est plus libre. Les autres places de ce jour-là :',
     none: 'Aucune place libre à proposer.'
   },

@@ -13,6 +13,7 @@ export const museAdmin: typeof fr = {
   sent: 'Sent on {date}',
   done: 'Finished on {date}',
   screen: 'Screen: {screen}',
+  screens: { job: 'An appointment', customer: 'A customer’s file', vehicle: 'A car’s file', invoice: 'An invoice', quote: 'An estimate', call: 'Incoming call', coffre: 'Coffre', needs: 'The week’s needs' },
   shots: { one: '{n} screenshot', other: '{n} screenshots' },
   words: 'Your words',
   summary: 'Muse’s summary',

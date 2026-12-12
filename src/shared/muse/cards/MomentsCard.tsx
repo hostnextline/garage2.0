@@ -2,7 +2,9 @@
    camion », « + 12 min de route », « Meilleur » on the first measured one; never a mechanic's name). An area's moments
    carry no minutes: « près de Laval », « l'heure exacte avec l'adresse ». A tap chooses the moment (`pick`: the server
    asks that day again and the booking card takes this card's place, no model round); « Voir sur la carte » shows that
-   moment's day. A moment taken meanwhile: « Ce moment n'est plus libre » above that day's other places. */
+   moment's day. A moment taken meanwhile: « Ce moment n'est plus libre » above that day's other places. At most 4 places
+   first, none overlapping another of the same day, « Voir plus » for the rest (ERRATA 57 c); the map of a place does not
+   say a second drive time (the line says the planner's: ERRATA 57 a). */
 import { useState } from 'preact/hooks';
 import { MapPin } from 'lucide-preact';
 import { t, lang } from '../../../lib/i18n';
@@ -12,7 +14,7 @@ import { RouteListsInline } from '../../moment/RouteListsInline';
 import type { CardMoment, MomentsCard as MomentsCardT } from '../cardTypes';
 import { CardShell, StateLine, TaintLine } from './parts';
 import { previewAsk, mapAccess } from './CardMap';
-import { momentWords } from './words';
+import { momentWords, distinctMoments } from './words';
 import type { CardFlow } from './useCard';
 
 export function MomentsCardView(p: { flow: CardFlow }) {
@@ -20,6 +22,9 @@ export function MomentsCardView(p: { flow: CardFlow }) {
   const c = f.card as MomentsCardT;
   const l = lang.value;
   const [seeing, setSeeing] = useState<CardMoment | null>(null);
+  const [more, setMore] = useState(false);
+  const { first, rest } = distinctMoments(c.offers);
+  const shown = more ? [...first, ...rest] : first;
   const area = c.area;
   const open = f.phase === 'draft' || f.phase === 'waiting';
   const maps = mapAccess() !== 'none';
@@ -33,7 +38,7 @@ export function MomentsCardView(p: { flow: CardFlow }) {
       {c.taken && <Banner kind="warn" data-testid="muse-moments-taken">{t('museCards.moments.taken')}</Banner>}
       {c.offers.length === 0 && <p class="small muted" style={{ margin: 0 }}>{t('museCards.moments.none')}</p>}
       <ul class="muse-moments" data-testid="muse-moments">
-        {c.offers.map((m) => {
+        {shown.map((m) => {
           const w = momentWords(m, l, !!area);
           return (
             <li key={m.n} class="muse-moment">
@@ -51,10 +56,15 @@ export function MomentsCardView(p: { flow: CardFlow }) {
           );
         })}
       </ul>
+      {!more && rest.length > 0 && (
+        <div class="row">
+          <Button size="sm" variant="ghost" onClick={() => setMore(true)} data-testid="muse-moments-more">{t('museCards.moments.more', { n: rest.length })}</Button>
+        </div>
+      )}
       <TaintLine tainted={c.tainted} />
       {(!open || f.local.offline) && <StateLine phase={f.phase} card={{ changed: null, refused: null, steps: [] }} local={f.local} />}
       {seeing && !area && seeing.ask && (
-        <RoutePreview ask={previewAsk(seeing.ask, t('booking.preview.newLabel'), '')} onClose={() => setSeeing(null)} onPick={open ? () => f.pick(seeing.n) : undefined} />
+        <RoutePreview ask={previewAsk(seeing.ask, t('booking.preview.newLabel'), '')} onClose={() => setSeeing(null)} onPick={open ? () => f.pick(seeing.n) : undefined} noAdds />
       )}
       {seeing && area && (
         <Sheet open onClose={() => setSeeing(null)} title={t('museCards.map.title')} sub={`${momentWords(seeing, l, true).day}, ${momentWords(seeing, l, true).hours}`} data-testid="muse-map-sheet"

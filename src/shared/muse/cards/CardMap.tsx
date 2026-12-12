@@ -27,7 +27,9 @@ export function mapAccess(): 'none' | 'own' | 'all' {
 
 /** `day`: the day of an area's moment (its map is that day's routes with the area's pin) */
 /** `label`: the stop's own words on the map (a move: the customer), else « Nouveau rendez-vous » */
-export function CardMap(p: { ask: CardAsk | null; area?: CardArea | null; day?: string | null; name?: string; label?: string; address?: string; height?: number }) {
+/** `noAdds`: the card says the planner's drive itself (a booking: « + 26 min de route »): the map does not say another
+    figure that could disagree (ERRATA 57 a) */
+export function CardMap(p: { ask: CardAsk | null; area?: CardArea | null; day?: string | null; name?: string; label?: string; address?: string; height?: number; noAdds?: boolean }) {
   const [full, setFull] = useState(false);
   const fine = useFinePointer();
   const hov = useHover<true>(HOVER_MS, fine && !!p.ask && !p.area);
@@ -41,14 +43,14 @@ export function CardMap(p: { ask: CardAsk | null; area?: CardArea | null; day?: 
     <div class="muse-card-map stack" data-testid="muse-map">
       <div {...hov.props('map', true)}>
         {pin && day ? <RouteListsInline day={day} lists={null} pin={pin} height={p.height ?? 200} />
-          : ask ? <RouteInline ask={ask} height={p.height ?? 200} /> : null}
+          : ask ? <RouteInline ask={ask} height={p.height ?? 200} noAdds={p.noAdds} /> : null}
       </div>
       {access === 'own' && <p class="faint small" style={{ margin: 0 }} data-testid="muse-map-own">{t('museCards.map.ownTruck')}</p>}
       <div class="row">
         <Button size="sm" variant="ghost" icon={<Maximize2 size={16} />} onClick={() => setFull(true)} data-testid="muse-map-full">{t('museCards.map.full')}</Button>
       </div>
-      {hov.hover && ask && !full && <RouteHover ask={ask} at={hov.hover.at} group={hov.hover.group} />}
-      {full && ask && !pin && <RoutePreview ask={ask} onClose={() => setFull(false)} />}
+      {hov.hover && ask && !full && <RouteHover ask={ask} at={hov.hover.at} group={hov.hover.group} noAdds={p.noAdds} />}
+      {full && ask && !pin && <RoutePreview ask={ask} onClose={() => setFull(false)} noAdds={p.noAdds} />}
       {full && pin && day && (
         <Sheet open onClose={() => setFull(false)} title={t('museCards.map.title')} sub={p.ask?.when} data-testid="muse-map-sheet"
           footer={<Button onClick={() => setFull(false)}>{t('common.close')}</Button>}>

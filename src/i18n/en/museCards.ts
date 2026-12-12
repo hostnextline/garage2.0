@@ -5,6 +5,7 @@ import type { museCards as fr } from '../fr/museCards';
 export const museCards: typeof fr = {
   confirm: 'Confirm',
   modify: 'Edit',
+  otherTime: 'Pick another time',
   cancel: 'Cancel',
   book: 'Book',
   save: 'Save',
@@ -64,6 +65,7 @@ export const museCards: typeof fr = {
     near: 'near {label}',
     exactLater: 'the exact time comes with the address',
     see: 'See on the map',
+    more: 'See more ({n})',
     taken: 'That time is no longer free. The other times that day:',
     none: 'No free time to offer.'
   },

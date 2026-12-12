@@ -26,6 +26,8 @@ export function ActionCardView(p: { flow: CardFlow }) {
   const j = jobRow(c.target.job_id);
   const name = j ? customerName(customerRow(j.customer_id)) : '';
   const modify = () => { const w = f.modify(); if (w === 'words' && c.message) setWords(c.message.words); else if (w === 'tell') setTell(true); };
+  // a move that makes someone late: one primary « Confirmer » (with their names), « Choisir une autre heure » beside it
+  const late = c.kind === 'move' && c.choices.some((x) => x.choice === 'late_ok');
   return (
     <CardShell type="action" id={c.id} title={c.title}>
       <LineList lines={c.lines} />
@@ -50,13 +52,18 @@ export function ActionCardView(p: { flow: CardFlow }) {
       {tell && <p class="small muted" style={{ margin: 0 }} data-testid="muse-card-tell">{f.tellWords}</p>}
       {live && words == null && (
         <Actions>
-          <Button variant="primary" disabled={placeMissing(c.place)} onClick={() => f.confirm()} data-testid="muse-card-confirm">{t('museCards.confirm')}</Button>
-          {c.choices.map((x) => (
+          {/* someone would be late (a move): « Confirmer » IS the move as the warning says (the server takes it only with
+              those names, `late_ok`), the other choice changes nothing and asks for another time (ERRATA 57 b: two buttons
+              side by side that both moved were unclear) */}
+          {late
+            ? <Button variant="primary" disabled={placeMissing(c.place)} onClick={() => f.confirm({ choice: 'late_ok' })} data-testid="muse-card-choice-late_ok">{t('museCards.confirm')}</Button>
+            : <Button variant="primary" disabled={placeMissing(c.place)} onClick={() => f.confirm()} data-testid="muse-card-confirm">{t('museCards.confirm')}</Button>}
+          {c.choices.filter((x) => !(late && x.choice === 'late_ok')).map((x) => (
             <Button key={x.choice} disabled={placeMissing(c.place)} onClick={() => f.confirm({ choice: x.choice })} data-testid={`muse-card-choice-${x.choice}`}>
               {t(choiceKey(c.kind, x), x.choice === 'earliest' ? { time: clock(x.at, lang.value) } : undefined)}
             </Button>
           ))}
-          <Button variant="ghost" onClick={modify} data-testid="muse-card-modify">{t('museCards.modify')}</Button>
+          <Button variant="ghost" onClick={modify} data-testid="muse-card-modify">{t(late ? 'museCards.otherTime' : 'museCards.modify')}</Button>
           <Button variant="ghost" onClick={() => f.cancel()} data-testid="muse-card-cancel">{t('museCards.cancel')}</Button>
         </Actions>
       )}

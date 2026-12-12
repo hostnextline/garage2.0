@@ -104,7 +104,7 @@ export function BookingCardView(p: { flow: CardFlow }) {
         <b>{w.day}</b> <span class="num">{w.hours}</span>{w.kind && <> <span>{w.kind}</span></>}{w.road && <> <span class="muted" data-testid="muse-booking-road">{w.road}</span></>}
         {c.area && !picked && <> <span class="muted">({t('museCards.moments.near', { label: c.area.label })})</span></>}
       </p>
-      <CardMap ask={c.moment.ask} area={picked ? null : c.area} day={c.moment.day} name={name} address={addressShown} />
+      <CardMap ask={c.moment.ask} area={picked ? null : c.area} day={c.moment.day} name={name} address={addressShown} noAdds />
       {live && c.others.length > 0 && (
         <div class="row-wrap" data-testid="muse-booking-others" aria-label={t('museCards.booking.others')}>
           {c.others.map((m) => { const o = momentWords(m, l, !!c.area && !picked); return <Button key={m.n} size="sm" onClick={() => f.pick(m.n)} data-testid={`muse-booking-other-${m.n}`}>{`${o.day}, ${o.hours}`}</Button>; })}

@@ -12,6 +12,7 @@ export const museAdmin = {
   sent: 'Envoyée le {date}',
   done: 'Terminée le {date}',
   screen: 'Écran : {screen}',
+  screens: { job: 'Un rendez-vous', customer: 'La fiche d’un client', vehicle: 'La fiche d’une auto', invoice: 'Une facture', quote: 'Une estimation', call: 'Appel entrant', coffre: 'Coffre', needs: 'Besoins de la semaine' },
   shots: { one: '{n} capture d’écran', other: '{n} captures d’écran' },
   words: 'Tes mots',
   summary: 'Résumé de Muse',

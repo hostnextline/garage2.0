@@ -9,6 +9,8 @@
 .muse-card-line { display: grid; grid-template-columns: minmax(90px, auto) 1fr; gap: var(--sp-2); align-items: baseline; }
 .muse-card-line dt { color: var(--ink-2); font-size: var(--t-sm); }
 .muse-card-line dd { margin: 0; overflow-wrap: anywhere; }
+/* each side of « avant → après » stays whole (ERRATA 57 b): the line breaks before the arrow, never in a date */
+.muse-before, .muse-after-side { display: inline-block; max-width: 100%; }
 .muse-before { color: var(--ink-2); text-decoration: line-through; text-decoration-color: var(--line); }
 .muse-gone { color: var(--ink-2); text-decoration: line-through; }
 .muse-after { font-weight: 520; }
@@ -36,6 +38,9 @@
 .muse-moment-pick:disabled { cursor: default; opacity: 0.6; }
 .muse-moment-day { font-weight: 560; }
 .muse-moment-kind, .muse-moment-road { color: var(--ink-2); font-size: var(--t-sm); }
+
+/* what follows a setting (« Ce qui suit »): the list right under its title, no empty gap (ERRATA 57 d) */
+.muse-card-follows { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 2px; }
 
 /* the booking */
 .muse-card-services { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }

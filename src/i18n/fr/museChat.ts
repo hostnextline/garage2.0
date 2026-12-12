@@ -39,7 +39,7 @@ export const museChat = {
   /* « Questions de l’équipe » → « Pilote automatique » (§21.5) */
   log: {
     title: 'Pilote automatique',
-    mode: { off: 'Le pilote est éteint.', shadow: 'En essai depuis {n} jours (une semaine conseillée) : rien ne part.', on: 'Le pilote répond en vrai.' },
+    mode: { off: 'Le pilote est éteint.', shadow: { one: 'En essai depuis {n} jour (une semaine conseillée) : rien ne part.', other: 'En essai depuis {n} jours (une semaine conseillée) : rien ne part.' }, on: 'Le pilote répond en vrai.' },
     stop: 'Arrêter le pilote',
     stopped: 'Le pilote est éteint.',
     onlyTrial: 'Essai seulement',
@@ -116,8 +116,8 @@ export const museChat = {
     mode: 'Mode',
     modes: { off: 'Éteint', shadow: 'Essai', on: 'En vrai' },
     modeHelp: { off: 'Muse ne répond pas seul.', shadow: 'Essai : Muse écrit ce qu’il AURAIT envoyé, rien ne part.', on: 'Muse répond et réserve seul, selon les règles ci-dessous.' },
-    trialDays: 'En essai depuis {n} jours (une semaine conseillée).',
-    early: 'Seulement {n} jours d’essai sur 7 conseillés. Passer en vrai quand même ?',
+    trialDays: { one: 'En essai depuis {n} jour (une semaine conseillée).', other: 'En essai depuis {n} jours (une semaine conseillée).' },
+    early: { one: 'Seulement {n} jour d’essai sur 7 conseillés. Passer en vrai quand même ?', other: 'Seulement {n} jours d’essai sur 7 conseillés. Passer en vrai quand même ?' },
     earlyOk: 'Passer en vrai',
     hours: 'Seulement de {from} à {to}',
     from: 'De',

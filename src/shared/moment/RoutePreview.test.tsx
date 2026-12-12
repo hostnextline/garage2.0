@@ -95,7 +95,7 @@ describe('the map window of a moment (RouteHover)', () => {
     act(() => render(<RouteHover ask={{ ...ASK, row, exact: true }} at={ROW} group={PICKER} />, box));
     expect(pop()!.querySelector('.bp-pop-stops')).toBeNull();
     const facts = pop()!.querySelector('[data-testid="route-hover-facts"]')!.textContent;
-    expect(facts).toContain('Arrive à 12 h (Camion Complet). Les autres arrêts gardent leur ordre.');
+    expect(facts).toContain('Arrive à 12 h — Camion Complet. Les autres arrêts gardent leur ordre.');
     expect(facts).not.toMatch(/Arrêt \d+ sur|ajoute|Route ajoutée/);
     expect(map().markers.find((m) => m.id === NEW_STOP)?.number).toBe('');
     // nobody renumbered around it: each route keeps its own numbers

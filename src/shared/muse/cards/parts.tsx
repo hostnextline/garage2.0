@@ -67,10 +67,12 @@ export function LineList(p: { lines: CardLine[] }) {
       {p.lines.map((x, i) => (
         <div key={i} class="muse-card-line">
           <dt>{x.label}</dt>
+          {/* each side whole: a line may break before « → », never inside a date (« → dim. 13 déc. · 15 h » on one line:
+              ERRATA 57 b); a long value still wraps inside its own side */}
           <dd>
             {x.before != null && <span class={x.after != null ? 'muse-before' : 'muse-gone'}>{x.before}</span>}
-            {x.before != null && x.after != null && <span class="muse-arrow" aria-hidden="true"> → </span>}
-            {x.after != null && <span class="muse-after">{x.after}</span>}
+            {x.before != null && x.after != null && ' '}
+            {x.after != null && <span class="muse-after-side">{x.before != null && <span class="muse-arrow" aria-hidden="true">→ </span>}<span class="muse-after">{x.after}</span></span>}
           </dd>
         </div>
       ))}

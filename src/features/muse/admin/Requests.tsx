@@ -8,6 +8,7 @@ import { shortDate, dayOf } from '../../../lib/dates';
 import { callFn } from '../../../data/auth';
 import { errorMessage } from '../../../lib/errors';
 import { Banner, Button, Empty, Field, Panel, Pill, Spinner, Textarea, toast, type Tone } from '../../../ui';
+import { screenName } from './screenName';
 
 export type RequestStatus = 'nouvelle' | 'en_cours' | 'faite' | 'refusee';
 export interface ChangeRequest {
@@ -40,7 +41,7 @@ export function RequestItem(p: { r: ChangeRequest; onSaved: (r: ChangeRequest) =
   const sub = [
     t('museAdmin.sent', { date: dateOf(r.created_at) }),
     r.done_at && t('museAdmin.done', { date: dateOf(r.done_at) }),
-    r.screen && t('museAdmin.screen', { screen: r.screen }),
+    screenName(r.screen) && t('museAdmin.screen', { screen: screenName(r.screen) }),
     r.shots > 0 && t('museAdmin.shots', { n: r.shots })
   ].filter(Boolean).join(' · ');
   return (

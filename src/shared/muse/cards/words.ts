@@ -34,3 +34,25 @@ export function momentWords(m: CardMoment, l: Lang, area = false): MomentWords {
   }
   return { day: dayShort(m.day, l), hours, kind, road, best: m.best && !m.unmeasured && !area };
 }
+
+/** how many places the « Places possibles » card shows first (ERRATA 57 c: at most 4, « Voir plus » for the rest) */
+export const FIRST_MOMENTS = 4;
+/** the places shown first: in the server's order (the best first), each one that does not overlap a place already kept
+    on the same day with the same vehicle kind — a window (« 8 h – 12 h » and « 9 h – 13 h » overlap; « 8 h – 12 h » and « 12 h – 16 h » do not), a block
+    (the same block twice), « dans la journée » (the whole day) — at most `max`; `rest` = every other place, in order
+    (ERRATA 57 c: ten 4-hour windows of one day were ten lines on the phone) */
+export function distinctMoments(list: readonly CardMoment[], max = FIRST_MOMENTS): { first: CardMoment[]; rest: CardMoment[] } {
+  const span = (m: CardMoment): [number, number] => {
+    if (m.block && m.block !== 'day') { const b = blockOfKey(m.block as 'am' | 'pm' | 'eve'); return [b.start, b.end]; }
+    return m.win_start != null && m.win_end != null ? [m.win_start, m.win_end] : [0, 1440];
+  };
+  const first: CardMoment[] = [];
+  for (const m of list) {
+    if (first.length >= max) break;
+    const [a, b] = span(m);
+    // the same day, the same vehicle kind (the car and the truck in one block are two real choices), overlapping hours
+    if (first.some((k) => k.day === m.day && (k.kind === m.kind || k.kind == null || m.kind == null) && (() => { const [c, d] = span(k); return a < d && c < b; })())) continue;
+    first.push(m);
+  }
+  return { first, rest: list.filter((m) => !first.includes(m)) };
+}

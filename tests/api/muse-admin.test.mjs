@@ -178,7 +178,8 @@ test('services: a new one is the very row the screen saves; a price changed says
   const values = { name_fr: 'Vidange Muse A', price_cents: 9499, duration_min: 45, category: 'Huile', taxable: true };
   const n = await call(adminJwt, 'Réglages : un nouveau service', 'propose_setting', { part: 'services', ...values });
   assert.ok(n.card, JSON.stringify(n.result));
-  assert.deepEqual(n.card.lines.map((l) => [l.label, l.before, l.after]), [['name_fr', null, 'Vidange Muse A'], ['price_cents', null, '94,99 $'], ['duration_min', null, '45'], ['category', null, 'huile'], ['taxable', null, 'oui']]);
+  // ERRATA 57 d: each line says the setting as Réglages → Services names it, never its column (« Prix », never `price_cents`)
+  assert.deepEqual(n.card.lines.map((l) => [l.label, l.before, l.after]), [['Nom', null, 'Vidange Muse A'], ['Prix', null, '94,99 $'], ['Durée', null, '45 min'], ['Catégorie', null, 'huile'], ['Taxable', null, 'oui']]);
   assert.equal((await q(`select count(*)::int n from public.services where name_fr = 'Vidange Muse A'`))[0].n, 0, 'nothing written before « Confirmer »');
   const c = await confirm(n.card.id, adminJwt);
   assert.equal(c.ok, true, JSON.stringify(c));
@@ -193,7 +194,7 @@ test('services: a new one is the very row the screen saves; a price changed says
   assert.deepEqual(strip(mine), strip(same), 'exactly what the screen writes');
   // a price change: « Les rendez-vous déjà pris gardent leur prix »
   const p = await call(adminJwt, 'Réglages : le prix de la vidange à 99,99 $', 'propose_setting', { part: 'services', service_id: mine.id, price_cents: 9999 });
-  assert.deepEqual(p.card.lines.map((l) => [l.before, l.after]), [['94,99 $', '99,99 $']]);
+  assert.deepEqual(p.card.lines.map((l) => [l.label, l.before, l.after]), [['Prix', '94,99 $', '99,99 $']]);
   assert.deepEqual(p.card.follows, ['Les rendez-vous déjà pris gardent leur prix.']);
   assert.equal((await confirm(p.card.id, adminJwt)).ok, true);
   assert.equal((await q(`select price_cents from public.services where id = $1`, [mine.id]))[0].price_cents, 9999);
@@ -207,6 +208,7 @@ test('texts: only the key shown is written; another device\'s change to another 
   const words = 'Bonjour {prenom}, c’est confirmé : {jour}. {lien}';
   const t = await call(adminJwt, 'Réglages : le texto de confirmation', 'propose_setting', { part: 'texts', kind: 'booking', fr: words });
   assert.ok(t.card, JSON.stringify(t.result));
+  assert.deepEqual(t.card.lines.map((l) => l.label), ['« Rendez-vous confirmé » (français)'], 'the text named as Réglages → Textos names it');
   // meanwhile, Réglages → Textos on another device flips another switch
   await q(`update public.settings set messages = jsonb_set(coalesce(messages, '{}'::jsonb), '{on,extras}', 'false') where id = 1`);
   assert.equal((await confirm(t.card.id, adminJwt)).ok, true);
@@ -227,6 +229,7 @@ test('booking: a number within the screen\'s limits, the start\'s address never;
   const home = await call(adminJwt, 'Réglages : le départ des véhicules', 'propose_setting', { part: 'booking', values: { home: { address: 'x' } } });
   assert.equal(home.result.code, 'bad_args');
   const b = await call(adminJwt, 'Réglages : l’horizon à 120 jours', 'propose_setting', { part: 'booking', values: { horizon_days: 120 } });
+  assert.deepEqual(b.card.lines.map((l) => [l.label, l.after]), [['Réserver jusqu’à (jours)', '120']]);
   assert.equal((await confirm(b.card.id, adminJwt)).ok, true);
   let [{ booking: now }] = await q(`select booking from public.settings where id = 1`);
   assert.equal(now.horizon_days, 120);
@@ -249,6 +252,7 @@ test('roads: turned on with trips left to measure → the card says the server\'
 
 test('member_rights: a person\'s rights only (never roles, never active); role_rights; undo', async () => {
   const m = await call(adminJwt, 'Réglages : les droits du bureau', 'propose_setting', { part: 'member_rights', staff_id: office, rights: { money: true } });
+  assert.deepEqual(m.card.lines.map((l) => l.label), ['Voir les chiffres']);
   assert.equal((await confirm(m.card.id, adminJwt)).ok, true);
   let [s] = await q(`select roles, active, rights from public.staff where id = $1`, [office]);
   assert.deepEqual([s.roles, s.active, s.rights.money, s.rights.settings], [['office'], true, true, true]);
@@ -257,6 +261,7 @@ test('member_rights: a person\'s rights only (never roles, never active); role_r
   [s] = await q(`select roles, active, rights from public.staff where id = $1`, [office]);
   assert.deepEqual([s.roles, s.active, 'money' in s.rights, s.rights.settings], [['office'], true, false, true]);
   const r = await call(adminJwt, 'Réglages : les droits des mécanos', 'propose_setting', { part: 'role_rights', role: 'mechanic', right: 'map', on: true });
+  assert.deepEqual(r.card.lines.map((l) => l.label), ['Carte de l’équipe']);
   assert.equal((await confirm(r.card.id, adminJwt)).ok, true);
   assert.equal((await q(`select role_rights->'mechanic'->>'map' v from public.settings where id = 1`))[0].v, 'true');
 });
@@ -265,6 +270,7 @@ test('muse: a key of settings.muse by card; admin_staff never', async () => {
   const no = await call(adminJwt, 'Réglages de Muse : qui est l’admin', 'propose_setting', { part: 'muse', values: { admin_staff: other } });
   assert.equal(no.result.code, 'bad_args');
   const b = await call(adminJwt, 'Réglages de Muse : le budget', 'propose_setting', { part: 'muse', values: { budget_usd: 150 } });
+  assert.deepEqual(b.card.lines.map((l) => l.label), ['Budget par mois ($ US)']);
   assert.equal((await confirm(b.card.id, adminJwt)).ok, true);
   const [{ muse: m }] = await q(`select muse from public.settings where id = 1`);
   assert.equal(m.budget_usd, 150);

@@ -42,7 +42,9 @@ describe('« Demandes de changement »', () => {
     expect(q('muse-request-status')!.textContent).toBe('En cours');
     expect(item.textContent).toContain('Bouton Réserver vert');
     expect(item.textContent).toContain('Envoyée le 10 déc. 2026');
-    expect(item.textContent).toContain('Écran : /book');
+    // ERRATA 57 e: the screen's name, never its address
+    expect(item.textContent).toContain('Écran : Réserver');
+    expect(item.textContent).not.toContain('/book');
     expect(item.textContent).toContain('1 capture d’écran');
     expect(item.textContent).toContain('Plus foncé.');
     expect(item.textContent).toContain('Mettre le bouton en vert.');

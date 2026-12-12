@@ -137,8 +137,12 @@ function useRouteDay(a: PreviewAsk, when = false) {
   return { markers, lines, stop, dayLine, adds, alone, note, on, exact, color: trA?.color, strip };
 }
 
-/** « Voir sur la carte » in a sheet (`onPick`: « Choisir ce moment », only for a moment that can be chosen) */
-export function RoutePreview(p: { ask: PreviewAsk; onClose?: () => void; onPick?: () => void }) {
+/** a sentence ends with its full stop (« Arrêt 1 sur 3 dans la journée, sur le camion. Ce rendez-vous ajoute… »: ERRATA 57 f) */
+export const sentence = (s: string): string => (s && !/[.!?…:]\s*$/.test(s) ? `${s}.` : s);
+
+/** « Voir sur la carte » in a sheet (`onPick`: « Choisir ce moment », only for a moment that can be chosen). `noAdds`: the
+    card that opens it already says the planner's drive (a Muse card: ONE figure, never two that disagree, ERRATA 57 a) */
+export function RoutePreview(p: { ask: PreviewAsk; onClose?: () => void; onPick?: () => void; noAdds?: boolean }) {
   const a = p.ask;
   const { markers, lines, stop, dayLine, adds, alone, note, on, exact } = useRouteDay(a, true);
   const close = () => p.onClose?.();
@@ -155,7 +159,7 @@ export function RoutePreview(p: { ask: PreviewAsk; onClose?: () => void; onPick?
           <ul class="bp-preview-facts" data-testid="route-preview-facts">
             {stop && <li><b>{stop}</b></li>}
             {dayLine && <li data-testid="route-preview-day">{dayLine}</li>}
-            {adds && <li data-testid="route-preview-extra">{adds}</li>}
+            {adds && !p.noAdds && <li data-testid="route-preview-extra">{adds}</li>}
           </ul>
         ) : <Banner kind="info">{t('booking.preview.noTruck')}</Banner>}
         <p class="faint small" style={{ margin: 0 }}>{t(exact ? 'booking.preview.noteExact' : on ? 'booking.preview.noteRoads' : 'booking.preview.note')}</p>
@@ -200,12 +204,12 @@ export function MapHover(p: { at: Rect; group?: Rect | null; title: string; mark
 /** the day's routes with the new appointment, in the window beside the moment under the mouse. `title`: the words above
     the map (else the moment's own); `road`: what the server says of the drive (blocks), else what the appointment adds
     by the streets (never a straight-line distance) */
-export function RouteHover(p: { ask: PreviewAsk; at: Rect; group?: Rect | null; title?: string; road?: string; far?: boolean }) {
+export function RouteHover(p: { ask: PreviewAsk; at: Rect; group?: Rect | null; title?: string; road?: string; far?: boolean; noAdds?: boolean }) {
   const { markers, lines, stop, adds, alone, note, color, strip } = useRouteDay(p.ask);
   const cap = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
   // where it goes in the route, then the drive (the server's words in blocks mode, else what it adds by the streets),
   // then why a road is not drawn yet
-  const drive = p.road ? cap(p.road) : alone ? '' : adds;
+  const drive = p.road ? cap(p.road) : alone || p.noAdds ? '' : adds;
   const facts = (
     <>
       {alone ? <span>{t('booking.preview.noTruck')}</span> : stop ? <b>{stop}</b> : null}
@@ -220,8 +224,9 @@ export function RouteHover(p: { ask: PreviewAsk; at: Rect; group?: Rect | null; 
     black, the strip of the stops of the route it joins, then what is said (its place, what it adds) and why a road is
     not drawn yet (« Route en cours de calcul… »: nothing between two stops before the real road comes). `height`: the
     map's, in px (a phone: the card's width × about 200 px) */
-export function RouteInline(p: { ask: PreviewAsk; height?: number; 'data-testid'?: string }) {
-  const { markers, lines, stop, adds, alone, note, color, strip } = useRouteDay(p.ask);
+export function RouteInline(p: { ask: PreviewAsk; height?: number; noAdds?: boolean; 'data-testid'?: string }) {
+  const { markers, lines, stop, adds: added, alone, note, color, strip } = useRouteDay(p.ask);
+  const adds = p.noAdds ? '' : added;
   return (
     <div class="route-inline stack" data-testid={p['data-testid'] || 'route-inline'}>
       <MapView markers={markers} lines={lines} height={`${p.height ?? 200}px`} controls={false} label={t('booking.preview.mapLabel')} data-testid="route-inline-map" />
@@ -233,7 +238,7 @@ export function RouteInline(p: { ask: PreviewAsk; height?: number; 'data-testid'
         </ol>
       )}
       <p class="small" style={{ margin: 0 }} data-testid="route-inline-facts">
-        {alone ? t('booking.preview.noTruck') : <>{stop && <b>{stop}</b>}{stop && adds ? ' ' : ''}{adds}</>}
+        {alone ? t('booking.preview.noTruck') : <>{stop && <b>{sentence(stop)}</b>}{stop && adds ? ' ' : ''}{adds}</>}
       </p>
       {note && <p class="faint small" style={{ margin: 0 }} data-testid="route-inline-road">{note}</p>}
     </div>

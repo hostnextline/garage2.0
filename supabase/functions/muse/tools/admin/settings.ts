@@ -196,6 +196,73 @@ const T = {
   }
 } as const;
 
+/* ——— the label of each line: the setting's name as its Réglages screen says it, never a column name (ERRATA 57 d:
+   « Prix », never `price_cents`); an unknown key keeps its own words, last resort ——— */
+
+const LABELS: Record<MuseLang, Record<string, string>> = {
+  fr: {
+    // Réglages → Services
+    name_fr: 'Nom', name_en: 'Nom en anglais', price_cents: 'Prix', duration_min: 'Durée', category: 'Catégorie', taxable: 'Taxable', active: 'Dans la liste',
+    // Réglages → Réservations
+    horizon_days: 'Réserver jusqu’à (jours)', speed_kmh: 'Vitesse moyenne en ville (km/h)', detour: 'Détour des rues', stop_min: 'Minutes par arrêt',
+    unknown_min: 'Trajet inconnu (min)', min_block_min: 'Temps libre minimum (min)', near_km: 'Distance « proche » (km)', near_min: 'Distance « proche » en minutes',
+    max_hop_min: 'Trajet maximum entre deux clients (min)', max_day_drive_min: 'Route maximum dans une journée (min)', roads_month_tx: 'Plafond du mois chez TomTom',
+    roads_web_tx: 'Enveloppe du mois pour la réservation en ligne', roads_rush: 'Heures de pointe', shared_routes: 'Routes partagées', blocks: 'Les blocs de la journée',
+    win_before_min: 'Avant l’heure estimée (min)', win_after_min: 'Après l’heure estimée (min)', win_round_min: 'Arrondi des plages (min)',
+    // Réglages → Muse
+    on: 'Muse pour l’équipe', 'roles.office': 'Muse : le bureau', 'roles.mechanic': 'Muse : les mécanos', 'roles.treasurer': 'Muse : le trésorier',
+    budget_usd: 'Budget par mois ($ US)', effort: 'Réfléchir plus', addresses: 'Muse voit les adresses', skip: 'Sans confirmation',
+    'chat.draft_open': 'Préparer la réponse quand j’ouvre un texto', 'chat.auto.mode': 'Pilote automatique', 'chat.auto.hours.from': 'Pilote : de',
+    'chat.auto.hours.to': 'Pilote : à', 'chat.auto.hours.days': 'Pilote : les jours', 'chat.auto.wait_s': 'Pilote : attendre (secondes)',
+    'chat.auto.caps.per_number_day': 'Pilote : textos par numéro par jour', 'chat.auto.caps.per_day': 'Pilote : textos par jour',
+    'chat.auto.caps.bookings_day': 'Pilote : réservations par jour', 'chat.auto.caps.booking_per_customer_days': 'Pilote : jours entre deux réservations d’un client',
+    'chat.auto.budget_usd': 'Pilote : budget ($ US)', 'chat.auto.book': 'Pilote : réserver seul', 'chat.auto.services': 'Pilote : ses services', 'chat.auto.sign': 'Pilote : sa signature',
+    // les droits (Équipe)
+    agenda: 'Voir l’agenda de tous', book: 'Réserver et déplacer', clients: 'Voir tous les clients', invoices: 'Voir les factures', edit_invoices: 'Modifier les factures',
+    money: 'Voir les chiffres', treasury: 'Trésorerie', inventory: 'Inventaire', map: 'Carte de l’équipe', hours: 'Horaires des camions', settings: 'Réglages'
+  },
+  en: {
+    name_fr: 'Name', name_en: 'Name in English', price_cents: 'Price', duration_min: 'Length', category: 'Category', taxable: 'Taxable', active: 'In the list',
+    horizon_days: 'Book up to (days)', speed_kmh: 'Average speed in town (km/h)', detour: 'Street detour', stop_min: 'Minutes per stop',
+    unknown_min: 'Unknown trip (min)', min_block_min: 'Minimum free time (min)', near_km: '« Near » distance (km)', near_min: '« Near » distance in minutes',
+    max_hop_min: 'Longest drive between two customers (min)', max_day_drive_min: 'Longest driving in a day (min)', roads_month_tx: 'TomTom monthly ceiling',
+    roads_web_tx: 'Monthly allowance for online booking', roads_rush: 'Rush hours', shared_routes: 'Shared routes', blocks: 'The day\'s blocks',
+    win_before_min: 'Before the estimated time (min)', win_after_min: 'After the estimated time (min)', win_round_min: 'Window rounding (min)',
+    on: 'Muse for the team', 'roles.office': 'Muse: the office', 'roles.mechanic': 'Muse: the mechanics', 'roles.treasurer': 'Muse: the treasurer',
+    budget_usd: 'Budget per month (US $)', effort: 'Think more', addresses: 'Muse sees the addresses', skip: 'Without confirmation',
+    'chat.draft_open': 'Prepare the reply when I open a text', 'chat.auto.mode': 'Autopilot', 'chat.auto.hours.from': 'Autopilot: from',
+    'chat.auto.hours.to': 'Autopilot: to', 'chat.auto.hours.days': 'Autopilot: the days', 'chat.auto.wait_s': 'Autopilot: wait (seconds)',
+    'chat.auto.caps.per_number_day': 'Autopilot: texts per number per day', 'chat.auto.caps.per_day': 'Autopilot: texts per day',
+    'chat.auto.caps.bookings_day': 'Autopilot: bookings per day', 'chat.auto.caps.booking_per_customer_days': 'Autopilot: days between two bookings of a customer',
+    'chat.auto.budget_usd': 'Autopilot: budget (US $)', 'chat.auto.book': 'Autopilot: book alone', 'chat.auto.services': 'Autopilot: its services', 'chat.auto.sign': 'Autopilot: its signature',
+    agenda: 'See everyone\'s agenda', book: 'Book and move', clients: 'See every customer', invoices: 'See the invoices', edit_invoices: 'Change the invoices',
+    money: 'See the figures', treasury: 'Treasury', inventory: 'Inventory', map: 'Team map', hours: 'Trucks\' hours', settings: 'Settings'
+  }
+};
+/** the texts' kinds as Réglages → Textos names them (a switch is named by the text it sends) */
+const TEXT_KINDS: Record<MuseLang, Record<string, string>> = {
+  fr: { booking: 'Rendez-vous confirmé', moved: 'Rendez-vous changé', en_route: 'En route', en_route_no_eta: 'En route, sans heure', arrived: 'Mécano arrivé (facture à payer)',
+    arrived_no_pay: 'Mécano arrivé, sans paiement en ligne', extras: 'Travaux à approuver', invoice: 'Facture', payment_reminder: 'Rappel de paiement', reminder: 'Rappel',
+    return_trip: 'Retour au point de départ', window: 'Plage confirmée' },
+  en: { booking: 'Appointment confirmed', moved: 'Appointment changed', en_route: 'On the way', en_route_no_eta: 'On the way, no time', arrived: 'Mechanic arrived (invoice to pay)',
+    arrived_no_pay: 'Mechanic arrived, no online payment', extras: 'Work to approve', invoice: 'Invoice', payment_reminder: 'Payment reminder', reminder: 'Reminder',
+    return_trip: 'Back to the start', window: 'Window confirmed' }
+};
+/** a line's label: a key (`price_cents`) or a path (`['on', 'booking']`, `['chat', 'auto', 'mode']`) in the screen's words */
+export function labelOf(key: string | readonly string[], lang: MuseLang): string {
+  const path = typeof key === 'string' ? key.split('.') : [...key];
+  const dotted = path.join('.');
+  if (LABELS[lang][dotted]) return LABELS[lang][dotted];
+  // a text: its switch, its French or English words
+  if (path.length === 2 && TEXT_KINDS[lang][path[1]]) {
+    const kind = `« ${TEXT_KINDS[lang][path[1]]} »`;
+    if (path[0] === 'on') return lang === 'en' ? `Send ${kind}` : `Envoyer ${kind}`;
+    if (path[0] === 'fr') return lang === 'en' ? `${kind} (French)` : `${kind} (français)`;
+    if (path[0] === 'en') return lang === 'en' ? `${kind} (English)` : `${kind} (anglais)`;
+  }
+  return dotted;
+}
+
 /** a value in words on a line */
 function said(v: unknown, lang: MuseLang): string {
   const w = T[lang];
@@ -403,7 +470,7 @@ async function readCol(db: SupabaseClient, cols: string): Promise<Record<string,
 }
 /** the lines of a key change */
 const keyLines = (keys: KeyChange[], lang: MuseLang): CardLine[] =>
-  keys.map((c) => ({ label: c.path.join('.'), before: c.had ? said(c.before, lang) : T[lang].byDefault, after: c.drop ? T[lang].byDefault : said(c.after, lang) }));
+  keys.map((c) => ({ label: labelOf(c.path, lang), before: c.had ? said(c.before, lang) : T[lang].byDefault, after: c.drop ? T[lang].byDefault : said(c.after, lang) }));
 
 /** the jobs of the vehicle booked on the days the new hours cover, whose arrival falls outside them (read as him) */
 async function jobsOutside(db: SupabaseClient, a: Extract<SettingArgs, { part: 'hours' }>, lang: MuseLang) {
@@ -432,10 +499,11 @@ export async function previewSetting(a: SettingArgs, db: SupabaseClient, lang: M
       if (!data) throw new NotFound();
       row = data as Record<string, unknown>;
     }
-    const show = (k: string, v: unknown) => (k === 'price_cents' ? (v == null ? w.hourly : money(Number(v), lang)) : said(v, lang));
+    const show = (k: string, v: unknown) => (k === 'price_cents' ? (v == null ? w.hourly : money(Number(v), lang))
+      : k === 'duration_min' && typeof v === 'number' ? `${v} ${w.minutes}` : said(v, lang));
     const lines: CardLine[] = a.remove ? [{ label: String(row?.name_fr ?? ''), before: String(row?.name_fr ?? ''), after: null }]
       : a.restore ? [{ label: w.back, before: null, after: String(row?.name_fr ?? '') }]
-      : SERVICE_KEYS.filter((k) => k in a.values).map((k) => ({ label: k, before: row ? show(k, row[k]) : null, after: show(k, a.values[k]) }));
+      : SERVICE_KEYS.filter((k) => k in a.values).map((k) => ({ label: labelOf(k, lang), before: row ? show(k, row[k]) : null, after: show(k, a.values[k]) }));
     const follows = row && 'price_cents' in a.values && a.values.price_cents !== row.price_cents ? [w.keepPrice] : [];
     return { preview: { ...base, title: row ? `${title} : ${row.name_fr}` : `${title} : ${w.newService}`, lines, follows, service: row }, basis: row?.updated_at ?? null };
   }
@@ -474,7 +542,7 @@ export async function previewSetting(a: SettingArgs, db: SupabaseClient, lang: M
     const { role_rights } = await readCol(db, 'role_rights') as { role_rights: Record<string, Record<string, boolean>> | null };
     const was = role_rights?.[a.role]?.[a.right];
     return {
-      preview: { ...base, title: `${title} : ${w.roles[a.role]}`, lines: [{ label: a.right, before: was === undefined ? w.byDefault : said(was, lang), after: said(a.on, lang) }], was: was ?? null },
+      preview: { ...base, title: `${title} : ${w.roles[a.role]}`, lines: [{ label: labelOf(a.right, lang), before: was === undefined ? w.byDefault : said(was, lang), after: said(a.on, lang) }], was: was ?? null },
       basis: was ?? null
     };
   }
@@ -486,7 +554,7 @@ export async function previewSetting(a: SettingArgs, db: SupabaseClient, lang: M
     const before = { ...(s.rights || {}) };
     const after = { ...before };
     for (const [k, v] of Object.entries(a.rights)) { if (v === null) delete after[k]; else after[k] = v; }
-    const lines = Object.keys(a.rights).map((k) => ({ label: k, before: k in before ? said(before[k], lang) : w.byDefault, after: k in after ? said(after[k], lang) : w.byDefault }));
+    const lines = Object.keys(a.rights).map((k) => ({ label: labelOf(k, lang), before: k in before ? said(before[k], lang) : w.byDefault, after: k in after ? said(after[k], lang) : w.byDefault }));
     return { preview: { ...base, title: `${title} : ${s.full_name}`, lines, rights_before: before, rights_after: after }, basis: before };
   }
   throw new Error('muse: a setting part without a preview');

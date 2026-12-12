@@ -98,9 +98,9 @@ describe('an `action` card: the server’s preview, the real map, the buttons it
     expect(q('muse-card-state')!.textContent).toBe('En attente de ta confirmation');
     expect(q('muse-card-taint')).toBeNull();
   });
-  it('the buttons the preview offers: « Déplacer quand même », « Mettre à 8 h 06 »', async () => {
+  it('the buttons the preview offers: someone late → « Confirmer » sends their names (ERRATA 57 b), « Mettre à 8 h 06 »', async () => {
     await show(move({ choices: [{ choice: 'late_ok' }, { choice: 'earliest', at: 486 }] }));
-    expect(q('muse-card-choice-late_ok')!.textContent).toBe('Déplacer quand même');
+    expect(q('muse-card-choice-late_ok')!.textContent).toBe('Confirmer');
     expect(q('muse-card-choice-earliest')!.textContent).toBe('Mettre à 8 h 06');
     api.confirmCard.mockResolvedValue({ ok: true, status: 'done', card: move({ status: 'done', done: { href: '#/job/J1', undo: true } }) });
     await tap('muse-card-choice-late_ok');
