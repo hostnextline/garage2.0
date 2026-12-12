@@ -1379,15 +1379,23 @@ function nearName(words: readonly string[]): boolean {
 /** the words before a street's name that say it is one (ERRATA 36 c): each the last folded token of the marker (« au coin
     de », « au bout de », « en face de », « près de », « proche de », « à côté de »: the « de » is read with the name, as
     `streetAt` reads « de / du / des / d' / de la »); « on » apart */
-const MARKERS = set('sur coin angle intersection derriere pres proche');
-/** a marker of two words (its last word: the word before it) */
-const MARKER_PAIRS = set('au:bout en:face a:cote');
+const MARKERS = set('sur coin angle intersection derriere pres proche ' +
+  // ERRATA 42 P3: Québécois « su » / « sul » (« chu su Fleury »); P5: English « near / behind / off » (« just off Papineau »)
+  'su sul near behind off');
+/** a marker of two words (its last word: the word before it); ERRATA 42 P3 « dans le bout (boute) de », « en arrière de »,
+    « pas loin de »; P5 « corner of », « across from », « next to » */
+const MARKER_PAIRS = set('au:bout en:face a:cote le:bout le:boute en:arriere pas:loin corner:of across:from next:to');
 /** the strong leads before a name (ERRATA 36 c): « j'habite », « adresse », « my address is », « I live on / at », « je reste » */
 const NAME_LEADS = set('habite habites habitez habitons habitent habitais habitait demeure demeurent adresse address addr');
 /** English words right before « on » that make it a street's (« I'm on Wagner », « we're on fleury », « I live on cartier ») */
 const ON_BEFORE = set('im m am we re were are is live lives living located stay stays staying house home apartment');
-/** a corner's joiners (ERRATA 36 e) */
-const CORNER = set('coin angle intersection');
+/** a corner's joiners (ERRATA 36 e; ERRATA 42 P5 « corner (of) ») */
+const CORNER = set('coin angle intersection corner');
+/** the markers after which a TOWN that is also a street of the region is a street (ERRATA 42 P6: « sur Sherbrooke », « su
+    Verdun », « I'm on Sherbrooke »; never « à Laval », « dans le coin de Laval »: the area) */
+const TOWN_MARKERS = set('sur su sul on');
+/** a town at token k that is also a street of the region, ONE word (« Sherbrooke », « Laval », « Verdun »: ERRATA 42 P6) */
+const townStreet = (x: Text, k: number): boolean => !!x.T[k] && TOWNS.has(x.T[k].w) && gap(x, k) !== 'join' && !inMask(x, k) && matchIn(REGION, x, k) === k;
 /** a person's title: the name after it is a person's (« Mme Fleury le 14 ») */
 const TITLES = set('m mme mmes mlle mr mrs ms monsieur madame mademoiselle messieurs dr docteur docteure me');
 /** before a small number after a name (ERRATA 36 f) */
@@ -1482,6 +1490,13 @@ function numberAfterName(x: Text, e: number, markedOnly = false): boolean {
     const t = x.T[j];
     if (/^\d/.test(t.w)) {
       const marked = (j > e + 1 && F_MARK.has(x.T[j - 1].w)) || /#[ \t]*$/.test(x.f.slice(x.T[j - 1].e, t.s));
+      // ERRATA 42 P1 — (f) as written: after « le / au / # / n° / numéro » a number of 1 or 2 digits makes the name a mention
+      // WHATEVER explains the number (« c'est Papineau le 22 avec le balcon bleu », « Wagner le 7 qui a… »), but a month
+      // after it (« Fleury le 12 décembre »: a date); a surname that is a street before « le N » goes too (accepted)
+      if (marked && /^\d{1,2}$/.test(t.w)) {
+        const nx = gap(x, j) === 'space' ? x.T[j + 1] : undefined;
+        if (!(nx && MONTHS.has(nx.w))) return true;
+      }
       return (marked || !markedOnly) && looseSmall(x, j, marked);
     }
     if (inMask(x, j)) return false;
@@ -1516,11 +1531,23 @@ function mentionsIn(x: Text, as: ScrubAs = {}, hiddenCivics: readonly Street[] =
     // (c) a marker or a strong lead, then a name
     const pair = k > 0 && MARKER_PAIRS.has(`${x.T[k - 1].w}:${w}`);
     const onOk = w === 'on' && !!x.T[k + 1] && (x.T[k + 1].up || ON_BEFORE.has(x.T[k - 1]?.w ?? '') || !FRENCH.has(x.T[k + 1].w));
-    const lead = NAME_LEADS.has(w) || ((w === 'reste' || w === 'restons') && ['je', 'j', 'on', 'nous'].includes(x.T[k - 1]?.w ?? '')) || ((w === 'live' || w === 'lives' || w === 'living') && ['on', 'at'].includes(x.T[k + 1]?.w ?? ''));
+    const lead = NAME_LEADS.has(w) || ((w === 'reste' || w === 'restons') && ['je', 'j', 'on', 'nous'].includes(x.T[k - 1]?.w ?? '')) || ((w === 'live' || w === 'lives' || w === 'living') && ['on', 'at'].includes(x.T[k + 1]?.w ?? ''))
+      // ERRATA 42 P4: « la rue c'est X », « ma rue (c')est X », « the street is X », « my street is X »
+      || (w === 'rue' && ['c', 'est'].includes(x.T[k + 1]?.w ?? '')) || (w === 'street' && x.T[k + 1]?.w === 'is');
     if ((MARKERS.has(w) || pair || onOk || lead) && /^[ \t]*:?[ \t]*$|^[ \t]*\n[ \t]*$/.test(raw(x, k)) && raw(x, k) !== '') {
       let j = k + 1;
       // « I live on / at », « mon adresse est / c'est », « adresse : »
       if (lead) while (x.T[j] && (['on', 'at', 'is', 'est', 'c'].includes(x.T[j].w)) && j < k + 3) j++;
+      // « at the corner of the… »: the article after an English marker
+      if (/^(?:near|behind|off|of|from|to)$/.test(w) && x.T[j]?.w === 'the' && gap(x, j) === 'space') j++;
+      // ERRATA 42 P6: a town that is also a street of the region, after « sur / su / on » (« sur Sherbrooke », « I'm on
+      // Laval »: its civic may follow, as for any street)
+      if ((TOWN_MARKERS.has(w) || (lead && x.T[j - 1]?.w === 'on')) && townStreet(x, j)) {
+        const e = withDirection(x, j);
+        add(j, e, 'marker');
+        k = e;
+        continue;
+      }
       const s = nameAt(x, j);
       // (« sur » right before a car, a brand or a colour that is a street, in lower case — « c'est sur wagner », « on est sur
       // avalon »: SMS writes streets in lower case; fix7's own forms: the street said, its small civic in the next text)
@@ -1529,7 +1556,7 @@ function mentionsIn(x: Text, as: ScrubAs = {}, hiddenCivics: readonly Street[] =
         const e = withDirection(x, s.end);
         add(s.k, e, 'marker');
         // (e) « coin Beaubien et Lajeunesse »: the second street of a corner
-        if (CORNER.has(w) && gap(x, e) === 'space' && ['et', 'and'].includes(x.T[e + 1]?.w ?? '') && gap(x, e + 1) === 'space') {
+        if ((CORNER.has(w) || (w === 'of' && x.T[k - 1]?.w === 'corner')) && gap(x, e) === 'space' && ['et', 'and'].includes(x.T[e + 1]?.w ?? '') && gap(x, e + 1) === 'space') {
           const s2 = nameAt(x, e + 2);
           if (s2 && !s2.deny) { const e2 = withDirection(x, s2.end); add(s2.k, e2, 'corner'); k = e2; continue; }
         }
@@ -1537,6 +1564,8 @@ function mentionsIn(x: Text, as: ScrubAs = {}, hiddenCivics: readonly Street[] =
         continue;
       }
     }
+    // ERRATA 42 P6: a town that is also a street of the region, then a direction (« Sherbrooke est, le 14 »)
+    if (townStreet(x, k) && !afterTitle(x, k) && withDirection(x, k) > k) { const e = withDirection(x, k); add(k, e, 'direction'); k = e; continue; }
     const s = nameAt(x, k);
     if (!s || s.k !== k) continue;
     const person = afterTitle(x, k);
@@ -1954,6 +1983,11 @@ function hiddenWhy(x: Text, n: Num, mentioned: boolean): string {
   // (decision, fix7) in a text that mentions no street (« on est sur wagner, à 1430 »: the deny-list name in lower case is
   // no « [rue] », so the time must go)
   if (n.digits >= 3) return !why ? 'deny' : why === 'time24' && (mentioned || streetWithin(x, n.last, 3)) ? 'time-street' : '';
+  // ERRATA 42 P2: a text that is ONLY « le / au / # / n° / no / numéro / number » and a number of 1 or 2 digits (or that
+  // number alone; signs and emoji allowed) → « [n°] », whatever explains it: the second text of a thread (« Fleury svp » /
+  // « le 12 »); never an ordinal (« le 1er »)
+  if (n.last === n.i && !n.decimal && (!n.tail || /^[a-d]$/.test(n.tail)) && /^[^\p{L}\p{N}]*$/u.test(x.o.slice(n.end))
+    && /^[^\p{L}\p{N}]*(?:(?:le|au|no|n°|numero|numéro|number|num)[^\p{L}\p{N}]*)?$/iu.test(x.o.slice(0, n.start))) return 'lead';
   if (!why && !!x.T[n.last + 1] && /^\p{L}/u.test(x.T[n.last + 1].w)) return 'word';
   // ERRATA 18, 20: a weak lead (« au », « at », « chez nous », « c'est le ») before a number of 1 or 2 digits nothing explains
   // and nothing follows on its line (« sur avalon⏎au 12 », « c'est le 7 ») → « [n°] »

@@ -31,7 +31,8 @@ afterEach(() => { setKnownStreets([]); });
 describe('ERRATA 36 (net 2): verify6\'s forms a street MENTION closes, whatever the other texts say', () => {
   it('(M) the street and the small civic in two texts of one conversation (#9–13): each text\'s mention is hidden', () => {
     expect(leaky([9, 10, 11, 12, 13])).toEqual([]);
-    expect(body(V6.find((f) => f.id === 10)!)).toBe(`c'est sur ${R}\nle 7`);
+    // (round 8, ERRATA 42 P2: a text that is only « le 7 » hides its number too)
+    expect(body(V6.find((f) => f.id === 10)!)).toBe(`c'est sur ${R}\nle ${N}`);
   });
   it('(H) a small civic before a count-list word in a text that names its street (#2–8, #57, #59)', () => {
     expect(leaky([2, 3, 4, 5, 6, 7, 8, 57, 59])).toEqual([]);
@@ -74,8 +75,8 @@ describe('ERRATA 36: what a street mention is — a closed list', () => {
       expect(scrubText(s), s).toBe(out);
     }
   });
-  it('never a town (the area, §12); a deny-list name (make, model, brand, colour, common word) only with a type, on file, or after a marker with a capital', () => {
-    for (const s of ['Je suis à Laval', 'sur Laval', 'Longueuil est loin', 'la Civic grise est prête', 'sur la table', 'sur place', 'sur la golf de Marc']) expect(scrubText(s), s).toBe(s);
+  it('never a town (the area, §12) — but after « sur / su / on », with a type or before a direction (ERRATA 42 P6, round 8: scrub-round8.test.ts); a deny-list name (make, model, brand, colour, common word) only with a type, on file, or after a marker with a capital', () => {
+    for (const s of ['Je suis à Laval', 'Longueuil est loin', 'la Civic grise est prête', 'sur la table', 'sur place', 'sur la golf de Marc']) expect(scrubText(s), s).toBe(s);
     // « sur » right before a car, a brand or a colour that is a street, in lower case: a street (fix7's own forms)
     for (const s of ['sur wagner demain', 'on est sur avalon', 'sur rouge']) expect(scrubText(s), s).toContain(R);
     expect(scrubText('sur Wagner demain')).toBe(`sur ${R} demain`);
