@@ -1420,6 +1420,10 @@ function nearName(words: readonly string[]): boolean {
    the end of the text, a sign, a number (bare or after « le / au / no / numéro »), a unit word, a town or a street type;
    otherwise it is the verb and the name stays (« Julie est en retard », « Tremblay est passé hier »: `estDirection`);
    « Est », « EST », « ouest / nord / sud » unchanged.
+   Round 10 (ERRATA 61, the one privacy change of the polish round, measured: no cost on any corpus): (g) also allows a
+   landmark phrase and its word beside the name (« Beaubien en face du parc », « Fleury est près du métro »: « en face du /
+   près du / à côté du / proche du / pas loin du » + one word, `landmarkPhrases`; verify9b's plausible two-text form
+   closed; « Martin en face du parc » becomes « [rue] en face du parc », the floor's price).
    A deny-list name (make, model, brand, colour, common word: `DENY`) becomes « [rue] » only under (a), (b), or (c) and (f)
    written with a capital (« sur Wagner », « Wagner #12 »; never « sur wagner », « 12 golf »). A name right after a title
    (« Mme Fleury », « M. Garnier ») is a person's. A name field (`names`: a customer's, a member's, a company's or a
@@ -1645,12 +1649,31 @@ function floorAt(x: Text, j: number): boolean {
   if (t === 'sous') return w(j - 1) === 'au' && w(j + 1) === 'sol';
   return t === 'sol' && w(j - 1) === 'sous' && w(j - 2) === 'au';
 }
-/** the text holds only this name (with at most a street type, a direction, « c'est », polite words, a floor, signs or emoji): (g) */
+/** ERRATA 61 (round 10): the landmark phrases a name may have beside it in a text that is only that name (« Beaubien en face
+    du parc », « Fleury est près du métro »): « en face du / près du / à côté du / proche du / pas loin du » and ONE word
+    (letters, whole: not joined to the next by « - » or « ' ») after « du », as folded tokens */
+const LANDMARK_PHRASES: readonly string[][] = ['en face du', 'pres du', 'a cote du', 'proche du', 'pas loin du'].map((p) => p.split(' '));
+/** the tokens of the text that are a landmark phrase and its word (ERRATA 61) */
+function landmarkPhrases(x: Text): Set<number> {
+  const out = new Set<number>();
+  for (let j = 0; j < x.T.length; j++) {
+    for (const p of LANDMARK_PHRASES) {
+      const word = x.T[j + p.length];
+      // the phrase in plain words, and its word WHOLE (« en face du Petro-Canada » is not « du » + one word)
+      if (!p.every((w, i) => x.T[j + i]?.w === w && gap(x, j + i) === 'space') || !word || !/^\p{L}+$/u.test(word.w) || gap(x, j + p.length) === 'join') continue;
+      for (let i = 0; i <= p.length; i++) out.add(j + i);
+    }
+  }
+  return out;
+}
+/** the text holds only this name (with at most a street type, a direction, « c'est », polite words, a floor, a landmark
+    phrase and its word, signs or emoji): (g) */
 function onlyName(x: Text, s: Street, end: number): boolean {
+  const near = landmarkPhrases(x);
   for (let j = 0; j < x.T.length; j++) {
     if (j >= s.k && j <= end) continue;
     const w = x.T[j].w;
-    if (!(FR_TYPE.has(w) || EN_TYPE.has(w) || DIRECTION.has(w) || POLITE.has(w) || floorAt(x, j) || (w === 'c' && x.T[j + 1]?.w === 'est') || (w === 'est' && x.T[j - 1]?.w === 'c'))) return false;
+    if (!(FR_TYPE.has(w) || EN_TYPE.has(w) || DIRECTION.has(w) || POLITE.has(w) || floorAt(x, j) || near.has(j) || (w === 'c' && x.T[j + 1]?.w === 'est') || (w === 'est' && x.T[j - 1]?.w === 'c'))) return false;
   }
   return true;
 }
