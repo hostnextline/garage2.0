@@ -5,6 +5,10 @@
 .mv.leaflet-container { background: color-mix(in srgb, var(--ink) 7%, var(--solid)); font-family: var(--font); font-size: var(--t-xs); color: var(--ink); outline: none; }
 .mv.leaflet-container a { color: inherit; }
 /* the city at night: light tiles turned dark in the dark themes */
+/* between two tiles, at a zoom between two levels, the browser can leave a hair of the map's own background: it is the
+   colour of the land, so no seam line shows (ERRATA 69; a tile drawn a pixel larger blurred its edge into a brighter line) */
+.mv.leaflet-container { background-color: #ebe8e1; }
+[data-mode='dark'] .mv.leaflet-container { background-color: #1f2024; }
 [data-mode='dark'] .mv.leaflet-container .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9) saturate(0.5); }
 .mv.leaflet-container .leaflet-control-attribution { background: color-mix(in srgb, var(--solid) 82%, transparent); color: var(--ink-2); font-size: 13px; line-height: 1.4; padding: 1px 8px; border-radius: 8px 0 0 0; }
 .mv.leaflet-container .leaflet-control-attribution a { color: var(--ink-2); text-decoration: underline; }

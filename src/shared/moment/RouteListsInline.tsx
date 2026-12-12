@@ -63,6 +63,17 @@ export function RouteListsInline(p: { day: string; lists: readonly StopList[] | 
   return (
     <div class="route-inline stack" data-testid={p['data-testid'] || 'route-lists'}>
       <MapView markers={markers} lines={lines} height={`${p.height ?? 200}px`} controls={false} label={t('booking.preview.mapLabel')} data-testid="route-lists-map" />
+      {/* who is 1, 2, 3 (ERRATA 69: the day map showed numbers and no names): each vehicle's stops in order, as under the
+          booking card's map */}
+      {routes.some((tr) => tr.stops.some((s) => s.hasPos)) && (
+        <div class="stack" style={{ gap: '4px' }} data-testid="route-lists-stops">
+          {routes.map((tr) => (
+            <ol key={tr.id} class="bp-pop-stops" style={{ '--c': tr.color }}>
+              {tr.stops.filter((s) => s.hasPos).map((s) => <li key={s.id} class={`bp-pop-stop${s.done ? ' is-done' : ''}`}><i>{s.n}</i>{s.name && <span>{s.name}</span>}</li>)}
+            </ol>
+          ))}
+        </div>
+      )}
       {note && <p class="faint small" style={{ margin: 0 }} data-testid="route-lists-road">{note}</p>}
     </div>
   );

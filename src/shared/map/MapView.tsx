@@ -17,7 +17,7 @@
    fitPadding, controls (zoom buttons), label (for screen readers), onBackgroundClick, refit. */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type * as Leaflet from 'leaflet';
-import { iconSpec, zIndexOf, drawable, markerSig, markerChange, sameLine, samePoints, safeColor, shouldFit, placeLabel, type MapMarker, type MapLine, type MarkerSig } from './markers';
+import { iconSpec, zIndexOf, drawable, markerSig, markerChange, sameLine, samePoints, safeColor, shouldFit, placeLabel, labelBox, nudgeOff, type Box, type Seg, type MapMarker, type MapLine, type MarkerSig } from './markers';
 import { TOMTOM_KEY } from '../../lib/config';
 import { tomtomTiles, tileWatch, checkTile, OSM_ATTRIBUTION } from '../../lib/tomtom';
 import './mapview.css';
@@ -119,20 +119,49 @@ const casingStyle = (l: MapLine): Leaflet.PolylineOptions => ({ className: 'mv-c
 const strokeStyle = (l: MapLine): Leaflet.PolylineOptions => ({ color: safeColor(l.color, '#5D6B78'), weight: l.weight ?? 4, opacity: l.opacity ?? 0.9, dashArray: l.dashed ? '2 10' : undefined, interactive: false, lineCap: 'round', lineJoin: 'round', className: l.dashed ? 'mv-line is-dashed' : 'mv-line' });
 
 /** each marker's words on the side where they fit inside the map and cover no other marker's number, badge or pin (none:
-    hidden; ERRATA 60: « Nouveau rendez-v… » and « Centrale » were cut at the edge, « Jean Tremblay » covered two numbers).
-    Measured on the screen after every drawing, zoom and move; a map not laid out yet keeps the usual sides */
-function arrangeLabels(box: HTMLElement | null) {
+    hidden; ERRATA 60: « Nouveau rendez-v… » and « Centrale » were cut at the edge, « Jean Tremblay » covered two numbers),
+    nor a label already placed, preferring a side off the route lines (ERRATA 69: « Nouveau rendez-vous » over « Centrale »,
+    « Centrale » on the red line); a start's badge that covers a stop moves off it first (ERRATA 69: the moved stop « 3 »
+    sat on « Centrale »). Measured on the screen after every drawing, zoom, move and resize, and once more when the map has
+    settled; a map not laid out yet keeps the usual sides */
+const plain = (r: DOMRect | Box): Box => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+function arrangeLabels(box: HTMLElement | null, s?: State | null) {
   if (!box) return;
   const map = box.getBoundingClientRect();
   const mks = [...box.querySelectorAll<HTMLElement>('.mv-mk')];
-  const icons = mks.map((mk) => (mk.querySelector('.mv-num, .mv-badge, .mv-pin, .mv-dot') as HTMLElement | null)?.getBoundingClientRect() ?? null);
+  for (const mk of mks) if (mk.classList.contains('mv-home')) mk.style.transform = '';
+  const iconOf = (mk: HTMLElement) => (mk.querySelector('.mv-num, .mv-badge, .mv-pin, .mv-dot') as HTMLElement | null)?.getBoundingClientRect() ?? null;
+  const icons: (Box | null)[] = mks.map((mk) => { const r = iconOf(mk); return r && r.width > 0 ? plain(r) : null; });
+  // a start never sits on a stop: its badge moves off the stops it covers (the stop keeps its true place on its route)
+  mks.forEach((mk, i) => {
+    const own = icons[i];
+    if (!own || !mk.classList.contains('mv-home')) return;
+    const stops = icons.filter((b, k) => k !== i && !!b && !mks[k].classList.contains('mv-home')) as Box[];
+    const [dx, dy] = nudgeOff(own, stops);
+    if (!dx && !dy) return;
+    mk.style.transform = `translate(${dx}px, ${dy}px)`;
+    icons[i] = { left: own.left + dx, right: own.right + dx, top: own.top + dy, bottom: own.bottom + dy };
+  });
+  // the route lines on the screen (a label on a line hides the road)
+  const segs: Seg[] = [];
+  if (s) {
+    try {
+      for (const d of s.lines) {
+        const pts = (d.stroke.getLatLngs() as Leaflet.LatLng[]).map((ll) => s.map.latLngToContainerPoint(ll));
+        for (let k = 1; k < pts.length; k++) segs.push([pts[k - 1].x + map.left, pts[k - 1].y + map.top, pts[k].x + map.left, pts[k].y + map.top]);
+      }
+    } catch { /* a map going away */ }
+  }
+  const placed: Box[] = [];
   mks.forEach((mk, i) => {
     const label = mk.querySelector<HTMLElement>(':scope > .mv-label');
     const own = icons[i];
     if (!label || !own) return;
-    const others = icons.filter((b, k) => k !== i && !!b && b.width > 0) as DOMRect[];
-    const side = placeLabel(own, { w: label.offsetWidth, h: label.offsetHeight }, map, others, mk.classList.contains('mv-home') ? 'home' : 'stop');
+    const others = [...(icons.filter((b, k) => k !== i && !!b) as Box[]), ...placed];
+    const size = { w: label.offsetWidth, h: label.offsetHeight };
+    const side = placeLabel(own, size, map, others, mk.classList.contains('mv-home') ? 'home' : 'stop', segs);
     label.dataset.side = side ?? 'none';
+    if (side) placed.push(labelBox(own, size, side));
   });
 }
 
@@ -165,7 +194,7 @@ export function MapView(p: MapViewProps) {
       addTiles(L, map, TOMTOM_KEY);
       map.setView(MONTREAL, 11);
       map.on('click', () => latest.current.onBackgroundClick?.());
-      map.on('zoomend moveend', () => arrangeLabels(box.current));
+      map.on('zoomend moveend resize viewreset', () => arrangeLabels(box.current, st.current));
       const layer = L.layerGroup().addTo(map);
       st.current = { L, map, layer, zoom: null, markers: new Map(), lines: [], ids: '', focus: '', fitKey: '', fitted: false, touched: false };
       // the person put a finger (or the mouse, or the wheel) on the map: from now on their view is theirs
@@ -230,8 +259,11 @@ export function MapView(p: MapViewProps) {
     if (shouldFit({ fitted: s.fitted, idsChanged: ids !== s.ids, focusChanged, refit: p.refit || 'markers', touched: s.touched })) fit(s, !s.fitted);
     s.ids = ids; s.focus = focus; s.fitKey = fitKey;
     // the words beside the markers, once the icons are on the page
-    const raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => arrangeLabels(box.current)) : 0;
-    return () => { if (raf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(raf); };
+    const raf = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(() => arrangeLabels(box.current, st.current)) : 0;
+    // and once more when the map has settled (a late fit, the fonts, the sheet's own rise: ERRATA 69 — a side chosen too
+    // early went stale and « Centrale » was cut at the edge)
+    const late = setTimeout(() => arrangeLabels(box.current, st.current), 450);
+    return () => { if (raf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(raf); clearTimeout(late); };
   }, [phase, p.markers, p.lines, (p.focus || []).join('|'), p.fitKey, p.refit]);
 
   function drawLines(s: State, lines: MapLine[]) {

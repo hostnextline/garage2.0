@@ -36,17 +36,54 @@ export function labelBox(at: Box, size: { w: number; h: number }, side: LabelSid
 }
 const inside = (b: Box, map: Box) => b.left >= map.left + EDGE && b.right <= map.right - EDGE && b.top >= map.top + EDGE && b.bottom <= map.bottom - EDGE;
 const hits = (a: Box, b: Box) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+/** a piece of a route line on the screen: x1, y1, x2, y2 */
+export type Seg = [number, number, number, number];
+/** does the segment pass through the box (Liang–Barsky) */
+export function crossesSeg(b: Box, [x1, y1, x2, y2]: Seg): boolean {
+  let t0 = 0, t1 = 1;
+  const dx = x2 - x1, dy = y2 - y1;
+  for (const [p, q] of [[-dx, x1 - b.left], [dx, b.right - x1], [-dy, y1 - b.top], [dy, b.bottom - y1]] as [number, number][]) {
+    if (p === 0) { if (q < 0) return false; continue; }
+    const r = q / p;
+    if (p < 0) { if (r > t1) return false; if (r > t0) t0 = r; } else { if (r < t0) return false; if (r < t1) t1 = r; }
+  }
+  return t0 < t1;
+}
 /** the side of a marker's label: its usual side first (the start: below; a stop: right), then the others, the first one
-    inside the map and over no other marker; null: none (the label is not shown: the strip under the map names the stop).
-    A map with no size yet (not laid out): the usual side */
-export function placeLabel(at: Box, size: { w: number; h: number }, map: Box, others: readonly Box[], kind: 'home' | 'stop' = 'stop'): LabelSide | null {
+    inside the map and over no other marker NOR another label already placed (`others`: the caller adds each label it
+    places, ERRATA 69: « Nouveau rendez-vous » was drawn over « Centrale »), preferring a side that crosses no route line
+    (`lines`, ERRATA 69: « Centrale » sat on the red line; when every side that fits crosses one, the first that fits);
+    null: none (the label is not shown: the strip under the map names the stop). A map with no size yet: the usual side */
+export function placeLabel(at: Box, size: { w: number; h: number }, map: Box, others: readonly Box[], kind: 'home' | 'stop' = 'stop', lines: readonly Seg[] = []): LabelSide | null {
   const order: LabelSide[] = kind === 'home' ? ['below', 'above', 'right', 'left'] : ['right', 'left', 'below', 'above'];
   if (map.right - map.left <= 0 || map.bottom - map.top <= 0) return order[0];
+  let fits: LabelSide | null = null;
   for (const side of order) {
     const b = labelBox(at, size, side);
-    if (inside(b, map) && !others.some((o) => hits(b, o))) return side;
+    if (!inside(b, map) || others.some((o) => hits(b, o))) continue;
+    if (!lines.some((l) => crossesSeg(b, l))) return side;
+    fits ??= side;
   }
-  return null;
+  return fits;
+}
+/** how far to move a start's badge so it covers none of these markers (ERRATA 69: the moved stop « 3 » sat on « Centrale »):
+    away from the centre of the one it covers most, the least it must (+ 4 px), [0, 0] when it covers none */
+export function nudgeOff(home: Box, stops: readonly Box[]): [number, number] {
+  let dx = 0, dy = 0;
+  for (let round = 0; round < 3; round++) {
+    const b: Box = { left: home.left + dx, right: home.right + dx, top: home.top + dy, bottom: home.bottom + dy };
+    const hit = stops.find((o) => hits(b, o));
+    if (!hit) break;
+    const cx = (b.left + b.right) / 2, cy = (b.top + b.bottom) / 2, ox = (hit.left + hit.right) / 2, oy = (hit.top + hit.bottom) / 2;
+    let vx = cx - ox, vy = cy - oy;
+    const len = Math.hypot(vx, vy);
+    if (len < 0.5) { vx = 0; vy = 1; } else { vx /= len; vy /= len; }
+    // the distance along that direction at which the two boxes no longer meet
+    const need = Math.min(vx ? ((b.right - b.left) / 2 + (hit.right - hit.left) / 2) / Math.abs(vx) : Infinity, vy ? ((b.bottom - b.top) / 2 + (hit.bottom - hit.top) / 2) / Math.abs(vy) : Infinity);
+    const step = need - (len < 0.5 ? 0 : len) + 4;
+    dx += vx * step; dy += vy * step;
+  }
+  return [Math.round(dx), Math.round(dy)];
 }
 const CHECK = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
