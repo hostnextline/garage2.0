@@ -248,13 +248,16 @@ export function appointmentOf(p: Pick<Proposal, 'result'>): CardAppointment | nu
 /** a booking card read against the real appointments (ERRATA 78 b, c): a card still waiting asks `muse_book_check` — a
     job of its customer made after it (the same car or none named) ENDS it (`cancelled` / `booked`, written once: every
     later read, lastMoments and the claim agree) and the row is read again; otherwise the customer's coming appointment, if
-    any, rides along (`result.appointment`, in memory only) so the card says it. Every other card: as it is */
+    any, rides along (`result.appointment`, in memory only) so the card says it. Every other card: as it is.
+    ERRATA 84 (a): a job made after the card (`after`) always reloads the row, whoever ended it — two reads at the same
+    instant: the first one's UPDATE ends the row, the second finds nothing left to update (`ended` false), and its
+    in-memory `proposed` row must never go back drawn live */
 export async function withJobs<P extends Proposal<any, any>>(p: P): Promise<P> {
   if (!BOOKINGS.includes(p.kind) || !(p.status === 'draft' || p.status === 'proposed') || isExpired(p)) return p;
   const { data, error } = await adminDb().rpc('muse_book_check', { p_id: p.id });
   if (error) throw error;
   const seen = (data ?? null) as Seen | null;
-  if (seen?.ended) return ((await loadProposal(p.id)) ?? p) as P;
+  if (seen?.ended || seen?.after) return ((await loadProposal(p.id)) ?? p) as P;
   const kept = (p.result ?? {}) as Record<string, unknown>;
   return { ...p, result: { ...kept, appointment: seen } } as P;
 }

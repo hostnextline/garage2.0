@@ -9,6 +9,7 @@
 import { signal, computed, effect, untracked } from '@preact/signals';
 import type { MuseAsk, MuseFault, MuseFinish, MuseTurn } from '../../shared/muse/events';
 import type { Card } from '../../shared/muse/cardTypes';
+import { asSeen } from '../../shared/muse/cards/state';
 import { access, callFn } from '../../data/auth';
 import { uuid } from '../../data/sender';
 import { appBase } from '../../lib/config';
@@ -72,7 +73,9 @@ export const restoring = signal(false);
 /** a proposal waiting for the person (the red « 1 »): a card still to confirm, or places still to pick, not expired */
 export function waitingCards(list: Turn[], now = Date.now()): number {
   let n = 0;
-  for (const t of list) for (const c of t.cards) {
+  for (const t of list) for (const c0 of t.cards) {
+    // a booking card already booked after it is not waiting (ERRATA 84 a)
+    const c = asSeen(c0);
     if (!('status' in c) || !('expires_at' in c)) continue;
     if ((c.status === 'proposed' || c.status === 'draft') && Date.parse(c.expires_at) > now) n++;
   }

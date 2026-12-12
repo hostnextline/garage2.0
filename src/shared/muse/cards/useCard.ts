@@ -24,7 +24,7 @@ import { toast } from '../../../ui';
 import { t } from '../../../lib/i18n';
 import { confirmCard, cancelCard, undoCard, pickMoment, reviseCard, readCard, isRefusal, type RevisePatch } from '../api';
 import type { Card, CardAnswer, CardFields, CardPlace, CardRefusal, Choice, ConfirmDone, OrderCard } from '../cardTypes';
-import { phaseOf, modifyWay, actionable, type Local, type Phase } from './state';
+import { phaseOf, modifyWay, actionable, asSeen, type Local, type Phase } from './state';
 
 /* ERRATA 72 (d), 78: a card that no longer waits is never shown with a live « Réserver ». The server ends a card when a
    newer one of the same thing is made (`replaced`), the customer is booked by another card or anywhere else after it
@@ -79,7 +79,9 @@ export function useCard(initial: Card, hooks: CardHooks) {
   useEffect(() => { if (initial !== held.current) { setCard(initial); setLocal({}); } }, [initial]);
   // « Expirée » comes by itself
   useEffect(() => { const tm = setInterval(() => setNow(Date.now()), 15000); return () => clearInterval(tm); }, []);
-  const phase: Phase = 'status' in card ? phaseOf(card as never, now, local) : 'waiting';
+  // ERRATA 84 (a): what is drawn — a booking card already booked after it is drawn ended, whatever answer brought it
+  const view = asSeen(card);
+  const phase: Phase = 'status' in view ? phaseOf(view as never, now, local) : 'waiting';
   const live = useRef({ phase, local });
   live.current = { phase, local };
 
@@ -181,6 +183,6 @@ export function useCard(initial: Card, hooks: CardHooks) {
     if (wide.value && !dockRoom.value) foldMuse(null);
     return 'opened';
   };
-  return { card, phase, local, sms, confirm, cancel, undo, pick, revise, modify, tellWords: t('museCards.state.tellMuse') };
+  return { card: view, phase, local, sms, confirm, cancel, undo, pick, revise, modify, tellWords: t('museCards.state.tellMuse') };
 }
 export type CardFlow = ReturnType<typeof useCard>;

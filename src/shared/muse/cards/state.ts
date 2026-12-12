@@ -44,6 +44,16 @@ export function phaseOf(c: Pick<ProposalBase, 'status' | 'expires_at' | 'changed
   return 'waiting';
 }
 
+/** ERRATA 84 (a): a booking card the server would refuse is never drawn live. One still `proposed` (or `draft`) whose
+    customer was booked AFTER it (`appointment.after`: a read that lost a race with another read of the same card, an old
+    answer kept somewhere) is drawn as it truly is: ended, `booked` (greyed, « Ce client a déjà été réservé (…) après cette
+    carte. », no « Réserver »). Every other card: as it is */
+export function asSeen<C>(c: C): C {
+  const b = c as { type?: string; status?: string; ended?: unknown; appointment?: { after?: boolean } | null };
+  if (b?.type !== 'booking' || b.appointment?.after !== true || !(b.status === 'proposed' || b.status === 'draft')) return c;
+  return { ...c, status: 'cancelled', ended: b.ended ?? 'booked' } as C;
+}
+
 /** the card waits for the person: « Confirmer », « Modifier », « Annuler » and the choices are offered */
 export const actionable = (p: Phase): boolean => p === 'waiting' || p === 'changed';
 /** the card no longer waits and never will (cancelled — by the person or by a newer card —, expired, refused): it is

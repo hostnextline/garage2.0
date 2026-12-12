@@ -229,17 +229,33 @@ language sql immutable set search_path = public as $$
                      p_args #>> '{new_customer,phone}', ''), '\D', '', 'g'), 10) end
 $$;
 
+-- ERRATA 84 (b): the lock of a customer file's number (`muse:book:n:<last 10 digits>`), taken after the file's own lock,
+-- the order every person's job insert takes them (muse_book_guard): a Muse booking of file A and the app's booking of a
+-- file B with the same number go one after the other. Nothing for a customer with no number, or no file named.
+create or replace function public.muse_number_lock(p_customer text) returns void
+language plpgsql volatile set search_path = public as $$
+declare d text;
+begin
+  if p_customer is null or p_customer !~* '^[0-9a-f-]{36}$' then return; end if;
+  select c.phone_digits into d from public.customers c where c.id = p_customer::uuid;
+  if d is not null then perform pg_advisory_xact_lock(hashtextextended('muse:book:n:' || d, 0)); end if;
+end $$;
+
 -- ERRATA 78: the customer's appointment that counts for a booking card, read from the jobs table (any source). A job of
--- the customer (a number with no file: of the files with that number), not cancelled, not the one the card made itself:
+-- the customer — ERRATA 84 (b): of every file with his number too (a duplicate file: the same `phone_digits`, the last 10
+-- digits as the app keeps them; a number with no file: the files with that number) —, not cancelled, not the one the card
+-- made itself:
 --   made AFTER the card, the same car or none named (either side)            → after, blocks (the card can no longer book);
 --   a coming appointment (booked, on the way, on site; today or later):
 --     the same car or none named                                              → blocks (« Réserver » is not offered);
 --     another named car                                                       → said on the card, the card still books.
+-- « The same car » on another file of the number (its own row of that car): the same make and model (and year, and VIN,
+-- when both have one).
 -- The most decisive first (blocking, made after, the nearest day). Its moment in minutes: the window, else the block's
 -- hours (`from`, `to`; null for « dans la journée »), the car's words for another car. Null = nothing to say.
 create or replace function public.muse_book_seen(p_id uuid) returns jsonb
 language plpgsql stable set search_path = public as $$
-declare a record; v_who uuid; v_num text; v jsonb;
+declare a record; v_who uuid; v_num text; v jsonb; v_car public.vehicles;
 begin
   select m.id, m.kind, m.target, m.args, m.created_at into a from public.muse_actions m where m.id = p_id;
   if not found or a.kind not in ('booking', 'chat_booking', 'auto_booking') then return null; end if;
@@ -247,14 +263,23 @@ begin
                 then coalesce(a.target->>'customer_id', a.args->>'customer_id')::uuid end;
   v_num := nullif(right(regexp_replace(coalesce(case when a.kind <> 'booking' then a.target->>'digits' end,
              a.args #>> '{new_customer,phone}', ''), '\D', '', 'g'), 10), '');
+  -- ERRATA 84 (b): a file's own number (its other files with that number count too)
+  if v_who is not null then select c.phone_digits into v_num from public.customers c where c.id = v_who; end if;
   if v_who is null and v_num is null then return null; end if;
+  if a.args->>'vehicle_id' ~* '^[0-9a-f-]{36}$' then select * into v_car from public.vehicles where id = (a.args->>'vehicle_id')::uuid; end if;
   select jsonb_build_object('job_id', j.id, 'day', j.day, 'block', j.block, 'win_start', j.win_start, 'win_end', j.win_end,
            'flex', j.win_flex, 'from', j.f, 'to', j.t, 'after', j.aft, 'blocks', j.same,
            'car', case when j.same or j.vehicle_id is null then null
                        else (select jsonb_build_object('year', v.year, 'make', v.make, 'model', v.model) from public.vehicles v where v.id = j.vehicle_id) end)
     into v
     from (select x.id, x.day, x.block, x.win_start, x.win_end, x.win_flex, x.vehicle_id, x.created_at,
-                 (a.args->>'vehicle_id' is null or x.vehicle_id is null or x.vehicle_id::text = a.args->>'vehicle_id') as same,
+                 (a.args->>'vehicle_id' is null or x.vehicle_id is null or x.vehicle_id::text = a.args->>'vehicle_id'
+                  or (x.customer_id is distinct from v_who and v_car.id is not null and btrim(coalesce(v_car.make, '')) <> '' and exists (
+                        select 1 from public.vehicles w where w.id = x.vehicle_id
+                           and lower(btrim(coalesce(w.make, ''))) = lower(btrim(coalesce(v_car.make, '')))
+                           and lower(btrim(coalesce(w.model, ''))) = lower(btrim(coalesce(v_car.model, '')))
+                           and (w.year is null or v_car.year is null or w.year = v_car.year)
+                           and (w.vin is null or v_car.vin is null or upper(w.vin) = upper(v_car.vin))))) as same,
                  (x.created_at > a.created_at) as made_after,
                  case when x.win_start is not null and x.win_end is not null and not x.win_flex then x.win_start
                       else (select b.start_min from public.blocks_set() b where b.key = x.block) end as f,
@@ -265,7 +290,7 @@ begin
            where x.deleted_at is null and x.status <> 'cancelled'
              and x.id::text is distinct from a.target->>'job_id'
              and ((v_who is not null and x.customer_id = v_who)
-               or (v_who is null and x.customer_id in (select c.id from public.customers c where c.phone_digits = v_num and c.deleted_at is null)))
+               or (v_num is not null and x.customer_id in (select c.id from public.customers c where c.phone_digits = v_num and c.deleted_at is null)))
          ) j0
          cross join lateral (select j0.*, j0.made_after and j0.same as aft) j
    where j.aft or j.coming
@@ -326,6 +351,8 @@ begin
     k := public.muse_book_key(a.kind, a.target, a.args);
     if k is not null then
       perform pg_advisory_xact_lock(hashtextextended(k, 0));
+      -- ERRATA 84 (b): the file's number too (its other files count: a person's booking of one of them waits on it)
+      perform public.muse_number_lock(who);
       select x.id, x.question_id into o from public.muse_actions x
        where x.id <> a.id and x.kind in ('booking', 'chat_booking', 'auto_booking') and x.status in ('running', 'done')
          and coalesce(x.claimed_at, x.decided_at, x.created_at) > a.created_at
@@ -387,6 +414,7 @@ begin
     if found and a.kind in ('booking', 'chat_booking', 'auto_booking') then
       k := public.muse_book_key(a.kind, a.target, a.args);
       if k is not null then perform pg_advisory_xact_lock(hashtextextended(k, 0)); end if;
+      perform public.muse_number_lock(coalesce(a.target->>'customer_id', a.args->>'customer_id'));
       seen := public.muse_book_seen(a.id);
       if coalesce((seen->>'blocks')::boolean, false) then
         perform public.fail('booked', 'Ce client a déjà été réservé après cette carte.');
@@ -446,11 +474,12 @@ end $$;
 
 revoke all on function public.muse_claim(uuid, uuid), public.muse_take(text, uuid, int), public.muse_free(text, uuid),
   public.muse_request_status(uuid, text, text), public.muse_book_key(text, jsonb, jsonb), public.muse_book_seen(uuid),
-  public.muse_book_check(uuid, uuid), public.muse_book_guard(uuid, uuid), public.muse_coming_job(uuid, uuid, uuid, boolean)
+  public.muse_book_check(uuid, uuid), public.muse_book_guard(uuid, uuid), public.muse_coming_job(uuid, uuid, uuid, boolean),
+  public.muse_number_lock(text)
   from public, anon, authenticated;
 grant execute on function public.muse_claim(uuid, uuid), public.muse_take(text, uuid, int), public.muse_free(text, uuid),
   public.muse_request_status(uuid, text, text), public.muse_book_key(text, jsonb, jsonb), public.muse_book_seen(uuid),
-  public.muse_book_check(uuid, uuid), public.muse_coming_job(uuid, uuid, uuid, boolean) to service_role;
+  public.muse_book_check(uuid, uuid), public.muse_coming_job(uuid, uuid, uuid, boolean), public.muse_number_lock(text) to service_role;
 
 -- ───────────────────────────── the admin (Hassan's account only, §22.1) ─────────────────────────────
 create or replace function public.muse_is_admin() returns boolean

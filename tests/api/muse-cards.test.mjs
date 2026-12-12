@@ -673,3 +673,77 @@ test('ERRATA 78 hunt: a job put in the name of a customer who already has a comi
   assert.equal((await q(`select customer_id from public.jobs where id = $1`, [j1]))[0].customer_id, jeanne.id);
   assert.equal(await jobCount(max.id), 1);
 });
+
+/* ———————————— ERRATA 84 (round 14): verify13's V13-8 and V13-10, as verify13 wrote them ————————————
+   verify13 found the two last ways round 13 left open: (a) two reads of one card at the same instant right after a
+   booking made elsewhere — one came back live (`proposed` with `appointment.after`), so the app drew « Réserver »; (b) one
+   phone number with two customer files — the card on file A never saw the job booked on file B (2 jobs for one number).
+   Both tests are copied below UNCHANGED, in a block of their own (verify13's `V` says « V13 »), with the helpers this file
+   did not have; verify13's tests only logged: the lines after « ERRATA 84 asserted » are the outcome the errata ask, added
+   so each test is red on 11642011. */
+{
+const tryRpc = async (jwt, name, body) => {
+  const r = await fetch(`${API}/rest/v1/rpc/${name}`, { method: 'POST', headers: headers(jwt), body: JSON.stringify(body) });
+  const text = await r.text();
+  let d; try { d = JSON.parse(text); } catch { d = { raw: text }; }
+  return { ok: r.ok, http: r.status, d };
+};
+/** the app's own booking screen (book_job as a person, no Muse header): the first block of the day that is not full */
+async function appBook(jwt, c, day, o = {}) {
+  for (const block of o.blocks ?? ['am', 'pm', 'eve']) {
+    const r = await tryRpc(jwt, 'book_job', { p_op: randomUUID(), p_job: { customer_id: c.id, vehicle_id: o.vehicle ?? null, day, block, duration_min: 30, truck_id: truck }, p_items: [] });
+    if (r.ok) return { ...r.d, block };
+    if (!/block_full|complet/.test(JSON.stringify(r.d))) throw new Error(`book_job ${JSON.stringify(r.d)}`);
+  }
+  throw new Error(`every block of ${day} full`);
+}
+const cb = (x) => (x.card ? { http: x.http, status: x.card.status, ended: x.card.ended ?? null, appt: x.card.appointment ?? null, refused: x.card.refused ?? null } : { http: x.http, code: x.code ?? null });
+const dayPlus = async (n) => (await q(`select (public.local_today() + $1::int)::text d`, [n]))[0].d;
+const V = (...a) => console.log('V13', ...a);
+
+test('V13-8 two FILES with the same number (a duplicate): the card is on file A; Nadia books file B in the app → what does the card say, can « Réserver » make a second job for that number?', async () => {
+  const thu = await nextDow(4);
+  const a = await custWithCar('Hugo', 'Doublon');
+  const b = await customer('Hugo', 'Doublon', { phone: a.phone, by: office.id });
+  const t = await firstCard(a, 'Hugo', thu);
+  await appBook(office.jwt, b, thu);
+  const seen = await cardNow(t.card.id, owner.jwt);
+  const tap = await confirmOf(t.card.id, owner.jwt);
+  const jobs = (await q(`select count(*)::int n from public.jobs where customer_id = any($1) and deleted_at is null and status <> 'cancelled'`, [[a.id, b.id]]))[0].n;
+  V('V13-8 duplicate file: card read', JSON.stringify(cb(seen)), 'tap', JSON.stringify(brief(tap)), 'jobs for that number', jobs);
+  // ERRATA 84 (b) asserted: `muse_book_seen` sees the jobs of every file with the same number — the card's own read says
+  // `booked` (greyed, no « Réserver ») with file B's appointment, the claim refuses it; ONE job for that number
+  assert.deepEqual([seen.card?.status, seen.card?.ended], ['cancelled', 'booked'], JSON.stringify(cb(seen)));
+  assert.equal(seen.card?.appointment?.day, thu, JSON.stringify(seen.card?.appointment));
+  assert.equal(seen.card?.appointment?.after, true);
+  assert.deepEqual([tap.http, tap.code], [409, 'booked'], JSON.stringify(brief(tap)));
+  assert.equal(jobs, 1, 'two jobs for one phone number');
+});
+
+test('V13-10 the read race: after an app booking, TWO reads of the same card at the same instant (two devices / the window and the card sheet), 12 rounds; and a draft reopened + a card read at the same instant, 12 rounds → how often is a read answered `proposed` (live « Réserver » on screen) with the appointment `after: true`?', async () => {
+  const out = { twoReads: [], draftAndRead: [] };
+  for (let round = 1; round <= 24; round++) {
+    const c = await custWithCar(`Remi${round}`, 'Course');
+    const day = await dayPlus(2 + (round % 6));
+    const t = await firstCard(c, `Remi${round}`, day);
+    await appBook(office.jwt, c, day);
+    let a, b;
+    if (round <= 12) [a, b] = await Promise.all([cardNow(t.card.id, owner.jwt), cardNow(t.card.id, owner.jwt)]);
+    else [a, b] = await Promise.all([draft(owner.jwt, { customer_id: c.id }), cardNow(t.card.id, owner.jwt)]);
+    const st = (x) => (x.card ? `${x.card.status}${x.card.ended ? '/' + x.card.ended : ''}${x.card.appointment?.after ? ' after' : ''}` : 'no card');
+    (round <= 12 ? out.twoReads : out.draftAndRead).push(`${st(a)} | ${st(b)}`);
+    const tap = await confirmOf(t.card.id, owner.jwt);
+    assert.equal(tap.http, 409); assert.equal(await jobCount(c.id), 1);
+  }
+  const stale = (l) => l.filter((s) => s.split(' | ').some((x) => x.startsWith('proposed') && x.includes('after'))).length;
+  V('V13-10 two reads', JSON.stringify(out.twoReads), 'stale', stale(out.twoReads), '/ 12');
+  V('V13-10 draft + read', JSON.stringify(out.draftAndRead), 'stale', stale(out.draftAndRead), '/ 12');
+  // ERRATA 84 (a) asserted: a live « Réserver » is never drawn for a card the server would refuse — no read of the 24
+  // rounds answers `proposed` with `appointment.after`; every card read says it ended (`booked`), the reopened draft
+  // carries no card
+  assert.equal(stale(out.twoReads), 0, JSON.stringify(out.twoReads));
+  assert.equal(stale(out.draftAndRead), 0, JSON.stringify(out.draftAndRead));
+  for (const s of out.twoReads) assert.deepEqual(s.split(' | '), ['cancelled/booked after', 'cancelled/booked after'], s);
+  for (const s of out.draftAndRead) assert.deepEqual(s.split(' | '), ['no card', 'cancelled/booked after'], s);
+});
+}
