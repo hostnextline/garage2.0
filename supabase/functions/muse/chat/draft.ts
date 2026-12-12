@@ -218,8 +218,18 @@ export async function lastMoments(staff: string, kind: ChatState['kind'], digits
   const row = (data ?? [])[0] as Record<string, any> | undefined;
   return row ? proposalOf(row) : null;
 }
-/** the moments a row offers (numbered) */
-export const offersOf = (p: Proposal<any, any> | null): CardMoment[] => ((p?.preview as { offers?: CardMoment[] } | null)?.offers ?? []);
+/** the moments a row still offers to TAKE (numbered): a moments row's own, `preview.offers` */
+const takeable = (p: Proposal<any, any> | null): CardMoment[] => ((p?.preview as { offers?: CardMoment[] } | null)?.offers ?? []);
+/** the moments a row offered (numbered): a moments row's `preview.offers`; once one of them became the booking card
+    (`propose_booking`), the same moments as the booking kind's `pick` keeps them, `args.offers`, with the card's moment
+    (ERRATA 54: the drafts' lint, the pilot's lint and its second read still know the days that were offered) */
+export function offersOf(p: Proposal<any, any> | null): CardMoment[] {
+  const own = (p?.preview as { offers?: CardMoment[] } | null)?.offers;
+  if (own) return own;
+  const kept = (p?.args as { offers?: CardMoment[] } | null)?.offers ?? [];
+  const card = (p?.preview as { moment?: CardMoment | null } | null)?.moment ?? null;
+  return card && !kept.some((o) => o.day === card.day && o.block === card.block && o.win_start === card.win_start) ? [...kept, card] : kept;
+}
 /** the words of the moments already offered (the model keeps their numbers) */
 export function offeredLines(s: ChatState): string[] {
   const offers = offersOf(s.moments);
@@ -265,7 +275,7 @@ export async function momentsTool(s: ChatState, a: Record<string, unknown>): Pro
 export async function bookingOf(s: ChatState, n: number, o: { vehicle?: string | null; car?: { year: number | null; make: string; model: string } | null } = {}):
   Promise<{ ok: true; p: Proposal<BookingArgs, unknown> } | { ok: false; code: 'taken' | 'bad_args'; error: string }> {
   const p = s.moments;
-  if (!p || !offersOf(p).some((x) => x.n === n)) return { ok: false, code: 'bad_args', error: 'Ce moment n’a pas été offert : appelle d’abord `moments`.' };
+  if (!p || !takeable(p).some((x) => x.n === n)) return { ok: false, code: 'bad_args', error: 'Ce moment n’a pas été offert : appelle d’abord `moments`.' };
   const def = BOOKINGS[s.kind];
   const x = { me: s.me, lang: s.profile.lang };
   const got = await def.pick!(p, n, x);

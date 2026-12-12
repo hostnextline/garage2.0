@@ -265,6 +265,28 @@ test('« Réserver » on the booking card: one job and one booking confirmation 
   assert.equal((await textsTo(c.digits)).length, 1, 'nothing more');
 });
 
+test('ERRATA 54: after `propose_booking` the draft’s lint still reads the offered moments — the offered day written out (« jeudi 17 décembre ») is no red flag; a day never offered still is', async () => {
+  const thu = await nextDow(4);
+  const longFr = (day) => new Date(`${day}T12:00:00Z`).toLocaleDateString('fr-CA', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+  const later = (await q(`select ($1::date + 7)::text d`, [thu]))[0].d;
+  const c = await customer('Marc', 'Offert');
+  await q(`insert into public.vehicles (customer_id, year, make, model) values ($1, 2014, 'Mazda', '3')`, [c.id]);
+  await reply(c.phone, 'Bonjour, un changement d’huile jeudi svp');
+  await queue({ tools: [{ name: 'moments', arguments: { services: ['s1'], day: thu } }] }, { tools: [{ name: 'propose_booking', arguments: { offer: 1 } }] },
+    { text: `Bonjour Marc, je vous propose le ${longFr(thu)}. Ça vous va ?` });
+  const d = await draft(owner.jwt, { customer_id: c.id });
+  assert.equal(d.card?.type, 'booking', JSON.stringify(d));
+  assert.deepEqual(d.flags, [], `the offered day flagged: ${JSON.stringify(d.flags)}`);
+  // the control: the lint still sees a day that was never offered
+  await reply(c.phone, 'Et la semaine d’après ?');
+  await queue({ tools: [{ name: 'moments', arguments: { services: ['s1'], day: thu } }] }, { tools: [{ name: 'propose_booking', arguments: { offer: 1 } }] },
+    { text: `Bonjour Marc, le ${longFr(thu)} ou le ${longFr(later)}.` });
+  const e = await draft(owner.jwt, { customer_id: c.id });
+  assert.equal(e.card?.type, 'booking', JSON.stringify(e));
+  assert.deepEqual(e.flags.map((f) => f.flag), ['day'], JSON.stringify(e.flags));
+  assert.match(e.flags[0].words, new RegExp(`^${Number(later.slice(8, 10))} `), `the day never offered is the one flagged: ${JSON.stringify(e.flags)}`);
+});
+
 test('a chat booking never offers « Réserver quand même » (§21.2, review-server F7): its moment gone → « changed » with no `force`, a `force` sent anyway is refused, nothing booked; the person’s own card offers it', async () => {
   const thu = await nextDow(4);
   const c = await customer('Fanny', 'Forcée');
