@@ -33,6 +33,20 @@ export function autoOf(m: MuseSettings | undefined): Auto {
 }
 /** « 08:00 » in the app's words (« 8 h »); a time not typed in full stays as it is */
 const hourWords = (hhmm: string, l: string): string => { const m = /^(\d{2}):(\d{2})$/.exec(hhmm); return m ? clock(Number(m[1]) * 60 + Number(m[2]), l) : hhmm; };
+/** the quarter hours of a day as stored (« 08:15 »), and the one stored when it is off them (an old row keeps its own) */
+export function quarterHours(keep: string): string[] {
+  const all = Array.from({ length: 96 }, (_, i) => `${String(Math.floor(i / 4)).padStart(2, '0')}:${String((i % 4) * 15).padStart(2, '0')}`);
+  return /^\d{2}:\d{2}$/.test(keep) && !all.includes(keep) ? [...all, keep].sort() : all;
+}
+/** an hour field in the app's own words (ERRATA 68: a native time input drew « 08:00 AM » in a French browser, the device's
+    way): a list of the quarter hours said as the app says them (« 8 h », « 8 h 15 »), the value stored « HH:MM » */
+function HourSelect(p: { value: string; onValue: (v: string) => void; testid: string }) {
+  return (
+    <select class="select muse-pilot-hour" value={p.value} data-testid={p.testid} onChange={(e) => p.onValue((e.currentTarget as HTMLSelectElement).value)}>
+      {quarterHours(p.value).map((v) => <option key={v} value={v}>{hourWords(v, lang.value)}</option>)}
+    </select>
+  );
+}
 
 /** the pilot's settings as they are written: the stored ones with the form's on top, an empty signature = the default */
 export function autoValue(cur: MuseSettings | undefined, a: Auto): Auto {
@@ -70,10 +84,8 @@ export default function PilotSettings(p: { value: Auto; onValue: (a: Auto) => vo
       {saved.mode === 'shadow' && <p class="small" data-testid="muse-pilot-trial-days">{t('museChat.settings.trialDays', { n: trialDays(saved.shadow_since) })}</p>}
       <Field label={t('museChat.settings.hours', { from: hourWords(a.hours.from, lang.value), to: hourWords(a.hours.to, lang.value) })} group error={autoOk(a) ? null : t('museChat.settings.bad')}>
         <div class="row-wrap">
-          <label class="small">{t('museChat.settings.from')} <input class="input" type="time" step={900} value={a.hours.from} data-testid="muse-pilot-from"
-            onInput={(e) => set({ hours: { ...a.hours, from: (e.currentTarget as HTMLInputElement).value } })} /></label>
-          <label class="small">{t('museChat.settings.to')} <input class="input" type="time" step={900} value={a.hours.to} data-testid="muse-pilot-to"
-            onInput={(e) => set({ hours: { ...a.hours, to: (e.currentTarget as HTMLInputElement).value } })} /></label>
+          <label class="small">{t('museChat.settings.from')} <HourSelect value={a.hours.from} testid="muse-pilot-from" onValue={(v) => set({ hours: { ...a.hours, from: v } })} /></label>
+          <label class="small">{t('museChat.settings.to')} <HourSelect value={a.hours.to} testid="muse-pilot-to" onValue={(v) => set({ hours: { ...a.hours, to: v } })} /></label>
         </div>
       </Field>
       <Field label={t('museChat.settings.days')} group>
