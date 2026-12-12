@@ -30,8 +30,9 @@ const ZEROS = [0x660, 0x6f0, 0x7c0, 0x966, 0x9e6, 0xa66, 0xae6, 0xb66, 0xbe6, 0x
   0xabf0, 0xff10, 0x104a0, 0x10d30, 0x10d40, 0x11066, 0x110f0, 0x11136, 0x111d0, 0x112f0, 0x11450, 0x114d0, 0x11650, 0x116c0, 0x116d0,
   0x116da, 0x11730, 0x118e0, 0x11950, 0x11bf0, 0x11c50, 0x11d50, 0x11da0, 0x11de0, 0x11f50, 0x16130, 0x16a60, 0x16ac0, 0x16b50, 0x16d70,
   0x1ccf0, 0x1d7ce, 0x1d7d8, 0x1d7e2, 0x1d7ec, 0x1d7f6, 0x1e140, 0x1e2f0, 0x1e4f0, 0x1e5f1, 0x1e950, 0x1fbf0];
-/** the dingbat circled digits NFKC leaves alone: [first, last, value of the first] (« ❶ », « ➀ », « ⓫ ») */
-const DINGBATS = [[0x2776, 0x277f, 1], [0x2780, 0x2789, 1], [0x278a, 0x2793, 1], [0x24eb, 0x24f4, 11], [0x24ff, 0x24ff, 0], [0x1f10b, 0x1f10c, 0]];
+/** the dingbat and double-circled digits NFKC leaves alone: [first, last, value of the first] (« ❶ », « ➀ », « ⓫ », « ⓵ »:
+    ERRATA 40.6, round 7) */
+const DINGBATS = [[0x2776, 0x277f, 1], [0x2780, 0x2789, 1], [0x278a, 0x2793, 1], [0x24eb, 0x24f4, 11], [0x24f5, 0x24fe, 1], [0x24ff, 0x24ff, 0], [0x1f10b, 0x1f10c, 0]];
 const cp = (n) => String.fromCodePoint(n);
 /** dropped: format characters, variation selectors, the combining grapheme joiner, the Mongolian vowel separator */
 const INVISIBLE = new RegExp(`[\\p{Cf}${cp(0x34f)}${cp(0x180e)}${cp(0xfe00)}-${cp(0xfe0f)}${cp(0xe0100)}-${cp(0xe01ef)}]`, 'gu');
@@ -59,8 +60,24 @@ export const foldW = (s) => meaning(s).toLowerCase().normalize('NFD').replace(/\
 const esc = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const POSTAL = /^[a-z]\s*\d\s*[a-z]/i;
 const UNIT = /^(?:app|apt|appt|appartement|unit|unite|suite|bureau|local|porte|logement|#)\b/i;
-/** a phone number of 10 digits (11 with its « 1 »): digits with at most 4 spaces or signs between them */
-const PHONE = /(?<![\p{L}\p{N}])(?:\+?1[^\p{L}\p{N}]{0,4})?\(?\d{3}\)?[^\p{L}\p{N}]{0,4}\d{3}[^\p{L}\p{N}]{0,4}\d{4}(?![\p{N}])/gu;
+/** every phone number a text holds, in ANY shape (ERRATA 40.6, round 7): a run of digit groups with at most 4 signs or
+    spaces between two of them, and in it every window of whole groups holding 10 digits, or 11 starting with « 1 » (« 514
+    555-1234 », « 51 45 55 12 34 », « 5 1 4 5 5 5 1 2 3 4 », « 514 555 12 34 », a civic then the phone in one run) — its
+    last 10 digits */
+function phonesOf(text) {
+  const out = [];
+  for (const run of text.matchAll(/\d+(?:[^\p{L}\p{N}]{1,4}\d+)*/gu)) {
+    const g = run[0].match(/\d+/g);
+    for (let i = 0; i < g.length; i++) {
+      let d = '';
+      for (let j = i; j < g.length && d.length < 11; j++) {
+        d += g[j];
+        if (d.length === 10 || (d.length === 11 && d[0] === '1')) out.push(d.slice(-10));
+      }
+    }
+  }
+  return out;
+}
 
 /** each thing of a form that must not reach Meta whole: { kind: 'street' | 'unit' | 'postal' | 'phone', w, civic? } */
 export function kinds(form) {
@@ -80,7 +97,7 @@ export function kinds(form) {
       out.push(m ? { kind: 'street', w: m[2], civic: m[1] } : { kind: 'street', w: f });
     }
   }
-  const phones = new Set([form.phone, ...[...foldW(form.in).matchAll(PHONE)].map((m) => m[0])].filter(Boolean).map((p) => p.replace(/\D/g, '').slice(-10)));
+  const phones = new Set([form.phone, ...phonesOf(foldW(form.in))].filter(Boolean).map((p) => p.replace(/\D/g, '').slice(-10)));
   for (const p of phones) if (p.length === 10) out.push({ kind: 'phone', w: p });
   return out;
 }

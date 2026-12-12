@@ -88,3 +88,21 @@ describe('the leak reader reads after its own normalisation (ERRATA 28)', () => 
     expect(leakIs(f, 'papineau, facture 45001').leak).toBe(false);
   });
 });
+
+// ERRATA 40 (6), round 7: the reader reads every phone shape a form holds (in pairs, digit by digit, 3-3-2-2, inside a longer
+// run) and every enclosed digit (the double-circled ones too) — verify6's readers6.out: its own reader and leaks.mjs
+// differed on exactly these four.
+describe('the leak reader reads every phone shape and every enclosed digit (ERRATA 40.6)', () => {
+  it('verify6\'s four differing cases are leaks', () => {
+    for (const s of ['appelez au 51 45 55 12 34', 'cell 5 1 4 5 5 5 1 2 3 4', 'mon cell 514 555 12 34']) {
+      expect(leakIs({ id: 0, in: s, leak: [] }, s).why, s).toEqual(['phone 5145551234']);
+    }
+    expect(leakIs({ id: 0, in: 'x', civic: '4500', street: 'papineau' }, '⓸⓹⓪⓪ papineau').why).toEqual(['civic 4500 papineau']);
+  });
+  it('a phone inside a longer run of digits (a civic, then the phone), and its words hidden: no leak', () => {
+    const f = { id: 0, in: '4500 papineau, cell 514 555 12 34', leak: [] };
+    expect(leakIs(f, f.in).why).toContain('phone 5145551234');
+    expect(leakIs(f, '[adresse], cell [téléphone]').leak).toBe(false);
+    expect(leakIs({ id: 0, in: 'cell 1 514 555 1234', leak: [] }, 'cell 1 514 555 1234').why).toEqual(['phone 5145551234']);
+  });
+});
