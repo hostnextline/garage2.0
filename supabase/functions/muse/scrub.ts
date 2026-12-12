@@ -1651,17 +1651,27 @@ function floorAt(x: Text, j: number): boolean {
 }
 /** ERRATA 61 (round 10): the landmark phrases a name may have beside it in a text that is only that name (« Beaubien en face
     du parc », « Fleury est près du métro »): « en face du / près du / à côté du / proche du / pas loin du » and ONE word
-    (letters, whole: not joined to the next by « - » or « ' ») after « du », as folded tokens */
+    (letters, whole: not joined to the next by « - » or « ' ») after « du », as folded tokens; ERRATA 71 (round 11): or a
+    landmark of ERRATA 49's list, its words joined by spaces, dashes or apostrophes (« Jean Coutu », « Couche-Tard »,
+    « Petro-Canada », « McDonald's »), or « parc » and its one word (« parc Jarry ») */
 const LANDMARK_PHRASES: readonly string[][] = ['en face du', 'pres du', 'a cote du', 'proche du', 'pas loin du'].map((p) => p.split(' '));
-/** the tokens of the text that are a landmark phrase and its word (ERRATA 61) */
+/** how many tokens make the landmark after a phrase at token k (ERRATA 61, 71): 0 = none */
+function landmarkAfter(x: Text, k: number): number {
+  const l = LANDMARKS.find((m) => m.every((w, i) => x.T[k + i]?.w === w && (i === 0 || /^[ 	'’-]+$/.test(raw(x, k + i - 1)))));
+  if (l) return l.length + (x.T[k + l.length]?.w === 's' && /^['’]$/.test(raw(x, k + l.length - 1)) ? 1 : 0);
+  const word = (j: number) => !!x.T[j] && /^\p{L}+$/u.test(x.T[j].w) && gap(x, j) !== 'join';
+  if (x.T[k]?.w === 'parc' && gap(x, k) === 'space' && word(k + 1)) return 2;
+  return word(k) ? 1 : 0;
+}
+/** the tokens of the text that are a landmark phrase and its word (ERRATA 61, 71) */
 function landmarkPhrases(x: Text): Set<number> {
   const out = new Set<number>();
   for (let j = 0; j < x.T.length; j++) {
     for (const p of LANDMARK_PHRASES) {
-      const word = x.T[j + p.length];
-      // the phrase in plain words, and its word WHOLE (« en face du Petro-Canada » is not « du » + one word)
-      if (!p.every((w, i) => x.T[j + i]?.w === w && gap(x, j + i) === 'space') || !word || !/^\p{L}+$/u.test(word.w) || gap(x, j + p.length) === 'join') continue;
-      for (let i = 0; i <= p.length; i++) out.add(j + i);
+      // the phrase in plain words, and its word WHOLE (« en face du Petro-Canada » is a landmark of the list, not « du » + one word)
+      if (!p.every((w, i) => x.T[j + i]?.w === w && gap(x, j + i) === 'space')) continue;
+      const n = landmarkAfter(x, j + p.length);
+      for (let i = 0; n && i < p.length + n; i++) out.add(j + i);
     }
   }
   return out;

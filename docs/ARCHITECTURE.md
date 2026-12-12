@@ -642,7 +642,10 @@ hidden civic stands right before (« [n°] beaubein »: never an everyday word, 
 with a floor beside it (ERRATA 51, `floorAt`: « en haut / en bas / upstairs / downstairs / au 2e — « au » and an ordinal — / au
 sous-sol »: « Fleury en haut », « Garnier au 2e »; it closes verify8 v23), since round 10 with a landmark phrase beside it
 (ERRATA 61, `landmarkPhrases`: « en face du / près du / à côté du / proche du / pas loin du » and one whole word, « Beaubien
-en face du parc », « Fleury est près du métro »; « en face du Petro-Canada » is no whole word: no). LANDMARKS are
+en face du parc », « Fleury est près du métro »; « en face du Petro-Canada » is no whole word), since round 11 the phrase also
+takes a landmark of ERRATA 49's list, its words joined by spaces, dashes or apostrophes, or « parc » and one word (ERRATA 71,
+`landmarkAfter`: « Beaubien en face du Jean Coutu », « Jarry près du Tim Hortons », « … du Couche-Tard / du Petro-Canada /
+du McDonald's / du Super C », « Fleury en face du parc Ahuntsic »). LANDMARKS are
 no streets (ERRATA 49, round 9): a closed list of Québec landmarks and chains is never a mention, whatever stands before it
 (`LANDMARKS`: Jean Coutu, Couche-Tard, Tim Hortons, Pharmaprix, Uniprix, IGA, Metro, Provigo, Maxi, Super C, Canadian Tire,
 Walmart, Costco, Dollarama, McDonald's, SAQ, Desjardins, Banque Nationale, Shell, Petro-Canada, Esso, Ultramar, CLSC,
@@ -702,12 +705,15 @@ civic said as a count — after a weekday (« 4 lundi fleury »); (5) telegraphi
 (verify8 v13: three bare fragments); a street, a few words, then its civic as a bare date that does not end the text — net 1
 keeps « le 12 avant midi » as a date by design, (f) reads 3 words unless the number ends the text — ONE text: « Fleury près du
 parc, le 12 avant midi », with « est » read as the verb (ERRATA 52) « Fleury est en haut, le 12 avant midi », « Fleury est près
-du parc, le 12 avant midi »; and two texts whose landmark phrase is not one of ERRATA 61's (« Beaubien en face de l'école » /
-« le 9 avant midi svp »: « de l' / de la » are the streets' own particles): fix9b's probe, rare. CLOSED: verify8 v23
+du parc, le 12 avant midi »; and two texts whose landmark phrase is not one of ERRATA 61 / 71's (« Beaubien en face de l'école »
+/ « le 9 avant midi svp »: « de l' / de la » are the streets' own particles; « Beaubien en face du métro Beaubien » / « le 9 avant
+midi »: a landmark of more than one word that is not in ERRATA 49's list): fix9b's and verify10's probes, rare. CLOSED: verify8 v23
 « Fleury en haut » / « le 12 avant midi svp » (ERRATA 51), and round 10's ERRATA 61 — (g) also allows « en face du / près du /
 à côté du / proche du / pas loin du » and one whole word beside the name — closes verify9b's plausible « Beaubien en face du
 parc » / « le 9 avant midi svp » and its « est » twin « Fleury est près du parc » / « le 12 avant midi » (fix10's measure,
-`muse/reports/fix10-proofs/g61/`: every corpus byte-identical, one white-box text gains its « [rue] »); (6) chosen by the lead's
+`muse/reports/fix10-proofs/g61/`: every corpus byte-identical, one white-box text gains its « [rue] »), and round 11's ERRATA 71 —
+the landmark may be one of ERRATA 49's list or « parc X » — closes verify10's two-text « Beaubien en face du Jean Coutu » / « le 9
+avant midi » family (`muse/reports/fix11-proofs/m71/`: every corpus byte-identical, verify10's probe 18 LEAK → 2); (6) chosen by the lead's
 own rules — a street right after a person word is read as a person (« Client Garnier le 6 ou le 8, demander au client lequel »,
 verify7 w04, ERRATA 47's exception); an English street in lower case that is an everyday word, after « near / behind / off /
 across from / next to » and « the », its civic after it (« near the park, 12 » for Park Avenue: ERRATA 49, as built); a town
@@ -719,7 +725,9 @@ Desjardins is a landmark now — and 40 of 40 first names; after a person word: 
 freins avant, revenir le 14 »: 96 / 100 and 40 / 40; after « Client »: 0), or alone with polite words (G1: « Merci Martin »,
 « Tremblay svp »: 96 / 100 and 40 / 40), or alone with a floor (ERRATA 51: « Martin en haut », « Tremblay en bas », « X est
 en haut »: 96 / 100 and 40 / 40; after « Mme »: 0), or alone with a landmark phrase (ERRATA 61: « Martin en face du parc »,
-« Tremblay près du métro », « X est à côté du camion »: 96 / 100 and 40 / 40; a title, a verb, more words, « de l' »: 0); 0 text
+« Tremblay près du métro », « X est à côté du camion »: 96 / 100 and 40 / 40; a title, a verb, more words, « de l' »: 0; ERRATA
+71: « Martin en face du Jean Coutu », « X près du Tim Hortons / du parc Jarry »: 96–97 / 100 and 40 / 40, `fix11-proofs/m71/
+namesland71-*.out`); 0 text
 in the corpora (`fix9-proofs/names9-*.out`,
 `fix9b-proofs/namesest-*.out`). ERRATA 52 gave back the verb « est »: « X est en retard / là / en route / au garage ce matin »
 97 / 100 and 40 / 40 → 0 (« X est le 12 », « X est, merci », « X est » alone still go: (f), a sign, the end). THE PRICE (ERRATA 41, 44, 50), measured on the same 647 texts as fix6 (`muse/reports/
