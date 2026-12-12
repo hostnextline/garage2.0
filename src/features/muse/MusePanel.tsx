@@ -73,7 +73,7 @@ export function MusePanel(p: { docked: boolean; onClose: () => void }) {
 
   const title = view === 'team' ? t('muse.team') : view === 'requests' ? t('muse.requests') : t('muse.title');
   return (
-    <section class={`muse-panel glass-strong${p.docked ? ' is-docked' : ' is-sheet'}`} role={p.docked ? 'complementary' : 'dialog'} aria-label={t('muse.title')}
+    <section class={`muse-panel glass-read${p.docked ? ' is-docked' : ' is-sheet'}`} role={p.docked ? 'complementary' : 'dialog'} aria-label={t('muse.title')}
       aria-modal={p.docked ? undefined : true} data-testid="muse-panel">
       <header class="muse-head">
         {view === 'chat'

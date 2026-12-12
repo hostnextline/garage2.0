@@ -111,7 +111,7 @@ export function ContextMenuHost() {
     <>
       <div class="agenda-menu-shade" aria-hidden="true" onClick={closeMenu} onContextMenu={shadeContextMenu}
         onWheel={closeMenu} onTouchMove={closeMenu} />
-      <div ref={box} class="agenda-menu glass-strong" role="menu" aria-label={m.title} style={{ left: `${left}px`, top: `${top}px` }} data-testid="agenda-menu"
+      <div ref={box} class="agenda-menu glass-read" role="menu" aria-label={m.title} style={{ left: `${left}px`, top: `${top}px` }} data-testid="agenda-menu"
         onContextMenu={(e) => e.preventDefault()}>
         {m.title && <div class="agenda-menu-title">{m.title}</div>}
         {m.actions.map((a) => (
