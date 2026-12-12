@@ -29,6 +29,11 @@
 .muse-card-actions { gap: var(--sp-2); }
 /* a row that wraps never leaves one button alone at the start of a row: each takes its share (ERRATA 70: « Annuler » alone) */
 .muse-card-actions > .btn { flex: 1 1 auto; }
+/* the move card (ERRATA 75): « Confirmer » the whole row, « Choisir une autre heure » and « Annuler » side by side under it,
+   on a phone and a computer (a long word wraps inside its button, never pushes it to a row of its own) */
+.muse-card-actions.is-lead { display: flex; flex-direction: column; }
+.muse-card-actions-rest { display: flex; gap: var(--sp-2); }
+.muse-card-actions-rest > .btn { flex: 1 1 auto; min-width: 0; white-space: normal; text-align: center; line-height: 1.2; }
 .muse-card-sms { gap: var(--sp-2); align-items: center; font-size: var(--t-sm); }
 .muse-card-sms.is-ok { color: var(--ok); font-weight: 560; }
 .muse-card-map { min-width: 0; }

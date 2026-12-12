@@ -75,6 +75,9 @@
 
 /* segmented + chips + switch */
 .seg { display: inline-flex; padding: 3px; gap: 3px; border-radius: var(--r-md); background: var(--sunken); border: 1px solid var(--line); flex-wrap: wrap; }
+/* a choice that fills its bar in equal parts (ERRATA 75: « Éteint · Essai · En vrai » left half its bar empty) */
+.seg.seg-fill { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: 100%; }
+.seg.seg-fill button { padding: 0 var(--sp-2); }
 .seg button { min-height: 42px; padding: 0 var(--sp-4); border: 0; border-radius: 8px; background: transparent; color: var(--ink-2); font-weight: 520; font-size: var(--t-sm); }
 .seg button[aria-pressed='true'] { background: var(--solid); color: var(--ink); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 18%, transparent), 0 1px 3px rgba(0,0,0,0.16); }
 [data-mode='dark'] .seg button[aria-pressed='true'], [data-theme='or'] .seg button[aria-pressed='true'], [data-theme='emeraude'] .seg button[aria-pressed='true'],
@@ -160,7 +163,10 @@ button.row-item:hover, a.row-item:hover { background: var(--sunken); }
 .sheet-head { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-4) var(--sp-5) var(--sp-3); }
 .sheet-head h2 { font-size: var(--t-xl); flex: 1; min-width: 0; }
 .sheet-grip { position: absolute; top: 8px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: var(--line); }
-.sheet-body { overflow: auto; padding: 0 var(--sp-5) var(--sp-5); overscroll-behavior: contain; }
+.sheet-body { overflow: auto; padding: 0 var(--sp-5) var(--sp-5); overscroll-behavior: contain;
+  /* a control brought into view keeps air under it, and a card's own bottom edge stays in view (ERRATA 75: « Réserver »
+     sat on the computer sheet's bottom edge) */
+  scroll-padding-block: var(--sp-4) calc(var(--sp-5) + var(--sp-6)); }
 .sheet-foot { display: flex; flex-wrap: wrap; gap: var(--sp-3); padding: var(--sp-3) var(--sp-5) calc(var(--sp-4) + env(safe-area-inset-bottom)); border-top: 1px solid var(--glass-line); }
 .sheet-foot .btn { flex: 1; }
 @media (min-width: 760px) {

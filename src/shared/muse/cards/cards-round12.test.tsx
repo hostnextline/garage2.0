@@ -161,3 +161,17 @@ describe('ERRATA 72 (d): a waiting card reads its state again', () => {
     expect(q('muse-booking-book')).not.toBeNull();
   });
 });
+
+describe('ERRATA 75 on the cards', () => {
+  it('75: the move card — « Confirmer » the whole row, « Choisir une autre heure » and « Annuler » side by side under it', async () => {
+    await show(move({ choices: [{ choice: 'late_ok' }] }));
+    const row = q('muse-card-actions')!;
+    expect(row.classList.contains('is-lead')).toBe(true);
+    expect([...row.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Confirmer', 'Choisir une autre heure', 'Annuler']);
+    // « Confirmer » alone on its row, the two others together in the row under it
+    expect([...row.children].map((e) => e.textContent)).toEqual(['Confirmer', 'Choisir une autre heureAnnuler']);
+    // another kind keeps its usual row
+    await show(booking());
+    expect(q('muse-card-actions')!.classList.contains('is-lead')).toBe(false);
+  });
+});

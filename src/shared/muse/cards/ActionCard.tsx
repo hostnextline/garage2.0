@@ -54,7 +54,7 @@ export function ActionCardView(p: { flow: CardFlow }) {
       {f.sms && <SmsLine shown={f.sms} kind="text" />}
       {tell && <p class="small muted" style={{ margin: 0 }} data-testid="muse-card-tell">{f.tellWords}</p>}
       {live && words == null && (
-        <Actions>
+        <Actions lead={c.kind === 'move'}>
           {/* someone would be late (a move): « Confirmer » IS the move as the warning says (the server takes it only with
               those names, `late_ok`), the other choice changes nothing and asks for another time (ERRATA 57 b: two buttons
               side by side that both moved were unclear) */}

@@ -1,7 +1,7 @@
 /* The pieces every card of Muse shares (contract §3.4): its frame, its state line, the tainted line, the server's
    « before → after » lines and warnings, the row of buttons. The words are the app's (museCards) except the lines and
    warnings of an `action` / `setting` card, which the server writes in the person's language. */
-import type { ComponentChildren } from 'preact';
+import { toChildArray, type ComponentChildren } from 'preact';
 import { t } from '../../../lib/i18n';
 import { codeWords } from '../../../lib/errors';
 import { Banner } from '../../../ui';
@@ -89,6 +89,17 @@ export function WarningList(p: { warnings: CardWarning[] }) {
 }
 
 /** the card's buttons, on one line that wraps */
-export function Actions(p: { children: ComponentChildren }) {
+/** the card's buttons in a row that wraps; `lead`: the first one (« Confirmer ») takes the whole row, the others share the
+    row under it (ERRATA 75: the move card's « Annuler » hung alone on a second row) */
+export function Actions(p: { children: ComponentChildren; lead?: boolean }) {
+  if (p.lead) {
+    const [first, ...rest] = toChildArray(p.children);
+    return (
+      <div class="muse-card-actions is-lead" data-testid="muse-card-actions">
+        {first}
+        {rest.length > 0 && <div class="muse-card-actions-rest">{rest}</div>}
+      </div>
+    );
+  }
   return <div class="muse-card-actions row-wrap" data-testid="muse-card-actions">{p.children}</div>;
 }

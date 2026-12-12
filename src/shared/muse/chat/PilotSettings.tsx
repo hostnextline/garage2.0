@@ -78,7 +78,7 @@ export default function PilotSettings(p: { value: Auto; onValue: (a: Auto) => vo
     <div class="muse-pilot-settings" data-testid="muse-pilot-settings">
       <p class="small muted">{t('museChat.settings.help')}</p>
       <Field label={t('museChat.settings.mode')} group hint={t(`museChat.settings.modeHelp.${a.mode}`)}>
-        <Seg<Mode> value={a.mode} onValue={(m) => void pick(m)} data-testid="muse-pilot-mode"
+        <Seg<Mode> value={a.mode} onValue={(m) => void pick(m)} class="seg-fill" data-testid="muse-pilot-mode"
           options={(['off', 'shadow', 'on'] as Mode[]).map((m) => ({ value: m, label: t(`museChat.settings.modes.${m}`) }))} />
       </Field>
       {saved.mode === 'shadow' && <p class="small" data-testid="muse-pilot-trial-days">{t('museChat.settings.trialDays', { n: trialDays(saved.shadow_since) })}</p>}
