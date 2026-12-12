@@ -157,8 +157,13 @@ async function fileOfPhone(ctx: Ctx, phone: unknown): Promise<Record<string, unk
   return data?.length === 1 ? data[0] as Record<string, unknown> : null;
 }
 
+/** a name read from its column (a customer's, a vehicle's): scrubbed as a name, never as a street (ERRATA 55) */
+const asName = (s: string): string => scrubText(s, { names: true });
+
 /** each id of « where » read AS THE PERSON into words; an id they may not read is dropped; the ids kept are « named »
-    (§10.4); a customer's or a colleague's words read here mark the question (§10.3) */
+    (§10.4); a customer's or a colleague's words read here mark the question (§10.3). Scrubbed piece by piece (ERRATA 55):
+    the path (it may hold a search the person typed) and a car's words as free text, a name as a name (« la fiche de
+    Louis H. », never « la fiche de [rue] »); the rest is our own words, ids, numbers and days */
 async function readWhere(ctx: Ctx, w: MuseWhere): Promise<{ kept: MuseWhere; line: string | null }> {
   const fr = ctx.lang === 'fr';
   const kept: MuseWhere = { path: w.path };
@@ -173,7 +178,7 @@ async function readWhere(ctx: Ctx, w: MuseWhere): Promise<{ kept: MuseWhere; lin
       if (c) { await seen(ctx, 'customers', [c]); ctx.named.add(c.id as string); }
       if (v) await seen(ctx, 'vehicles', [v]);
       const when = j.day ? `${dayWords(j.day as string, ctx.lang)}, ${BLOCK[j.block as string]?.[ctx.lang] ?? ''}` : '';
-      parts.push(`${fr ? 'le rendez-vous' : 'appointment'} #${j.number} (job_id ${j.id})${[nameOf(c), carOf(v), when].filter(Boolean).map((x) => `, ${x}`).join('')}`);
+      parts.push(`${fr ? 'le rendez-vous' : 'appointment'} #${j.number} (job_id ${j.id})${[asName(nameOf(c)), scrubText(carOf(v)), when].filter(Boolean).map((x) => `, ${x}`).join('')}`);
     }
   }
   if (w.customer_id) {
@@ -181,12 +186,12 @@ async function readWhere(ctx: Ctx, w: MuseWhere): Promise<{ kept: MuseWhere; lin
     if (c) {
       keep('customer_id', w.customer_id);
       await seen(ctx, 'customers', [c]);
-      parts.push(`${fr ? 'la fiche de' : 'the file of'} ${nameOf(c)} (customer_id ${c.id})`);
+      parts.push(`${fr ? 'la fiche de' : 'the file of'} ${asName(nameOf(c))} (customer_id ${c.id})`);
     }
   }
   if (w.vehicle_id) {
     const v = await one(ctx, 'vehicles', 'id, customer_id, make, model, year, created_by', w.vehicle_id);
-    if (v) { keep('vehicle_id', w.vehicle_id); await seen(ctx, 'vehicles', [v]); parts.push(`${fr ? 'l’auto' : 'the car'} ${carOf(v)} (vehicle_id ${v.id})`); }
+    if (v) { keep('vehicle_id', w.vehicle_id); await seen(ctx, 'vehicles', [v]); parts.push(`${fr ? 'l’auto' : 'the car'} ${scrubText(carOf(v))} (vehicle_id ${v.id})`); }
   }
   if (w.invoice_id) {
     const i = await one(ctx, 'invoices', 'id, number, status', w.invoice_id);
@@ -195,7 +200,7 @@ async function readWhere(ctx: Ctx, w: MuseWhere): Promise<{ kept: MuseWhere; lin
   if (w.day) { kept.day = w.day; parts.push(`${fr ? 'la journée du' : 'the day of'} ${dayWords(w.day, ctx.lang)} (${w.day})`); }
   if (w.truck_id) {
     const t = await one(ctx, 'trucks', 'id, name', w.truck_id);
-    if (t) { keep('truck_id', w.truck_id); parts.push(`${fr ? 'le véhicule' : 'the vehicle'} « ${t.name} » (truck_id ${t.id})`); }
+    if (t) { keep('truck_id', w.truck_id); parts.push(`${fr ? 'le véhicule' : 'the vehicle'} « ${asName(String(t.name ?? ''))} » (truck_id ${t.id})`); }
   }
   for (const [k, table, wordFr, wordEn] of [['text_id', 'incoming_texts', 'texto de', 'text from'], ['call_id', 'incoming_calls', 'appel de', 'call from']] as const) {
     const id = w[k];
@@ -205,12 +210,12 @@ async function readWhere(ctx: Ctx, w: MuseWhere): Promise<{ kept: MuseWhere; lin
     keep(k, id);
     const file = await fileOfPhone(ctx, row.phone);
     if (file) { await seen(ctx, 'customers', [file]); ctx.named.add(file.id as string); }
-    const who = file ? nameOf(file) : fr ? 'un numéro sans fiche' : 'a number with no file';
+    const who = file ? asName(nameOf(file)) : fr ? 'un numéro sans fiche' : 'a number with no file';
     parts.push(`${fr ? wordFr : wordEn} ${who}, ${fr ? 'reçu à' : 'received at'} ${clockOf(row.at as string, ctx.lang)}`);
   }
-  const head = w.path ? `${w.path}` : '';
-  const line = [head, parts.join(' ; ')].filter(Boolean).join(fr ? ' — ' : ' — ');
-  return { kept, line: line ? scrubText(line) : null };
+  const head = w.path ? scrubText(`${w.path}`) : '';
+  const line = [head, parts.join(' ; ')].filter(Boolean).join(' — ');
+  return { kept, line: line || null };
 }
 
 /* ———————————— the stream to the app (§6) ———————————— */

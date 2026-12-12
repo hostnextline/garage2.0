@@ -1422,8 +1422,10 @@ function nearName(words: readonly string[]): boolean {
    « Est », « EST », « ouest / nord / sud » unchanged.
    A deny-list name (make, model, brand, colour, common word: `DENY`) becomes « [rue] » only under (a), (b), or (c) and (f)
    written with a capital (« sur Wagner », « Wagner #12 »; never « sur wagner », « 12 golf »). A name right after a title
-   (« Mme Fleury », « M. Garnier ») is a person's. A person's name field (`names`: a customer's or a member's name) reads
-   (a), (c), (d), (e) only. Net 1 stays as it is, minus ERRATA 31 (withdrawn: the street net hides the street). */
+   (« Mme Fleury », « M. Garnier ») is a person's. A name field (`names`: a customer's, a member's, a company's or a
+   vehicle's name, read from its column) is never read by net 2 (ERRATA 55, round 10; before it: (a), (c), (d), (e) only,
+   which turned « Alice Côté » into « [rue] Côté » under a key that was not a name key). Net 1 stays as it is, minus
+   ERRATA 31 (withdrawn: the street net hides the street). */
 
 /** the words before a street's name that say it is one (ERRATA 36 c): each the last folded token of the marker (« au coin
     de », « au bout de », « en face de », « près de », « proche de », « à côté de »: the « de » is read with the name, as
@@ -1493,7 +1495,7 @@ const ORDINAL = /^\d{1,2}(?:e|re|er|eme|ieme|nd|rd|th|st)$/;
 /** the types after an ordinal that make it a numbered street (ERRATA 47 R3: « 4e avenue », « 10e Rue », « 4e rang », « 6th
     avenue »; never « 2e étage ») */
 const NUMBERED_STREET = set('avenue av ave rue rang boulevard boul street st');
-/** how a text is read by net 2: `names` = a person's name field (only (a), (c), (d), (e)) */
+/** how a text is read by net 2: `names` = a name field (never read by net 2: ERRATA 55) */
 export interface ScrubAs { numbers?: boolean; names?: boolean }
 /** a street mention's place in the folded text, and why (the price measures read it) */
 export interface Mention extends Span { why: 'typed' | 'file' | 'marker' | 'direction' | 'corner' | 'number' | 'alone' | 'civic' }
@@ -1655,6 +1657,10 @@ function onlyName(x: Text, s: Street, end: number): boolean {
 /** every street mention of the text (ERRATA 36), in order, as net 2 reads it (`hiddenCivics`: the streets a hidden civic
     stands right before, from net 1) */
 function mentionsIn(x: Text, as: ScrubAs = {}, hiddenCivics: readonly Street[] = [], anyCase = false): Mention[] {
+  // ERRATA 55 (round 10): a name taken from a NAME FIELD (a customer's, a member's, a company's, a vehicle's) is a name,
+  // never a street mention — « Alice Côté », « Louis Hébert », « Fleury & Masson » reach Meta as they are (§12: names are
+  // allowed); the street layers (a civic and its street → « [adresse] ») and net 1 still read it
+  if (as.names) return [];
   const out: Mention[] = [];
   const add = (k: number, endTok: number, why: Mention['why']) => out.push({ start: x.T[k].s, end: endOf(x, endTok), why });
   const addSpan = (start: number, end: number, why: Mention['why']) => out.push({ start, end, why });
@@ -2307,7 +2313,7 @@ export function scrubText(s: string, as: ScrubAs = {}): string {
 }
 /** the same, with the numbers the fourth layer hid and the street mentions net 2 hid, and why: what the price measures
     read (fix6-proofs, fix7-proofs); `as.numbers === false`: every layer but the number layer (the second read's words,
-    ERRATA 40.4: Meta wrote those numbers); `as.names`: a person's name field (net 2 reads (a), (c), (d), (e) only) */
+    ERRATA 40.4: Meta wrote those numbers); `as.names`: a name field (net 2 never reads it: ERRATA 55) */
 export function scrubExplained(s: string, as: ScrubAs = {}): { text: string; hidden: { number: string; why: string }[]; streets: { name: string; why: string }[] } {
   const ids: string[] = [];
   let out = normalise(s).replace(UUID_IN, (id) => (ids.length < 0x17ff ? `\ue000${String.fromCharCode(0xe100 + ids.push(id) - 1)}\ue001` : id));
@@ -2376,9 +2382,12 @@ export function clipJson(v: unknown, max = 12_000): string {
   return JSON.stringify({ truncated: true, next, text: whole.slice(0, Math.max(0, max - 300)) });
 }
 
-/** the keys whose value is a person's name (a customer's, a member's, a company's): net 2 reads them as names (ERRATA 36:
-    « Marc Gagnon » is no street even when « rue Gagnon » is on file) */
-const NAME_KEYS = set('name names first_name last_name full_name short_name company customer_name staff_name by who');
+/** the keys whose value is a name read from a name column (a customer's, a member's, a company's, a vehicle's): never read
+    by net 2 (ERRATA 36: « Marc Gagnon » is no street even when « rue Gagnon » is on file; ERRATA 55: « Alice Côté » under the
+    agenda's `customer`, a driver, a vehicle's name, a quote's contact) — every tool's name field is under one of them
+    (src/features/muse/scrub-names.test.ts lists them); an object under one is walked with its own keys */
+export const NAME_KEYS: ReadonlySet<string> = set('name names first_name last_name full_name short_name company customer_name staff_name by who ' +
+  'customer driver vehicle contact_name');
 /** the mark of the server's own words (ERRATA 40.1) */
 const OWN = Symbol('own');
 /** words our code built from a date or a moment (« jeu. 17 déc. · 13 h – 17 h », « samedi 4 janvier »): never scrubbed
