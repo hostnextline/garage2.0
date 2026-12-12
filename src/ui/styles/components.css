@@ -24,7 +24,9 @@
 .btn .spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin 700ms linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .iconbtn { display: inline-grid; place-items: center; width: var(--tap); height: var(--tap); border-radius: var(--r-md); border: 0; background: transparent; color: var(--ink-2); }
-.iconbtn:hover { background: var(--sunken); color: var(--ink); }
+/* the hover look only where there is a real hover (ERRATA 83: a phone kept it after a tap — the grey square on Muse's ×
+   when it opened under the finger); a menu's button just closed keeps none until the mouse moves (`data-quiet`) */
+@media (hover: hover) { .iconbtn:hover:not([data-quiet]) { background: var(--sunken); color: var(--ink); } }
 .iconbtn svg { width: 20px; height: 20px; }
 
 /* ---------- the next-step button: signal red in a chrome ring, like an engine start button ---------- */
@@ -224,6 +226,9 @@ html.is-locked .toasts { bottom: auto; top: calc(env(safe-area-inset-top) + 12px
 @media (min-width: 640px) { .page-head h1 { font-size: var(--t-2xl); } }
 .page-back { flex: none; margin-left: -8px; margin-top: -2px; }
 .page-titles { padding-top: 4px; }
+.page-help { white-space: nowrap; }
+/* a 320 px phone (ERRATA 83): the title a size smaller, so its « ? » fits on its line beside the screen's buttons */
+@media (max-width: 359px) { .page-head h1 { font-size: var(--t-lg); } }
 .page-sub { margin: 4px 0 0; color: var(--ink-2); font-size: var(--t-sm); }
 .page-actions { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; justify-content: flex-end; }
 .panel-title { font-size: var(--t-lg); font-stretch: 112%; font-weight: 470; display: flex; align-items: center; gap: var(--sp-2); }

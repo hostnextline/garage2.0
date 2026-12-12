@@ -28,7 +28,8 @@ export function Page(p: PageProps) {
       <header class="page-head">
         {p.back != null && <IconButton class="page-back" icon={<ChevronLeft />} label={t('common.back')} onClick={() => goBack(p.back!)} />}
         <div class="grow page-titles">
-          <h1>{p.title}{p.help && <> <Help text={p.help} /></>}</h1>
+          {/* the « ? » stays on the title's line (ERRATA 83: it dropped under « Agenda » on a 320 px phone): glued to its last word */}
+          <h1>{p.title}{p.help && <span class="page-help">{'\u00a0'}<Help text={p.help} /></span>}</h1>
           {p.sub && <p class="page-sub">{p.sub}</p>}
         </div>
         {p.actions && <div class="page-actions">{p.actions}</div>}

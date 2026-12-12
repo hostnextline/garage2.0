@@ -9,7 +9,7 @@ import { signal } from '@preact/signals';
 import { onEscape } from '../platform/escape';
 
 export interface MenuAction { key: string; label: string; icon?: ComponentChildren; run: () => void; testid?: string; /** a thin line above (a new group) */ sep?: boolean; danger?: boolean }
-interface Open { x: number; y: number; title?: string; actions: MenuAction[] }
+interface Open { x: number; y: number; title?: string; actions: MenuAction[]; trigger?: HTMLElement | null }
 const menu = signal<Open | null>(null);
 
 /** opens the menu where the person right-clicked (nothing to offer: the browser's own menu stays) */
@@ -21,8 +21,18 @@ export function openMenu(e: MouseEvent, actions: MenuAction[], title?: string) {
   if (Date.now() - lastPress < 1200) return;
   menu.value = { x: e.clientX, y: e.clientY, title, actions };
 }
-export function openMenuAt(x: number, y: number, actions: MenuAction[], title?: string) {
-  if (actions.length) menu.value = { x, y, title, actions };
+/** `trigger`: the button that opened it — once the menu closes it shows no hover look until the mouse moves again
+    (ERRATA 83: the computer's ⋯ kept a grey square after its menu closed) */
+export function openMenuAt(x: number, y: number, actions: MenuAction[], title?: string, trigger?: HTMLElement | null) {
+  if (actions.length) menu.value = { x, y, title, actions, trigger: trigger ?? null };
+}
+/** the button that opened a menu, quiet until the mouse moves on it or leaves it */
+export function quiet(el: HTMLElement | null | undefined): void {
+  if (!el) return;
+  el.dataset.quiet = '1';
+  const wake = () => { delete el.dataset.quiet; el.removeEventListener('pointermove', wake); el.removeEventListener('pointerleave', wake); };
+  el.addEventListener('pointermove', wake);
+  el.addEventListener('pointerleave', wake);
 }
 
 /* ---------- the long press ---------- */
@@ -93,7 +103,9 @@ export function ContextMenuHost() {
     window.addEventListener('scroll', scrolled, true);
     window.addEventListener('resize', closeMenu);
     box.current?.querySelector<HTMLElement>('button')?.focus();
+    const trigger = m.trigger ?? null;
     return () => {
+      quiet(trigger);
       leaveEscape();
       window.removeEventListener('scroll', scrolled, true);
       window.removeEventListener('resize', closeMenu);

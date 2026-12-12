@@ -68,7 +68,7 @@ export function MusePanel(p: { docked: boolean; onClose: () => void }) {
     if (owner) actions.push({ key: 'team', label: t('muse.team'), icon: <Users size={18} />, run: () => setView('team'), testid: 'muse-menu-team', sep: true });
     if (admin) actions.push({ key: 'requests', label: t('muse.requests'), icon: <Inbox size={18} />, run: () => setView('requests'), testid: 'muse-menu-requests', sep: !owner });
     actions.push({ key: 'close', label: t('muse.close'), icon: <X size={18} />, run: p.onClose, testid: 'muse-menu-close', sep: true });
-    openMenuAt(box ? box.right - 8 : window.innerWidth - 24, box ? box.bottom : 64, actions);
+    openMenuAt(box ? box.right - 8 : window.innerWidth - 24, box ? box.bottom : 64, actions, undefined, more.current?.querySelector('button'));
   }
 
   const title = view === 'team' ? t('muse.team') : view === 'requests' ? t('muse.requests') : t('muse.title');

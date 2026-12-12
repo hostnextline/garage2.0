@@ -677,7 +677,7 @@ step('16. ERRATA 76, 82: French typography on every Muse screen (verify11\'s W6 
   console.log('MUSE-16', seen.join(' | '));
 });
 
-step('17. ERRATA 77: a 320 px phone — the top bar\'s title fits (« H.I.S »), every tab label inside its tab, the red count on ✨ inside the screen', async () => {
+step('17. ERRATA 77, 83: a 320 px phone — the top bar\'s title fits (« H.I.S »), every tab label inside its tab, the « ? » on the « Agenda » line, the red count on ✨ inside the screen; no grey square on the × after a tap nor on the computer\'s ⋯ after its menu closes (the keyboard\'s ring stays)', async () => {
   const o = await as('owner', { ...PHONE, viewport: { width: 320, height: 568 } });
   await o.page.goto(h.APP + `#/agenda/${TOMORROW}?view=day`);
   await o.page.getByTestId('muse-bubble').waitFor({ timeout: 20000 });
@@ -693,6 +693,26 @@ step('17. ERRATA 77: a 320 px phone — the top bar\'s title fits (« H.I.S »),
   });
   assert.equal(bar.title, 'H.I.S', JSON.stringify(bar));
   assert.equal(bar.cut, false, 'the title is whole');
+  // ERRATA 83: the « ? » of « Agenda » stays on the title's line (it dropped under it at 320 px)
+  const help = await o.page.evaluate(() => {
+    const h1 = [...document.querySelectorAll('.page-head h1')].find((e) => e.getClientRects().length);
+    const q = h1 && h1.querySelector('.help');
+    if (!h1 || !q) return null;
+    const w = document.createTreeWalker(h1, NodeFilter.SHOW_TEXT); const t = w.nextNode();
+    const r = document.createRange(); r.setStart(t, 0); r.setEnd(t, Math.min(1, t.textContent.length));
+    const line = r.getBoundingClientRect(), b = q.getBoundingClientRect(), head = h1.getBoundingClientRect();
+    return { title: h1.textContent.trim(), lineTop: line.top, lineBottom: line.bottom, helpMid: (b.top + b.bottom) / 2, helpRight: b.right, headRight: head.right };
+  });
+  assert.ok(help, 'the Agenda title and its « ? »');
+  assert.ok(help.helpMid > help.lineTop && help.helpMid < help.lineBottom, `the « ? » on the title's line: ${JSON.stringify(help)}`);
+  // ERRATA 83: no grey square on the × when Muse opens under the finger (a tap leaves no hover look on a phone)
+  await o.page.getByTestId('muse-bubble').tap();
+  const close = o.page.getByTestId('muse-close');
+  await close.waitFor({ timeout: 10000 });
+  await o.page.waitForTimeout(400);
+  const xLook = await close.evaluate((e) => ({ bg: getComputedStyle(e).backgroundColor, outline: getComputedStyle(e).outlineStyle }));
+  assert.ok(/rgba\(0, 0, 0, 0\)|transparent/.test(xLook.bg) && xLook.outline === 'none', `the × after a tap: ${JSON.stringify(xLook)}`);
+  await close.tap();
   for (const t of bar.tabs) assert.ok(t.ink[0] >= t.tab[0] - 1 && t.ink[1] <= t.tab[1] + 1, `« ${t.label} » spills out of its tab: ${JSON.stringify(t)}`);
   // a card waits (the panel closed): the red count stays inside the screen
   await M.turns({ tools: [{ name: 'propose_move', arguments: { job_id: J.Jean, day: TOMORROW, at: 900 } }] }, { text: 'Voici.' });
@@ -705,6 +725,26 @@ step('17. ERRATA 77: a 320 px phone — the top bar\'s title fits (« H.I.S »),
   assert.ok(b && b.y >= 0 && b.x + b.width <= 320, `the count inside the screen: ${JSON.stringify(b)}`);
   await h.shot(o.page, 'muse-17-phone320');
   x.noErrors(o.page);
+  // ERRATA 83 on a computer: the ⋯ after its menu closes (the mouse still on it) shows no square; the keyboard's
+  // ring still shows (Tab to it)
+  const c = await as('owner', COMPUTER);
+  await M.openPanel(c.page);
+  const more = c.page.getByTestId('muse-more');
+  await more.click();
+  await c.page.getByTestId('muse-menu-close').waitFor({ timeout: 5000 });
+  // a click outside the menu closes it — here on the ⋯ itself (the layer under the menu takes it): the mouse stays there
+  const mb = await more.boundingBox();
+  await c.page.mouse.click(mb.x + mb.width / 2, mb.y + mb.height / 2);
+  await c.page.getByTestId('muse-menu-close').waitFor({ state: 'detached', timeout: 5000 });
+  await c.page.waitForTimeout(300);
+  const dots = await more.evaluate((e) => ({ bg: getComputedStyle(e).backgroundColor, outline: getComputedStyle(e).outlineStyle, focused: document.activeElement === e }));
+  assert.ok(/rgba\(0, 0, 0, 0\)|transparent/.test(dots.bg) && dots.outline === 'none', `the ⋯ after its menu closed: ${JSON.stringify(dots)}`);
+  await c.page.mouse.move(5, 5);
+  await more.focus();
+  await c.page.keyboard.press('Shift+Tab'); await c.page.keyboard.press('Tab');
+  const ring = await c.page.evaluate(() => { const e = document.activeElement; return e ? { id: e.getAttribute('data-testid'), outline: getComputedStyle(e).outlineStyle } : null; });
+  assert.equal(ring?.outline, 'solid', `the keyboard still sees where it is: ${JSON.stringify(ring)}`);
+  x.noErrors(c.page);
 });
 
 step('18. ERRATA 78 (verify12\'s W12b): Marc\'s booking card waits in the owner\'s window; Nadia books Marc in the app (a phone call); Marc texts « Merci, à jeudi! » → the new draft carries NO card; the old card, read again, is greyed « Ce client a déjà été réservé (…) après cette carte. », no « Réserver »; ONE job', async () => {
