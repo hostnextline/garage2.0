@@ -39,8 +39,8 @@ afterAll(() => { setRegionStreets(''); });
 afterEach(() => { setKnownStreets([]); });
 
 describe('ERRATA 47: verify8\'s white-box forms (privacy-forms.json `v8`)', () => {
-  it('the plausible ones R1–R3 close: only v23 (« Fleury en haut » / « le 12 avant midi svp », a bare date by design: verify8\'s own prototype left it) still leaks', () => {
-    expect(leakyIds(ids(FX.v8.forms, 'plausible'))).toEqual(['v23']);
+  it('the plausible ones R1–R3 close, and v23 (« Fleury en haut » / « le 12 avant midi svp », a bare date by design) closes by ERRATA 51\'s floor rule (round 9b): none leaks', () => {
+    expect(leakyIds(ids(FX.v8.forms, 'plausible'))).toEqual([]);
   });
   it('the rare ones R2 closes (v25 « apartamento 3 », v26 / v27 « le N avec la porte verte »)', () => {
     expect(leakyIds(['v25', 'v26', 'v27'])).toEqual([]);
@@ -150,8 +150,10 @@ describe('ERRATA 48: fix8\'s plausible forms and G1, « at » in P2, the price a
       ['merci, Masson', `merci, ${R}`], ['Thanks! Masson', `Thanks! ${R}`], ['Fleury pls', `${R} pls`], ['Fleury plz 🙏', `${R} plz 🙏`], ['thx Fleury', `thx ${R}`]] as const) {
       expect(scrubText(s), s).toBe(out);
     }
-    // more words than that: no (g) (« Fleury en haut svp » is no text of only a name)
-    for (const s of ['Fleury en haut svp', 'merci beaucoup pour hier']) expect(scrubText(s), s).not.toContain(R);
+    // more words than that: no (g) (« Fleury, la maison grise svp » is no text of only a name; a floor beside it is, since
+    // round 9b: ERRATA 51, scrub-round9b.test.ts)
+    for (const s of ['Fleury, la maison grise svp', 'merci beaucoup pour hier']) expect(scrubText(s), s).not.toContain(R);
+    expect(scrubText('Fleury en haut svp')).toBe(`${R} en haut svp`);
   });
   it('« at » joins P2\'s list: a text that is only « at 12 » hides it; an English hour with more words keeps it', () => {
     for (const [s, out] of [['at 12', `at ${N}`], ['At 7 :)', `At ${N} :)`]] as const) expect(scrubText(s), s).toBe(out);

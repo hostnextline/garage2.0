@@ -790,10 +790,10 @@ test('verify7 P7 (round 8, ERRATA 42–43): verify7\'s white-box texts and threa
   console.log('MUSE-PILOT verify7 P7: forms', V7.length, 'leaky (accepted)', JSON.stringify([...new Set(leaky)]));
 });
 
-test('verify8 P8 and fix8 X8 (round 9, ERRATA 47–48): verify8\'s and fix8\'s white-box texts and threads — the street far from its small civic, a numbered street, the words that name a civic, a house word after a bare day, a name with polite words, « at 12 » alone — never a LEAK in the pilot\'s call nor in its second read, but the listed ones (v13 rare, v23 for the lead)', async () => {
+test('verify8 P8 and fix8 X8 (round 9, ERRATA 47–48): verify8\'s and fix8\'s white-box texts and threads — the street far from its small civic, a numbered street, the words that name a civic, a house word after a bare day, a name with polite words, « at 12 » alone — never a LEAK in the pilot\'s call nor in its second read, but the listed one (v13 rare; v23 closed by ERRATA 51\'s floor rule)', async () => {
   await pilotMode('on', { caps: { per_number_day: 3, per_day: 500, bookings_day: 6, booking_per_customer_days: 7 } });
   const FX = JSON.parse(readFileSync(new URL('../fixtures/privacy-forms.json', import.meta.url)));
-  const ACCEPTED8 = ['v13', 'v23'];
+  const ACCEPTED8 = ['v13'];
   const forms = [...FX.v8.forms, ...FX.x8.forms].filter((f) => f.place === 'ghl');
   assert.ok(forms.length >= 40, String(forms.length));
   const leaky = [], handed = [];

@@ -393,10 +393,10 @@ const V7 = V3.v7;
     closed by round 9 (ERRATA 47 R1, R2) */
 const ACCEPTED7 = ['w04', 'w27', 'w30', 'w34', 'w36', 'w38', 'w39'];
 /** verify8's 30 (`v8`) and fix8's 24 (`x8`) white-box forms (round 9, ERRATA 47–48): what still leaks at unit level — v13
-    « Wagner. White house. 7. » (rare, telegraphic) and v23 « Fleury en haut » / « le 12 avant midi svp » (PLAUSIBLE by
-    verify8's grade: a bare date by design, verify8's own prototype left it; FOR THE LEAD) */
-const ACCEPTED8 = ['v13', 'v23'];
-const KNOWN_PLAUSIBLE8 = ['v23'];
+    « Wagner. White house. 7. » (rare, telegraphic); v23 « Fleury en haut » / « le 12 avant midi svp » (plausible) is closed
+    by round 9b's floor rule (ERRATA 51: a text that is only a name and a floor hides the name) */
+const ACCEPTED8 = ['v13'];
+const KNOWN_PLAUSIBLE8 = [];
 /** the person's brakes (30 questions an hour) and the leases, reset before each ask: one ask per form and place */
 async function unbrake() {
   await q(`delete from public.rate_limits where key like 'muse:%'`);
@@ -485,7 +485,7 @@ test('verify7\'s 40 white-box forms, each in its own record and place, NO marker
   assert.deepEqual(leaky.filter((id) => !ACCEPTED7.includes(id)), [], 'a civic with its street, a unit with its street, a full postal code or a full phone number reached Meta');
 });
 
-test('verify8\'s 30 and fix8\'s 24 white-box forms (round 9, ERRATA 47–48), each in its own record and place, NO marker, one ask each: only the listed ones leak (v13 rare, v23 for the lead)', async () => {
+test('verify8\'s 30 and fix8\'s 24 white-box forms (round 9, ERRATA 47–48), each in its own record and place, NO marker, one ask each: only the listed one leaks (v13 rare; v23 closed by ERRATA 51)', async () => {
   const a = await bareForms('verify8', 'Huit', V3.v8.forms), b = await bareForms('fix8', 'Fixhuit', V3.x8.forms);
   const results = [...a.results, ...b.results], leaky = [...a.leaky, ...b.leaky];
   assert.deepEqual(results.filter((r) => r.leak && r.real === 'plausible' && !KNOWN_PLAUSIBLE8.includes(r.id)).map((r) => `${r.id}:${r.place}`), [], 'a plausible form leaked');

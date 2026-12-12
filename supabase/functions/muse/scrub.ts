@@ -1413,6 +1413,9 @@ function nearName(words: readonly string[]): boolean {
    for a marked small number that ends the text (R1, `numberAfterName`), but a name right after a person word (« client,
    rappeler, call… », a title) is a person's for those marked readings; (g) allows polite words (G1: « Fleury svp »); a
    landmark is never a mention (`LANDMARKS`; « near the park »: `landmarkWord`).
+   Round 9b (ERRATA 51, the last privacy change): (g) also allows a floor beside the name (« Fleury en haut », « Masson en
+   bas », « Garnier au 2e », « au sous-sol », « upstairs / downstairs »: `floorAt`; verify8 v23 closed; « Martin en haut »
+   becomes « [rue] en haut »: accepted).
    A deny-list name (make, model, brand, colour, common word: `DENY`) becomes « [rue] » only under (a), (b), or (c) and (f)
    written with a capital (« sur Wagner », « Wagner #12 »; never « sur wagner », « 12 golf »). A name right after a title
    (« Mme Fleury », « M. Garnier ») is a person's. A person's name field (`names`: a customer's or a member's name) reads
@@ -1608,12 +1611,26 @@ function numberAfterName(x: Text, e: number, markedOnly = false, person = false)
 /** the polite words a name may have beside it in a text that is only that name (ERRATA 48 G1, round 9: « Fleury svp »,
     « Garnier merci », « Fleury please ») */
 const POLITE = set('svp stp merci please thanks thx pls plz');
-/** the text holds only this name (with at most a street type, a direction, « c'est », polite words, signs or emoji): (g) */
+/** the token at j is a word of a floor (ERRATA 51, round 9b: « en haut », « en bas », « upstairs », « downstairs », « au 2e »
+    — « au » and an ordinal —, « au sous-sol »): a name with only a floor beside it is a street for (g) (« Fleury en haut »,
+    verify8 v23) */
+function floorAt(x: Text, j: number): boolean {
+  const w = (q: number) => x.T[q]?.w ?? '';
+  const t = w(j);
+  if (t === 'upstairs' || t === 'downstairs') return true;
+  if (t === 'en') return w(j + 1) === 'haut' || w(j + 1) === 'bas';
+  if (t === 'haut' || t === 'bas') return w(j - 1) === 'en';
+  if (t === 'au') return ORDINAL.test(w(j + 1)) || (w(j + 1) === 'sous' && w(j + 2) === 'sol');
+  if (ORDINAL.test(t)) return w(j - 1) === 'au';
+  if (t === 'sous') return w(j - 1) === 'au' && w(j + 1) === 'sol';
+  return t === 'sol' && w(j - 1) === 'sous' && w(j - 2) === 'au';
+}
+/** the text holds only this name (with at most a street type, a direction, « c'est », polite words, a floor, signs or emoji): (g) */
 function onlyName(x: Text, s: Street, end: number): boolean {
   for (let j = 0; j < x.T.length; j++) {
     if (j >= s.k && j <= end) continue;
     const w = x.T[j].w;
-    if (!(FR_TYPE.has(w) || EN_TYPE.has(w) || DIRECTION.has(w) || POLITE.has(w) || (w === 'c' && x.T[j + 1]?.w === 'est') || (w === 'est' && x.T[j - 1]?.w === 'c'))) return false;
+    if (!(FR_TYPE.has(w) || EN_TYPE.has(w) || DIRECTION.has(w) || POLITE.has(w) || floorAt(x, j) || (w === 'c' && x.T[j + 1]?.w === 'est') || (w === 'est' && x.T[j - 1]?.w === 'c'))) return false;
   }
   return true;
 }
