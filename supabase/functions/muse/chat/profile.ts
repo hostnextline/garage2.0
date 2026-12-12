@@ -116,7 +116,7 @@ async function readCustomer(db: SupabaseClient, f: ChatFile, today: string): Pro
     };
   });
   return {
-    id: f.id, first_name: scrubLine(String(f.first_name || f.company || ''), 60),
+    id: f.id, first_name: scrubLine(String(f.first_name || f.company || ''), 60, { names: true }),
     cars: ((cars.data ?? []) as Record<string, any>[]).map((v, i) => ({ ref: `v${i + 1}`, id: String(v.id), words: scrubLine([v.year, v.make, v.model].filter(Boolean).join(' '), 60) })),
     coming, position: f.lat != null && f.lng != null
   };

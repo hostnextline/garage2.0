@@ -343,6 +343,44 @@ test('errata 3: a reply the lint flags is never sent — a link, a price not in 
   }
 });
 
+test('ERRATA 40.4: the pilot never puts an address, a phone or a postal code of the file into a text; the second read sees its price whole; the model\'s words that hold one (or a word of the scrub) are stopped by the lint', async () => {
+  await pilotMode('on', { caps: { per_number_day: 3, per_day: 500, bookings_day: 6, booking_per_customer_days: 7 } });
+  const file = async () => {
+    const c = await customer('Adresse40');
+    await q(`update public.customers set address = '4500 rue Papineau, Montréal, QC H2G 2P3', postal_code = 'H2G 2P3' where id = $1`, [c.id]);
+    await q(`insert into public.jobs (id, customer_id, day, block, truck_id, status, duration_min, lat, lng, created_by) values ($1, $2, $3, 'pm', $4, 'booked', 30, 45.53, -73.62, $5)`,
+      [randomUUID(), c.id, await nextDow(4), truck, owner.id]);
+    return c;
+  };
+  const never = (text, c) => {
+    for (const w of ['4500', 'papineau', 'h2g', '2p3', c.digits, c.digits.slice(3)]) assert.ok(!text.toLowerCase().replace(/[\s-]/g, '').includes(w.replace(/\s/g, '')), `${w} in ${JSON.stringify(text)}`);
+  };
+  // the pilot's own words: `{rdv}` is the day and the hours, the signature its own — nothing of the file's address
+  const c = await file();
+  await queue({ text: 'Bonjour, nous serons là {rdv}. La vidange est à 79,99 $ + taxes.' });
+  const run = await ended(await texted(c.phone, 'Bonjour, vous passez à quelle heure ?'));
+  assert.equal(run.outcome, 'replied', JSON.stringify(run));
+  const [sent] = await textsTo(c.digits);
+  assert.ok(sent, 'one text');
+  assert.match(sent.body.message, /^Bonjour, nous serons là \S+ \d{1,2} \S+, entre /, sent.body.message);
+  never(sent.body.message, c);
+  const input = JSON.parse((await checkLog())[0].body.messages[1].content);
+  assert.match(input.texto_a_relire, /79,99 \$ \+ taxes/, 'the reader sees the price whole (ERRATA 40.4)');
+  never(input.texto_a_relire, c);
+  // the model's words holding the file's address, its postal code, a phone, or a word of the scrub: never sent (the lint)
+  for (const [words, flag] of [['On passe au 4500 Papineau jeudi.', 'number'], ['Votre code postal H2G 2P3 est bien noté.', 'number'], ['On vous rappelle au 514 555-0199.', 'number'],
+    ['On sera au [adresse] jeudi.', 'reader'], ['On sera sur [rue] jeudi.', 'reader']]) {
+    const d = await file();
+    await clearLog();
+    await queue({ text: words });
+    const r = await ended(await texted(d.phone, 'Bonjour, vous venez où ?'));
+    assert.equal(r.outcome, 'handoff', words + ': ' + JSON.stringify(r));
+    assert.match(r.reason, new RegExp(`^lint:.*${flag}`), words);
+    assert.equal((await textsTo(d.digits)).length, 0, words);
+    assert.equal((await checkLog()).length, 0, `${words}: stopped before any second read`);
+  }
+});
+
 test('out of hours → `quiet`; the caps → `capped`; a pause on the number → `off`: nothing at Meta, nothing sent', async () => {
   const now = (await q(`select extract(dow from now() at time zone 'America/Toronto')::int d`))[0].d;
   await pilotMode('on', { hours: { from: '00:00', to: '23:59', days: [(now + 1) % 7] } });
@@ -688,5 +726,31 @@ test('verify5 P5: a make or a colour that is a street, a misspelled street, « b
       }
     }
     console.log('MUSE-PILOT verify5 P5', JSON.stringify(inbound), 'Meta calls', all.length, 'no leak');
+  }
+});
+
+test('verify6 P6 (round 7, two nets): verify6\'s plausible forms — a small civic before a count word, the street and the civic in two texts, a glued unit — never a LEAK in the pilot\'s call nor in its second read (ERRATA 36–38)', async () => {
+  await pilotMode('on', { caps: { per_number_day: 3, per_day: 500, bookings_day: 6, booking_per_customer_days: 7 } });
+  const V6 = JSON.parse(readFileSync(new URL('../fixtures/privacy-forms.json', import.meta.url))).v6.forms.filter((f) => f.real === 'plausible');
+  assert.ok(V6.length >= 18, String(V6.length));
+  for (const form of V6) {
+    const texts = form.msgs ?? (form.fields ? Object.values(form.fields) : [form.in]);
+    await clearLog();
+    const c = await customer('Adresse6');
+    // a form of two texts: the first already in GoHighLevel's thread, the second wakes the pilot (its call holds both)
+    for (const t of texts.slice(0, -1)) await reply(c.phone, t);
+    await queue({ text: 'Bonjour, nous avons de la place jeudi.' });
+    const run = await ended(await texted(c.phone, texts[texts.length - 1]));
+    const all = (await log()).filter((l) => l.svc === 'meta');
+    assert.ok(all.some((l) => !l.check), `the pilot called its model (#${form.id}): ${JSON.stringify([run.outcome, run.reason])}`);
+    for (const l of all) {
+      const body = JSON.stringify(l.body).replace(/\\+n/g, '\n').replace(/\\+"/g, '"');
+      const pieces = [...body.matchAll(/\] (?:Client|Customer) : ([^\n]*)/g), ...body.matchAll(/"dernier_texto_du_client":"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1]);
+      assert.ok(pieces.length > 0, `${l.check ? 'second read' : 'pilot call'}: the customer's words are in it (#${form.id})`);
+      // ONE body: the customer's texts it holds, together
+      const r = leakOf(form, pieces.join('\n'));
+      assert.equal(r.leak, false, `${l.check ? 'second read' : 'pilot call'} #${form.id}: ${JSON.stringify(texts)} → ${JSON.stringify(pieces)} ${r.why.join(', ')}`);
+    }
+    console.log('MUSE-PILOT verify6 P6', `#${form.id}`, JSON.stringify(texts), 'Meta calls', all.length, run.outcome, 'no leak');
   }
 });

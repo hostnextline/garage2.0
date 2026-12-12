@@ -467,3 +467,21 @@ describe('the pilot’s net, verify3’s 60 phrasings (fix4 B, ERRATA 19)', () =
     }
   });
 });
+
+// ERRATA 40.4 (round 7): the second read now sees the pilot's numbers; the pilot itself never puts an address, a phone or a
+// postal code of the file into a text (Meta never saw them: `{rdv}` gives the day and the hours only) — and if the model's
+// words hold one, or one of the scrub's own words (« [adresse] », « [rue] », « [n°] »…), the lint stops them before any send.
+describe('ERRATA 40.4: an address, a phone, a postal code or a word of the scrub in the pilot\'s words is flagged', () => {
+  it('a civic and its street, a phone, a full postal code (any spacing)', () => {
+    expect(flags('On passe au 4500 Papineau jeudi.')).toContain('number');
+    expect(flags('On vous appelle au 514 555-1234.')).toContain('number');
+    for (const s of ['Votre code postal H2G 2P3 est bien noté.', 'Code: h2g2p3', 'H2G-2P3, c\'est ça ?']) expect(flags(s), s).toContain('number');
+    // the postal AREA alone is what the garage may say (§12)
+    expect(flags('On passe dans le secteur H2G jeudi.')).toEqual([]);
+  });
+  it('« [adresse] », « [rue] », « [n°] », « [téléphone] », « [code postal] », « [code] », « [lien] », « [courriel] », « [position] »: words for the machine', () => {
+    for (const w of ['[adresse]', '[rue]', '[n°]', '[téléphone]', '[code postal]', '[code]', '[lien]', '[courriel]', '[position]']) {
+      expect(flags(`On sera au ${w} jeudi.`), w).toContain('reader');
+    }
+  });
+});

@@ -65,9 +65,9 @@ describe('the second read (errata 15)', () => {
     for (const c of R.cases) {
       const x = { words: c.words, inbound: c.inbound, prices: R.prices, offers: R.offers };
       // the probe's own msg(): JSON.stringify({ liste_de_prix, moments_offerts, dernier_texto_du_client, texto_a_relire }); the scrub
-      // leaves these made-up texts as they are, but two since round 6 (ERRATA 27a: a price of 2 digits a word follows, « comptez 65
-      // tout inclus », « à 60 au lieu de »: the pilot's lint stops both before any second read, ERRATA 15 a)
-      const words = ({ 7: 'Pour la vidange, comptez [n°] tout inclus.', 8: 'Je peux vous faire ça à [n°] au lieu de 79,99.' } as Record<number, string>)[c.id] ?? c.words;
+      // leaves these made-up texts as they are (round 7, ERRATA 40.4: the words to read keep their numbers — « comptez 65 tout
+      // inclus », « à 60 au lieu de » reach the reader whole again)
+      const words = c.words;
       expect(C.checkMessage(x), `#${c.id}`).toBe(JSON.stringify({ liste_de_prix: R.prices, moments_offerts: R.offers, dernier_texto_du_client: c.inbound, texto_a_relire: words, prenom_du_client: null }));
       vi.stubGlobal('fetch', vi.fn(async () => answer(c.answer.content, c.answer.finish, c.answer.usage)));
       const r = await C.secondRead(x, { safety: 's'.repeat(32), deadline: Date.now() + 60_000, cfg });
@@ -183,5 +183,20 @@ describe('the second read (errata 15)', () => {
     const r = await C.secondRead(input, { safety: 's'.repeat(32), deadline: Date.now() + 1_500, cfg });
     expect(r).toMatchObject({ ok: false, why: 'timeout' });
     expect(Date.now() - t0).toBeLessThan(3_000);
+  });
+});
+
+// ERRATA 40 (4), round 7: the second read receives the pilot's final words through every layer EXCEPT the number layer
+// (Meta wrote those numbers: the reader must see prices and times to judge them); an address, a phone, a postal code, a
+// street mention, a link or an e-mail in them is still hidden; the customer's own text keeps every layer.
+describe('ERRATA 40.4: the words to read keep their numbers, never an address, a phone or a postal code', () => {
+  it('prices and times the pilot wrote reach the reader as written', () => {
+    const m = JSON.parse(C.checkMessage({ ...input, words: 'Ça fait 129 pour l\'alignement, 89 pour la rotation; on passe jeudi vers 1430 ou à 0730.' }));
+    expect(m.texto_a_relire).toBe('Ça fait 129 pour l\'alignement, 89 pour la rotation; on passe jeudi vers 1430 ou à 0730.');
+  });
+  it('an address, a phone, a postal code, a street mention, a link, an e-mail are still hidden in the words to read; the customer\'s text keeps the number layer', () => {
+    const m = JSON.parse(C.checkMessage({ ...input, words: 'On sera au 4500 de lorimier, sur la rue Fleury, appelez le 514 555-1234, H2G 2P3, www.x.ca a@b.ca', inbound: 'au 12, merci' }));
+    expect(m.texto_a_relire).toBe('On sera au [adresse], sur la [rue], appelez le [téléphone], [code postal], [lien] [courriel]');
+    expect(m.dernier_texto_du_client).toBe('au [n°], merci');
   });
 });

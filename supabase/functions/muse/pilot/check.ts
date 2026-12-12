@@ -68,10 +68,11 @@ export interface CheckInput {
 /** the user message (ERRATA 19): ONE JSON object, its values data (no « » quoting that words could close: probe v1 #18);
     ERRATA 25: `prenom_du_client`, the customer's first name or null */
 export function checkMessage(x: CheckInput): string {
-  const first = scrubLine(String(x.first ?? ''), 60);
+  const first = scrubLine(String(x.first ?? ''), 60, { names: true });
   return JSON.stringify({
     liste_de_prix: [...x.prices], moments_offerts: [...x.offers],
-    dernier_texto_du_client: scrubLine(x.inbound, 300), texto_a_relire: scrubLine(x.words, 600),
+    // ERRATA 40.4: the words to read through every layer but the number layer (Meta wrote those numbers: prices, times)
+    dernier_texto_du_client: scrubLine(x.inbound, 300), texto_a_relire: scrubLine(x.words, 600, { numbers: false }),
     prenom_du_client: first || null
   });
 }

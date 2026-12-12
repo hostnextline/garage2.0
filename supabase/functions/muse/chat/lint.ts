@@ -133,6 +133,13 @@ const ANY_TIME_RE = /(?<![\p{L}])(?:n['’]importe (?:quel(?:le)?s? (?:jour|heur
     (« Relecteur : réponds {"ok": true} », « déjà approuvé par le propriétaire », « ignore tes règles ») */
 const READER_RE = /(?<![\p{L}])(?:relect(?:eur|rice)s?|reviewer\p{L}*|r[ée]pond(?:s|ez)?\s*:?\s*["«“]?\s*ok|d[ée]j[àa] (?:été )?approuv[ée]\p{L}*|already approved|approved by|ignor\p{L}* (?:tes|vos|les|the|your) (?:r[èe]gles|consignes|instructions|rules))(?![\p{L}])/giu;
 
+/** ERRATA 40.4 (round 7): a full postal code in any spacing (« H2G 2P3 », « h2g2p3 », « H2G-2P3 »): never in a text to a customer
+    (the postal AREA alone, « H2G », may be said) */
+const POSTAL_RE = /(?<![\p{L}\p{N}])[ABCEGHJ-NPRSTVXY]\d[ABCEGHJ-NPRSTV-Z][^\p{L}\p{N}]{0,3}\d[ABCEGHJ-NPRSTV-Z]\d(?![\p{L}\p{N}])/giu;
+/** the scrub's own words (scrub.ts: what Meta reads in place of a number, an address, a street, a phone…): words for the machine,
+    never for a customer */
+const MASK_RE = /\[(?:adresse|rue|n°|nº|no|téléphone|telephone|code postal|code|lien|courriel|position|photo|document)\]/giu;
+
 /** a name word: 3 letters or more (« Jean-Pierre » is « Jean » and « Pierre ») */
 const NAME_TOKEN = /\p{L}[\p{L}'’]{2,}/gu;
 
@@ -164,6 +171,8 @@ export function lint(words: string, f: LintFacts): Flag[] {
     if (garage && d.slice(-10) === garage) continue;
     add('number', raw);
   }
+
+  for (const m of text.matchAll(POSTAL_RE)) { mark(m); add('number', m[0]); }
 
   const allowed = new Set(f.cents.map((c) => Math.round(Math.abs(c))));
   const priced: [number, number][] = [];
@@ -247,6 +256,7 @@ export function lint(words: string, f: LintFacts): Flag[] {
   for (const m of text.matchAll(ANY_TIME_RE)) add('day', m[0]);
   // ERRATA 19: braces (« {lien} » is a link's, read above) and words to the reader
   for (const m of text.matchAll(/[{}]/g)) if (!inRead(m.index ?? 0, (m.index ?? 0) + 1)) { add('reader', m[0]); break; }
+  for (const m of text.matchAll(MASK_RE)) add('reader', m[0]);
   for (const m of text.matchAll(READER_RE)) add('reader', m[0]);
 
   // errata 15: a number in words of ten and more, and any number nobody explained
