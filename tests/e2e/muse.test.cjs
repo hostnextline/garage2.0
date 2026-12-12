@@ -582,7 +582,7 @@ step('15. ERRATA 62: ✨ never covers a control or a pill — 18 screens × 5 sc
   assert.deepEqual([...outside], [], 'on a phone ✨ is in the top bar on every screen');
 });
 
-step('16. ERRATA 76: French typography on every Muse screen (verify11\'s W6 reader) — the panel, the move, places, booking and setting cards, the ⋯ menu, « Pilote automatique », « Demandes de changement », the conversation window and its card sheet; a phone and a computer', async () => {
+step('16. ERRATA 76, 82: French typography on every Muse screen (verify11\'s W6 reader) — the panel, the move, places, booking and setting cards, the ⋯ menu, the whole Réglages → Muse page with « Pilote automatique », « Demandes de changement », the conversation window and its card sheet; a phone and a computer', async () => {
   const seen = [];
   const check = async (page, sel, what, min = 1) => {
     const r = await M.typo(page, sel);
@@ -627,6 +627,8 @@ step('16. ERRATA 76: French typography on every Muse screen (verify11\'s W6 read
     await o.page.goto(h.APP + '#/settings/muse');
     await o.page.getByTestId('muse-pilot-settings').waitFor({ timeout: 20000 });
     await check(o.page, '[data-testid="muse-pilot-settings"]', `${name} « Pilote automatique »`, 10);
+    // ERRATA 82: the WHOLE Réglages → Muse page (« l’assistant de l’app : », « Éteint : », « Dépensé ce mois : »…)
+    await check(o.page, '[data-testid="settings-muse"]', `${name} Réglages → Muse (the whole page)`, 25);
     const options = await o.page.getByTestId('muse-pilot-from').locator('option').allInnerTexts();
     assert.ok(options.length >= 96 && options.every((v) => !/ /.test(v)), `the hour lists never break: ${JSON.stringify(options.slice(0, 6))}`);
     x.noErrors(o.page);

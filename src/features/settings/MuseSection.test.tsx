@@ -56,13 +56,13 @@ describe('Réglages → « Muse »', () => {
   it('shows the switches as stored, and the month’s spending as the function counts it', async () => {
     await show(<MuseSection />);
     expect(museSaved()).toMatchObject({ on: true, office: true, mechanic: true, treasurer: true, budget: '100', think: false, skip_note: false, skip_job: false, draft_open: true });
-    expect(q('muse-set-spent')!.textContent).toMatch(/^Dépensé ce mois : 12,40\s\$ sur 100,00\s\$Questions 10,00\s\$, textos 2,10\s\$, pilote 0,30\s\$$/);
+    expect(q('muse-set-spent')!.textContent).toMatch(/^Dépensé ce mois\u00a0: 12,40\s\$ sur 100,00\s\$Questions 10,00\s\$, textos 2,10\s\$, pilote 0,30\s\$$/);  // ERRATA 82
     expect(q('muse-set-warn')).toBeNull();
   });
   it('at 80 % of the budget: the owner is warned; offline: said', async () => {
     calls.usage.mockResolvedValue({ ok: true, month: '2026-12', spent_usd: 85, budget_usd: 100 });
     await show(<MuseSection />);
-    expect(q('muse-set-warn')!.textContent).toBe('Tu as utilisé 85 % du budget du mois.');
+    expect(q('muse-set-warn')!.textContent).toBe('Tu as utilisé 85\u00a0% du budget du mois.');  // ERRATA 82
     net.value = { ...net.value, online: false };
     await show(<MuseSection />);
     expect(q('muse-set-spent')!.textContent).toBe('Les dépenses du mois se voient seulement en ligne.');
@@ -89,7 +89,7 @@ describe('Réglages → « Muse »', () => {
     const budget = q('muse-set-budget') as HTMLInputElement;
     await act(async () => { budget.value = 'beaucoup'; budget.dispatchEvent(new Event('input', { bubbles: true })); });
     await wait();
-    expect(box.textContent).toContain('Écris un montant entre 1 et 10000 $ US.');
+    expect(box.textContent).toContain('Écris un montant entre 1 et 10000\u00a0$\u00a0US.');  // ERRATA 82
     expect((q('settings-save') as HTMLButtonElement).disabled).toBe(true);
     expect([budgetOf('99,5'), budgetOf('0'), budgetOf('20000'), budgetOf('')]).toEqual([99.5, null, null, null]);
   });
