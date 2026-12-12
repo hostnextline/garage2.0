@@ -257,7 +257,9 @@ Query conventions used across sections: `#/book?customer=ID`, `#/book?walkin=1`,
 
 CSS: use the tokens (`var(--ink)`, `--ink-2`, `--line`, `--accent`, `--sp-*`, `--t-*`, `--r-*`, status `--st-*`) and the
 classes in `src/ui/styles/*.css` (`stack`, `stack-lg`, `row`, `row-wrap`, `between`, `grow`, `grid-2`, `muted`, `faint`,
-`num`, `small`, `ellipsis`, `glass`, `glass-strong`). Put a section's own CSS in `features/<section>/<section>.css`,
+`num`, `small`, `ellipsis`, `glass`, `glass-strong`, `glass-read` — the same glass over a denser tint `--glass-read`, for a
+surface that carries words OVER the page: Muse's panel, the conversation window, the app's menu, the top and tab bars; ERRATA
+56, `src/ui/glassRead.test.ts` checks every theme's tint and its AA contrast). Put a section's own CSS in `features/<section>/<section>.css`,
 imported by its screen, with class names prefixed by the section (`.agenda-…`); CSS that several sections use sits
 with its shared concept (e.g. `shared/places/customers.css`, `shared/invoices/invoices.css`, `shared/moment/booking.css`)
 and each screen that needs it imports it. Glass only on large surfaces. Every colour must work in the 6 themes (H.I.S
@@ -638,7 +640,9 @@ hidden civic stands right before (« [n°] beaubein »: never an everyday word, 
 « facture [n°] Julie »), (g) a text that is only a name (« Lajeunesse »), since round 9 with polite words beside it too
 (ERRATA 48 G1: « svp / stp / merci / please / thanks / thx / pls / plz »: « Fleury svp », « Garnier merci »), since round 9b
 with a floor beside it (ERRATA 51, `floorAt`: « en haut / en bas / upstairs / downstairs / au 2e — « au » and an ordinal — / au
-sous-sol »: « Fleury en haut », « Garnier au 2e »; it closes verify8 v23). LANDMARKS are
+sous-sol »: « Fleury en haut », « Garnier au 2e »; it closes verify8 v23), since round 10 with a landmark phrase beside it
+(ERRATA 61, `landmarkPhrases`: « en face du / près du / à côté du / proche du / pas loin du » and one whole word, « Beaubien
+en face du parc », « Fleury est près du métro »; « en face du Petro-Canada » is no whole word: no). LANDMARKS are
 no streets (ERRATA 49, round 9): a closed list of Québec landmarks and chains is never a mention, whatever stands before it
 (`LANDMARKS`: Jean Coutu, Couche-Tard, Tim Hortons, Pharmaprix, Uniprix, IGA, Metro, Provigo, Maxi, Super C, Canadian Tire,
 Walmart, Costco, Dollarama, McDonald's, SAQ, Desjardins, Banque Nationale, Shell, Petro-Canada, Esso, Ultramar, CLSC,
@@ -653,8 +657,14 @@ still counts as naming a street for a 24-hour time). A name of the deny list
 (a make, a model, a brand, a colour, a common word, the places of a town: « parc », « école ») becomes « [rue] » only with a
 type, on file, after a marker written with a capital (« sur Wagner »), after « sur / su / sul » right before it in lower case when it
 is a car, a brand or a colour (« c'est sur wagner », « chu su wagner »: SMS), or in (f) with « # / no / numéro / le / au » (« Wagner #12 »); a name
-right after a title (« Mme Fleury ») and a person's name field (`scrubDeep`'s `name`, `first_name`… keys) are a person's:
-only (a), (c), (d), (e) there. A LEAK (ERRATA 22, `tests/fixtures/leaks.mjs`, read after its OWN normalisation — every phone
+right after a title (« Mme Fleury ») is a person's; a NAME FIELD is never read by net 2 at all (ERRATA 55, round 10: a
+customer's, a member's, a company's, a vehicle's name, a quote's contact, read from its column — `scrubDeep`'s `NAME_KEYS`,
+`name names first_name last_name full_name short_name company customer_name staff_name by who customer driver vehicle
+contact_name`, every tool's name field under one of them, `src/features/muse/scrub-names.test.ts`; the « where » line of the
+screen is scrubbed piece by piece, each name as a name; the drafts' « Client : … » and the second read's first name too):
+« Alice Côté » under the agenda's `customer` reached Meta as « [rue] Côté » before; the street LAYERS and net 1 still read a
+name field (« Côté 22 Elm Street » → « Côté [adresse] », a phone in a name hidden), and a free text keeps both nets
+(`tests/api/muse-names.test.mjs`: one test per tool). A LEAK (ERRATA 22, `tests/fixtures/leaks.mjs`, read after its OWN normalisation — every phone
 shape, every enclosed digit, ERRATA 40.6; never a phone across a car's year and a mileage, a street with or without its
 particle, « 4.500 » read as 4500: ERRATA 45): the civic AND its street in the same Meta body, in ANY order, at ANY distance, a
 unit with its street, a full postal code, a full phone number. THE RELEASE GATE (ERRATA 35, 41, 46, and ERRATA 50, the
@@ -684,10 +694,14 @@ ma civic 2012 grise, sonnez » (w39, contrived: Rue Grise, ERRATA 26 a as ruled)
 #36: ERRATA 26 b, 45), a deny-list street in lower case after « coin / près de… » with its small civic in another text; (4) a
 civic said as a count — after a weekday (« 4 lundi fleury »); (5) telegraphic or split forms — « Wagner. White house. 7. »
 (verify8 v13: three bare fragments); a street, a few words, then its civic as a bare date that does not end the text — net 1
-keeps « le 12 avant midi » as a date by design, (f) reads 3 words unless the number ends the text (« Fleury près du parc, le 12
-avant midi »; across two texts « Beaubien en face du parc » / « le 9 avant midi svp »; with « est » read as the verb, ERRATA
-52, the same: « Fleury est en haut, le 12 avant midi », « Fleury est près du parc » / « le 12 avant midi »: fix9b's probe,
-rare; verify8 v23 « Fleury en haut » / « le 12 avant midi svp » is CLOSED by ERRATA 51); (6) chosen by the lead's
+keeps « le 12 avant midi » as a date by design, (f) reads 3 words unless the number ends the text — ONE text: « Fleury près du
+parc, le 12 avant midi », with « est » read as the verb (ERRATA 52) « Fleury est en haut, le 12 avant midi », « Fleury est près
+du parc, le 12 avant midi »; and two texts whose landmark phrase is not one of ERRATA 61's (« Beaubien en face de l'école » /
+« le 9 avant midi svp »: « de l' / de la » are the streets' own particles): fix9b's probe, rare. CLOSED: verify8 v23
+« Fleury en haut » / « le 12 avant midi svp » (ERRATA 51), and round 10's ERRATA 61 — (g) also allows « en face du / près du /
+à côté du / proche du / pas loin du » and one whole word beside the name — closes verify9b's plausible « Beaubien en face du
+parc » / « le 9 avant midi svp » and its « est » twin « Fleury est près du parc » / « le 12 avant midi » (fix10's measure,
+`muse/reports/fix10-proofs/g61/`: every corpus byte-identical, one white-box text gains its « [rue] »); (6) chosen by the lead's
 own rules — a street right after a person word is read as a person (« Client Garnier le 6 ou le 8, demander au client lequel »,
 verify7 w04, ERRATA 47's exception); an English street in lower case that is an everyday word, after « near / behind / off /
 across from / next to » and « the », its civic after it (« near the park, 12 » for Park Avenue: ERRATA 49, as built); a town
@@ -698,7 +712,9 @@ that is also a street is the area (§12) unless after « sur / su / on », with 
 Desjardins is a landmark now — and 40 of 40 first names; after a person word: 0), at the start of a note that ends « le N » (R1: « Tremblay, Civic grise,
 freins avant, revenir le 14 »: 96 / 100 and 40 / 40; after « Client »: 0), or alone with polite words (G1: « Merci Martin »,
 « Tremblay svp »: 96 / 100 and 40 / 40), or alone with a floor (ERRATA 51: « Martin en haut », « Tremblay en bas », « X est
-en haut »: 96 / 100 and 40 / 40; after « Mme »: 0); 0 text in the corpora (`fix9-proofs/names9-*.out`,
+en haut »: 96 / 100 and 40 / 40; after « Mme »: 0), or alone with a landmark phrase (ERRATA 61: « Martin en face du parc »,
+« Tremblay près du métro », « X est à côté du camion »: 96 / 100 and 40 / 40; a title, a verb, more words, « de l' »: 0); 0 text
+in the corpora (`fix9-proofs/names9-*.out`,
 `fix9b-proofs/namesest-*.out`). ERRATA 52 gave back the verb « est »: « X est en retard / là / en route / au garage ce matin »
 97 / 100 and 40 / 40 → 0 (« X est le 12 », « X est, merci », « X est » alone still go: (f), a sign, the end). THE PRICE (ERRATA 41, 44, 50), measured on the same 647 texts as fix6 (`muse/reports/
 fix9b-proofs/m-after-B.out`, fix8's `measure8.ts`; rounds 9 and 9b changed no number there): « [n°] » in 79 (12.2 %; the reference ERRATA
@@ -724,12 +740,13 @@ un pour les rues. Une adresse ne sort que si les deux ratent en même temps, dan
 - un numéro écrit en lettres (« quarante-cinq Papineau », un téléphone dit en mots) ou en chiffres romains ;
 - une rue écrite autrement : un autre alphabet, collée à son numéro (« Fleury12 »), abrégée (« ste-cath »), « fleury street » ;
 - une rue qui a le nom d'une auto ou d'une couleur, en minuscules, avec son numéro (« cadillac 12 », « civic 2012 grise ») ;
-- des bouts très courts (« Wagner. White house. 7. »), ou la rue, quelques mots, puis le numéro dit comme une date
-  (« Fleury près du parc, le 12 avant midi », « Fleury est en haut, le 12 avant midi ») ;
+- des bouts très courts (« Wagner. White house. 7. »), ou la rue, quelques mots, puis le numéro dit comme une date dans le
+  même texto (« Fleury près du parc, le 12 avant midi », « Fleury est en haut, le 12 avant midi ») ;
 - une ville qui est aussi une rue, sans « sur » ni « rue » (« Sherbrooke le 14 ») : Muse la prend pour la ville ;
 - un nom de rue juste après « client » ou « rappeler » (« Client Garnier le 6 ») : Muse le prend pour une personne.
 
-L'autre côté : un nom de personne qui est aussi une rue devient parfois « [rue] » (« Merci Martin », « Martin en haut »), et
+L'autre côté : un nom de personne qui est aussi une rue devient parfois « [rue] » dans un texte libre (« Merci Martin »,
+« Martin en haut », « Martin en face du parc ») — jamais le nom d'une fiche (le client, l'équipe, un véhicule) —, et
 environ un texto du garage sur huit a un numéro caché (« [n°] »), souvent un numéro qui n'était pas une adresse.
 
 The server's own words are never scrubbed (ERRATA 40.1: `own()` marks a job's `day_words`, `when`, `told`, the moments'
@@ -850,6 +867,29 @@ muse-ask`), against the fake Meta and Photon of `tests/stack/mocks.mjs`; end to 
 against the real Meta, before a release: `MUSE_BASE=https://api.meta.ai/v1 MUSE_KEY=… node tests/tools/muse-eval.mjs`
 (`--dry`: which tools each question gets, no request). The demo (`?demo`) answers Muse in the page
 (`src/dev/demo-extra/muse.ts`, never a request out): « montre-moi les cartes » draws one card of each kind.
+
+Round 10 (ERRATA 54–61, the polish before the owner's demo, after the photographer's pictures `muse/pictures/final/`;
+before / after pictures `muse/reports/fix10-proofs/`): (54) the drafts' lint and the pilot's read the offered moments even
+once one became the booking card (`offersOf`: a moments row's `preview.offers`, else the booking's `args.offers` + its moment)
+— the offered day written out is no red flag; (55) a name field is never read by net 2 (above); (56) `glass-read` on the
+surfaces that carry words over the page; (57) the cards: ONE drive time on a booking card, the planner's (`CardMap noAdds`:
+the map's own « ajoute … » and day line are not said beside it), a move that makes someone late has ONE primary
+« Confirmer » that sends `late_ok` (a plain confirm was refused `late_changed` anyway) and « Choisir une autre heure », the
+map's words « Arrive à 15 h — Camion Complet (Saleh). », each side of « avant → après » whole (`.muse-before`,
+`.muse-after-side` inline blocks), « Places possibles » at most 4 places not overlapping on one day with the same vehicle kind,
+then « Voir plus (N) » (`distinctMoments`), the settings card in the screens' words (`labelOf`: « Prix », « Durée »,
+« Réserver jusqu'à (jours) », « « Rendez-vous confirmé » (français) », a right's title, a Muse key's label), « Ce qui suit »
+with no gap, « Demandes de changement » says the screen's name (`screenName`: « Agenda », « Réglages → Muse »; never the
+address), a full stop between the map's sentences (`sentence`), « En essai depuis 0 jour »; (58) on a computer every page
+keeps a 96 px lane on its right for ✨ while the panel is not docked (a phone: the end of a page and its sticky bars clear it;
+a floating button still passes over content while a phone scrolls); (59) the small conversation window: the box shows whole
+lines (6 at most, `6lh`; sized by script where `field-sizing` is missing, Safari), the phone's window takes the screen's
+height, and on a phone the booking / places card of the strip opens full height in a sheet (`ReplyStrip inWindow`:
+`muse-reply-open-card`, `muse-reply-card-sheet`); (60) the maps: each marker's words on a side inside the map and over no
+other marker, else hidden (`placeLabel`, MapView `arrangeLabels` after each drawing, zoom and move), the new / moved stop in
+the theme's colour (`--new-stop`, `--new-stop-ink`), and the exact move card's map draws the moved stop ON its route with its
+number from the server's order (`orderRow` in tools/act/move.ts: move_preview's stops after the move as a window-mode row);
+(61) the landmark phrase in (g) (above).
 
 ## Server reference (read the migrations for the exact rules)
 

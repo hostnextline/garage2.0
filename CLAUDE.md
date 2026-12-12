@@ -218,7 +218,9 @@ end $do$;
   files' streets, the generic forms, and the region's 16 948 street names from OpenStreetMap, `muse/data/region-streets.ts`,
   rebuilt by `ops/generateurs/rues/build.mjs`, © les contributeurs d'OpenStreetMap, ODbL; the text normalised first, Meta
   gets it normalised (any script's digits, keycaps, invisible and double-circled characters, a unit glued to its number
-  split: ERRATA 28, 37); then TWO NETS, rounds 7–9b (ERRATA 36–53; round 9b the last privacy change, the privacy rounds CLOSED): net 1, the numbers (a CLOSED context next to a number
+  split: ERRATA 28, 37); then TWO NETS, rounds 7–9b (ERRATA 36–53; round 9b the last privacy change, the privacy rounds CLOSED; round 10's two closed,
+measured changes: a NAME FIELD — a customer's, a member's, a company's, a vehicle's name — is never read by net 2, ERRATA 55, and
+(g) accepts a landmark phrase « en face du / près du … » + a word, ERRATA 61): net 1, the numbers (a CLOSED context next to a number
   explains it, a street right after it — ANY name of the region's list, the deny list included, on file, or one edit off,
   never a word of the 50 000-word vocabulary `muse/data/vocabulary.ts`, hermitdave/FrequencyWords, CC BY-SA 4.0, rebuilt by
   `ops/generateurs/vocabulaire/build.mjs` — always wins; units always hidden, 3–5 digits hidden unless explained, 1–2
@@ -232,7 +234,8 @@ end $do$;
   direction, a corner, a name before « le / au / # / numéro » + a small number whatever explains it — round 9: up to 12 words
   when that number ends the text (« Fleury, en haut du dépanneur, le 12 »), never after a person word (« Rappeler Martin le
   12 », « Client X ») —, a numbered street (« la 4e avenue »), a text that is only a name, polite words allowed (« Fleury
-  svp »), a floor too (round 9b: « Fleury en haut », « Garnier au 2e »); a lower-case « est » after a name is the direction
+  svp »), a floor too (round 9b: « Fleury en haut », « Garnier au 2e »), a landmark phrase too (round 10: « Beaubien en face du
+parc »); a lower-case « est » after a name is the direction
   only before the end, a sign, a number, a unit word, a town or a street type, else the verb (« Julie est en retard » keeps
   Julie); a town only after « sur / su / on », with a type or before a direction: « sur Sherbrooke »; never a landmark: Jean
   Coutu, Couche-Tard, Tim Hortons, SAQ… and « near the park »); ERRATA 31
@@ -246,7 +249,8 @@ end $do$;
   street without « sur » (« Sherbrooke le 14 »), « Client Garnier le 6 » (the person word); in plain French for the garage:
   « Ce que Muse peut encore laisser passer » in docs/ARCHITECTURE.md; the accepted price of names: a person's name that is a
   street becomes « [rue] » right before « le N », at the start of a note ending « le N », or alone with polite words (« Merci
-  Martin ») or a floor (« Martin en haut »), never after a person word); words a customer or another member
+  Martin »), a floor (« Martin en haut ») or a landmark phrase (« Martin en face du parc »), never after a person word, never in
+  a name field); words a customer or another member
   wrote mark the question (then one proposal at most, on what the person named). Phone: a full-screen sheet that folds when
   Muse opens a screen; computer: docked right from 1 280 px of window, the « Texto entrant » window stays beside it;
   narrower (960–1 279), over the page as a sheet (one tap folds it); « Muse a ouvert … » is a line in the page's flow. Photos (JPEG ≤ 1600 px, redrawn:
@@ -257,7 +261,11 @@ end $do$;
   person reads, then « Envoyer ». The autopilot (« Pilote automatique », Hassan's account) is built and OFF; its first
   switch-on is « Essai » (writes what it WOULD send). Hassan's account only (`settings.muse.admin_staff`, set by SQL at
   release): settings by card through the Réglages screens' own writes, read-only health (backups nightly vs by hand, cron,
-  recon, migrations, versions), « Demandes de changement » (`muse_requests`). Not done: « Muse voit les adresses » (phase 2,
+  recon, migrations, versions), « Demandes de changement » (`muse_requests`). Round 10 (ERRATA 54–61, the polish after the
+  photographer's pictures; docs/ARCHITECTURE.md « Round 10 »): readable glass (`glass-read`) on Muse's panel, the conversation
+  window, the menu and the bars; ONE drive time on a booking card; a late move's ONE « Confirmer »; « Places possibles » 4 then
+  « Voir plus »; the settings card in the screens' words; a lane for ✨ on a computer; the phone's conversation window (whole
+  lines, its card full height); the maps' words never past the edge nor over a number, the moved stop on its route. Not done: « Muse voit les adresses » (phase 2,
   not shown in Réglages). Details: docs/ARCHITECTURE.md, section « Muse »; tests: `tests/{db,api}/muse*.test.mjs`,
   `tests/e2e/muse.test.cjs` (« Tests » above).
 - « Modifier le rendez-vous » (Part 24 nonies, `20261110000200_job_customer.sql`; `src/features/jobs/JobEdit.tsx`): a « Modifier »
