@@ -27,10 +27,11 @@ export const refusalWords = (r: { code: string; error: string } | null): string 
 
 /** the state line (§3.4): « En attente de ta confirmation » → « J'applique… » → « Fait ✓ » | « Refusé : … » | « Ça a
     changé depuis : … » | « Déjà en cours sur ton autre appareil » | « Annulé » | « Expirée : redemande à Muse » */
-export function StateLine(p: { phase: Phase; card: Pick<ProposalBase, 'changed' | 'refused' | 'steps'> & { ended?: ProposalBase['ended'] }; local: Local; words?: string }) {
+export function StateLine(p: { phase: Phase; card: Pick<ProposalBase, 'changed' | 'refused' | 'steps'> & { ended?: ProposalBase['ended'] }; local: Local; words?: string | null }) {
   const { phase, card } = p;
-  // a card's own words for its state (a booking ended by an appointment made elsewhere, ERRATA 78) win
-  const words = p.words ? p.words
+  // a card's own words for its state (a booking ended by an appointment made elsewhere, ERRATA 78) win; null = nothing to
+  // say (a booking blocked by a coming appointment does not wait for a confirmation it can never get, ERRATA 87)
+  const words = p.words === null ? '' : p.words ? p.words
     : phase === 'waiting' ? t('museCards.state.waiting')
       : phase === 'changed' ? t('museCards.state.changed', { what: card.changed || '' })
         : phase === 'running' ? t('museCards.state.running')

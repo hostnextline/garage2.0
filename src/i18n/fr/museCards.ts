@@ -81,6 +81,12 @@ export const museCards = {
   booking: {
     title: 'Rendez-vous à réserver',
     titleDone: 'Rendez-vous réservé',
+    /* le titre d’une carte grise dit comment elle a fini (ERRATA 87) */
+    titleReplaced: 'Carte remplacée',
+    titleBooked: 'Client déjà réservé',
+    titleCancelled: 'Réservation annulée',
+    titleExpired: 'Carte expirée',
+    titleRefused: 'Réservation refusée',
     newCustomer: 'Nouveau client',
     toCheck: 'à vérifier',
     firstName: 'Prénom',

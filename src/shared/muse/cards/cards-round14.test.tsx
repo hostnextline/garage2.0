@@ -145,3 +145,40 @@ describe('ERRATA 86: a booking card never shows both « Réserver » and « Rés
     expect(q('muse-card-choice-force')).toBeNull();
   });
 });
+
+describe('ERRATA 87: card words — a blocked card never waits for a confirmation; a greyed card says how it ended in its heading', () => {
+  const title = () => NB(box.querySelector('.muse-cv-title')!.textContent!);
+  it('a card blocked by a coming appointment: no « En attente de ta confirmation » (it cannot be confirmed), the amber line and its hint stay', async () => {
+    await show(booking({ kind: 'chat_booking', appointment: APPT }));
+    expect(box.textContent).not.toContain('En attente de ta confirmation');
+    expect(q('muse-booking-appt')!.dataset.blocks).toBe('true');
+    expect(title()).toBe('Rendez-vous à réserver');
+    // a card that can book still waits for it
+    await show(booking({ kind: 'chat_booking' }));
+    expect(q('muse-card-state')!.textContent).toBe('En attente de ta confirmation');
+  });
+  it('the heading of a greyed card: replaced, booked elsewhere (or by the other card), cancelled, expired, refused — never « Rendez-vous à réserver »', async () => {
+    const cases: [Partial<BookingCard>, string][] = [
+      [{ status: 'cancelled', ended: 'replaced' }, 'Carte remplacée'],
+      [{ status: 'cancelled', ended: 'booked', appointment: { ...APPT, after: true } }, 'Client déjà réservé'],
+      [{ status: 'proposed', appointment: { ...APPT, after: true } }, 'Client déjà réservé'],
+      [{ status: 'cancelled', ended: 'sibling' }, 'Client déjà réservé'],
+      [{ status: 'cancelled' }, 'Réservation annulée'],
+      [{ status: 'expired' }, 'Carte expirée'],
+      [{ status: 'proposed', expires_at: new Date(Date.now() - 60000).toISOString() }, 'Carte expirée'],
+      [{ status: 'refused', refused: { code: 'has_job', error: '' }, appointment: APPT }, 'Client déjà réservé'],
+      [{ status: 'refused', refused: { code: 'superseded', error: 'Ce client vient d’être réservé par une carte plus récente.' } }, 'Client déjà réservé'],
+      [{ status: 'refused', refused: { code: 'block_full', error: 'Ce bloc est plein.' } }, 'Réservation refusée']
+    ];
+    for (const [o, words] of cases) {
+      await show(booking({ kind: 'chat_booking', ...o }));
+      expect(title(), JSON.stringify(o)).toBe(words);
+      expect(box.querySelector('.muse-cv')?.getAttribute('data-ended'), JSON.stringify(o)).toBe('true');
+    }
+    lang.value = 'en';
+    await show(booking({ status: 'cancelled', ended: 'replaced' }));
+    expect(title()).toBe('Card replaced');
+    await show(booking({ status: 'cancelled', ended: 'booked' }));
+    expect(title()).toBe('Customer already booked');
+  });
+});

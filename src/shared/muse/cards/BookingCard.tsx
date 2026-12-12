@@ -12,7 +12,7 @@ import { phoneDigits } from '../../../lib/text';
 import { customer as customerRow } from '../../../data/select';
 import { Banner, Button, Field, Input, PhoneInput, Pill } from '../../../ui';
 import type { BookingCard as BookingCardT, CardFields } from '../cardTypes';
-import { actionable, bookingMissing, choiceKey, isEnded } from './state';
+import { actionable, bookingMissing, choiceKey, isEnded, type Phase } from './state';
 import { CardShell, StateLine, TaintLine, Actions } from './parts';
 import { CustomerPicker } from '../../customers/CustomerPicker';
 import { CardMap } from './CardMap';
@@ -70,7 +70,7 @@ export function BookingCardView(p: { flow: CardFlow }) {
   const set = (k: keyof CardFields) => (v: string) => setTyped((x) => ({ ...x, [k]: v }));
 
   return (
-    <CardShell type="booking" id={c.id} ended={isEnded(f.phase)} title={t(f.phase === 'done' ? 'museCards.booking.titleDone' : 'museCards.booking.title')}>
+    <CardShell type="booking" id={c.id} ended={isEnded(f.phase)} title={t(`museCards.booking.${titleOf(f.phase, c)}`)}>
       {/* the customer; nobody named (an area): « Pour qui ? », a file of ours or the « Nouveau client » fields */}
       {c.customer && <p class="muse-card-who" style={{ margin: 0 }} data-testid="muse-booking-customer"><b>{c.customer.name}</b></p>}
       {c.choose_customer && live && (
@@ -155,7 +155,7 @@ export function BookingCardView(p: { flow: CardFlow }) {
       )}
       {/* why the moment is no longer offered, right above its one booking button (ERRATA 86) */}
       {gone && <div data-testid="muse-booking-gone"><Banner kind="warn">{t('museCards.booking.notOffered', { why: t(`museCards.booking.notOfferedWhy.${goneWhy}`) })}</Banner></div>}
-      <StateLine phase={f.phase} card={c} local={f.local} words={stateWords} />
+      <StateLine phase={f.phase} card={c} local={f.local} words={blocked && live ? null : stateWords} />
       {f.sms && <SmsLine shown={f.sms} kind="booking" />}
       {tell && <p class="small muted" style={{ margin: 0 }}>{f.tellWords}</p>}
       {live && (
@@ -170,6 +170,20 @@ export function BookingCardView(p: { flow: CardFlow }) {
       {f.phase === 'done' && c.done?.href && <Actions><Button href={c.done.href} data-testid="muse-card-open">{t('museCards.open')}</Button></Actions>}
     </CardShell>
   );
+}
+
+/** the card's heading (ERRATA 81, 87): « Rendez-vous à réserver » while it may still book, « Rendez-vous réservé » once
+    booked; a greyed card says how it ended — replaced by a newer card, the customer booked elsewhere (after it, by the
+    other card of its answer, a coming appointment, a newer card), cancelled, expired, refused */
+const BOOKED_CODES = ['has_job', 'superseded', 'booked', 'sibling'];
+export function titleOf(phase: Phase, c: Pick<BookingCardT, 'ended' | 'refused'>): string {
+  switch (phase) {
+    case 'done': return 'titleDone';
+    case 'expired': return 'titleExpired';
+    case 'cancelled': return c.ended === 'replaced' ? 'titleReplaced' : c.ended === 'booked' || c.ended === 'sibling' ? 'titleBooked' : 'titleCancelled';
+    case 'refused': return BOOKED_CODES.includes(c.refused?.code ?? '') ? 'titleBooked' : 'titleRefused';
+    default: return 'title';
+  }
 }
 
 /** a car in words: « 2016 Honda Civic » */
