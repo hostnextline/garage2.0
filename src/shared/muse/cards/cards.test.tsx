@@ -243,7 +243,7 @@ describe('the `moments` card (§7.5)', () => {
     await show(card());
     const rows = all('muse-moments')[0].querySelectorAll('.muse-moment-pick');
     expect(rows[0].textContent!.replace(/[\u00a0\u202f]/g, ' ')).toMatch(/^Jeu\.? 17 déc\.? · 13 h – 17 h · avec le camion · \+ 12 min de routeMeilleur$/);  // the booking card's line, with « · » (ERRATA 76)
-    expect(rows[1].textContent).toMatch(/avec la voiture\u00a0· Route pas encore mesurée$/);
+    expect(rows[1].textContent).toMatch(/avec\u00a0la\u00a0voiture\u00a0· Route pas encore mesurée$/);  // in one piece (ERRATA 81)
     expect(text()).not.toMatch(/Saleh|Adam|Camion Complet/);
   });
   it('an area: « près de Laval », no minutes, its map a pin with no « + N min »', async () => {

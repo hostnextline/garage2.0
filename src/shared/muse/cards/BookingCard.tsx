@@ -46,8 +46,9 @@ export function BookingCardView(p: { flow: CardFlow }) {
     { name: first, when: appointmentWhen(appt, l), car: appt.car ? carWords(appt.car) : '' })) : '';
   const stateWords = f.phase === 'cancelled' && c.ended === 'booked' && appt?.after ? t('museCards.state.bookedAfter', { when: appointmentWhen(appt, l) })
     : f.phase === 'refused' && c.refused?.code === 'has_job' && appt ? t('museCards.state.refused', { why: apptWords }) : undefined;
-  // « {prénom} recevra le texto de confirmation » never on a card that cannot book (ERRATA 78 c)
-  const promise = !blocked;
+  // « {prénom} recevra le texto de confirmation » only while the card can still book (ERRATA 81: never on a card that
+  // ended, nor one that cannot book)
+  const promise = (live || f.phase === 'running' || f.phase === 'pending') && !blocked;
 
   const fields = (): CardFields | undefined => {
     if (!nc) return undefined;
@@ -63,7 +64,7 @@ export function BookingCardView(p: { flow: CardFlow }) {
   const set = (k: keyof CardFields) => (v: string) => setTyped((x) => ({ ...x, [k]: v }));
 
   return (
-    <CardShell type="booking" id={c.id} ended={isEnded(f.phase)} title={t('museCards.booking.title')}>
+    <CardShell type="booking" id={c.id} ended={isEnded(f.phase)} title={t(f.phase === 'done' ? 'museCards.booking.titleDone' : 'museCards.booking.title')}>
       {/* the customer; nobody named (an area): « Pour qui ? », a file of ours or the « Nouveau client » fields */}
       {c.customer && <p class="muse-card-who" style={{ margin: 0 }} data-testid="muse-booking-customer"><b>{c.customer.name}</b></p>}
       {c.choose_customer && live && (

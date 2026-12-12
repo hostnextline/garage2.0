@@ -26,7 +26,8 @@ export function momentWords(m: CardMoment, l: Lang, area = false): MomentWords {
     const b = blockOfKey(m.block as 'am' | 'pm' | 'eve');
     hours = t('museCards.moments.hours', { from: clock(b.start, l), to: clock(b.end, l) }, l);
   }
-  const kind = m.kind === 'car' ? t('museCards.moments.withCar', undefined, l) : m.kind === 'truck' ? t('museCards.moments.withTruck', undefined, l) : null;
+  // « avec le camion » never breaks inside (ERRATA 81: « avec le » at a line's end, « camion » on the next)
+  const kind = m.kind === 'car' ? unbroken(t('museCards.moments.withCar', undefined, l)) : m.kind === 'truck' ? unbroken(t('museCards.moments.withTruck', undefined, l)) : null;
   let road: string | null = null;
   if (!area) {
     if (m.unmeasured) road = t('museCards.moments.unmeasured', undefined, l);

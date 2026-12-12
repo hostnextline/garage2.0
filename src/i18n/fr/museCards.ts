@@ -80,6 +80,7 @@ export const museCards = {
   /* la réservation (§7.5, §21.2) */
   booking: {
     title: 'Rendez-vous à réserver',
+    titleDone: 'Rendez-vous réservé',
     newCustomer: 'Nouveau client',
     toCheck: 'à vérifier',
     firstName: 'Prénom',

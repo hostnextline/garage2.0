@@ -39,7 +39,7 @@ import { lang } from '../../../lib/i18n';
 import { access } from '../../../data/auth';
 import { replaceLocal, clearAll } from '../../../data/store';
 import type { Access } from '../../../data/types';
-import type { BookingCard, Card, CardMoment } from '../cardTypes';
+import type { BookingCard, Card, CardMoment, MomentsCard } from '../cardTypes';
 import { MuseCard } from './MuseCard';
 
 
@@ -125,6 +125,7 @@ describe('ERRATA 78 (b), 79: a card ended by an appointment made after it, or by
     expect(NB(q('muse-card-state')!.textContent!)).toBe('Ce client a déjà été réservé (jeu. 17 déc., 8 h – 12 h) après cette carte.');
     expect(q('muse-booking-book')).toBeNull();
     expect(q('muse-booking-appt')).toBeNull();
+    expect(q('muse-booking-text')).toBeNull();
     expect(box.querySelector('.muse-cv')?.classList.contains('muse-cv-ended')).toBe(true);
   });
   it('the other card of the same answer booked: « Ce client vient d’être réservé par l’autre carte »', async () => {
@@ -143,5 +144,33 @@ describe('ERRATA 78 (b), 79: a card ended by an appointment made after it, or by
     await tick();
     expect(q('muse-booking-book')).toBeNull();
     expect(q('muse-booking-appt')!.dataset.blocks).toBe('true');
+  });
+});
+
+describe('ERRATA 81: a card never promises what will not happen', () => {
+  it('replaced, cancelled, expired, refused: no « Marc recevra le texto de confirmation. »', async () => {
+    for (const o of [{ status: 'cancelled', ended: 'replaced' }, { status: 'cancelled' }, { status: 'expired' }, { status: 'refused', refused: { code: 'superseded', error: 'Ce client vient d’être réservé par une carte plus récente.' } }] as Partial<BookingCard>[]) {
+      await show(booking({ kind: 'chat_booking', ...o }));
+      expect(q('muse-booking-text'), JSON.stringify(o)).toBeNull();
+    }
+    await show(booking({ kind: 'chat_booking' }));
+    expect(q('muse-booking-text')?.textContent).toBe('Marc recevra le texto de confirmation.');
+  });
+  it('after « Réserver »: the heading says « Rendez-vous réservé »', async () => {
+    await show(booking());
+    expect(box.querySelector('.muse-cv')!.textContent).toContain('Rendez-vous à réserver');
+    await show(booking({ status: 'done', done: { href: '#/job/J1', undo: true } }));
+    expect(box.querySelector('.muse-cv')!.textContent).toContain('Rendez-vous réservé');
+    expect(box.querySelector('.muse-cv')!.textContent).not.toContain('Rendez-vous à réserver');
+    expect(q('muse-booking-text')).toBeNull();
+  });
+  it('the moment line never breaks inside « avec le camion » (nor « avec la voiture »), booking card and « Places possibles »', async () => {
+    await show(booking());
+    expect(q('muse-booking-when')!.textContent).toContain('avec\u00a0le\u00a0camion');
+    await show(booking({ moment: moment({ kind: 'car' }) }));
+    expect(q('muse-booking-when')!.textContent).toContain('avec\u00a0la\u00a0voiture');
+    const places: MomentsCard = { type: 'moments', id: ID, status: 'draft', expires_at: LATER, offers: [moment()], area: null, taken: false, tainted: null };
+    await show(places);
+    expect(box.querySelector('.muse-moment-line')!.textContent).toContain('avec\u00a0le\u00a0camion');
   });
 });

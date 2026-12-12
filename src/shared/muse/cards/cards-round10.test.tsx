@@ -165,7 +165,7 @@ describe('ERRATA 57 c: « Places possibles » — at most 4 places that do not o
   });
   it('the car and the truck in the same window are two real choices: both shown', async () => {
     await show(card([WIN(1, 480), { ...WIN(2, 480), kind: 'car' }, WIN(3, 540)]));
-    expect([...box.querySelectorAll('.muse-moment-kind')].map((k) => k.textContent)).toEqual(['avec le camion', 'avec la voiture']);  // mid-line (ERRATA 70)
+    expect([...box.querySelectorAll('.muse-moment-kind')].map((k) => k.textContent)).toEqual(['avec\u00a0le\u00a0camion', 'avec\u00a0la\u00a0voiture']);  // mid-line (ERRATA 70), in one piece (ERRATA 81)
     expect(q('muse-moments-more')!.textContent).toBe('Voir plus (1)');
   });
   it('a place\'s map does not say a second drive time either (the line says the planner\'s)', async () => {
