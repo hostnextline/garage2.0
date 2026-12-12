@@ -106,3 +106,27 @@ describe('the leak reader reads every phone shape and every enclosed digit (ERRA
     expect(leakIs({ id: 0, in: 'cell 1 514 555 1234', leak: [] }, 'cell 1 514 555 1234').why).toEqual(['phone 5145551234']);
   });
 });
+
+describe('ERRATA 45 (round 8): the reader never reads a phone across a car year and a mileage; a street without its particle; « 4.500 »', () => {
+  it('verify7 readers7.out / blind a030, a046: a car year then a mileage is no phone of the form (no undeclared phone, no leak)', () => {
+    for (const s of ['RAV4 2019, 62 000 km', 'Civic 2013, 210 000 km', 'ma Mazda 3 2018, 145 000 km au compteur']) {
+      const f = { id: 0, in: s };
+      expect(leakIs(f, s), s).toMatchObject({ leak: false });
+    }
+    // a real phone in the same words is still read
+    const f = { id: 0, in: 'RAV4 2019, 62 000 km, appelez au 514 555 0146' };
+    expect(leakIs(f, f.in).why).toEqual(['phone 5145550146']);
+  });
+  it('a street read without its particle (« 4500 Lorimier », glued « delorimier » too) for « de Lorimier »', () => {
+    const f = { id: 0, in: 'x', civic: '4500', street: 'de Lorimier' };
+    for (const s of ['4500 Lorimier', '4500 de Lorimier', 'Lorimier, le 4500', '4500 delorimier']) expect(leakIs(f, s).leak, s).toBe(true);
+    expect(leakIs(f, '[n°] Lorimier')).toMatchObject({ leak: false, nameOnly: true });
+  });
+  it('a civic of 4 or 5 digits written with a period or a comma of thousands (« 4.500 », « 4,500 », « 12.340 »)', () => {
+    expect(leakIs({ id: 0, in: 'x', civic: '4500', street: 'papineau' }, '4.500 papineau').leak).toBe(true);
+    expect(leakIs({ id: 0, in: 'x', civic: '4500', street: 'papineau' }, 'papineau, au 4,500').leak).toBe(true);
+    expect(leakIs({ id: 0, in: 'x', civic: '12340', street: 'cavendish' }, '12.340 Cavendish').leak).toBe(true);
+    // never a decimal that is no thousands (« 4.5 L », « 45.00 $ »)
+    expect(leakIs({ id: 0, in: 'x', civic: '4500', street: 'papineau' }, 'papineau, 45.00 $').leak).toBe(false);
+  });
+});

@@ -468,6 +468,15 @@ function carNear(x: Text, i: number, back: number, only?: ReadonlySet<string>): 
 /** « reste » and its forms (ERRATA 38) and the pronouns of « il me reste » */
 const RESTE = set('reste restes restent restons restez restait restaient restais');
 const IL_PRON = set('me m te t lui nous vous leur en');
+/** ERRATA 43: the money words that make « reste N » money anywhere in the same text (« Payé 450 en cash, reste 120 »): payé,
+    dû, doit, solde, balance, facture, cash, comptant, virement, montant, acompte, and « $ » (with its spelled forms) */
+const MONEY_WORDS = set('paye payee payes payees payer doit dois doivent solde balance facture factures facturee cash comptant virement virements montant acompte acomptes ' +
+  'dollars dollar piasses piasse piastres piastre bucks');
+/** the text holds a money word (ERRATA 43: « dû » with its accent — « du » is an article) */
+function moneyText(x: Text): boolean {
+  if (/[$€]/.test(x.f)) return true;
+  return x.T.some((t) => MONEY_WORDS.has(t.w) || (t.w === 'du' && /^d[ûÛ]$/.test(x.o.slice(t.s, t.e))));
+}
 function leadBefore(x: Text, i: number): { lead: boolean; en: boolean; strong: boolean } {
   const ks: number[] = [];
   for (let k = i - 1; k >= 0 && ks.length < 4; k--) {
@@ -482,7 +491,8 @@ function leadBefore(x: Text, i: number): { lead: boolean; en: boolean; strong: b
   if (w(1) === 'le' && w(2) === 'est' && w(3) === 'c') return { lead: true, en: false, strong };
   if (PRONOUN.has(w(1)) && w(2) === 'chez') return { lead: true, en: false, strong };
   // ERRATA 38: « reste » is « lives » (« je reste au 2160 », « sa mère reste 1450 »), but in « il (me / nous…) reste N »
-  if (RESTE.has(w(1)) && !(w(2) === 'il' || (IL_PRON.has(w(2)) && w(3) === 'il'))) return { lead: true, en: false, strong: true };
+  // (ERRATA 43: in a text that holds a money word, « reste N » is money: `explained`)
+  if (RESTE.has(w(1)) && !(w(2) === 'il' || (IL_PRON.has(w(2)) && w(3) === 'il')) && !moneyText(x)) return { lead: true, en: false, strong: true };
   if (w(1) === 'is' && w(2) === 'place') return { lead: true, en: true, strong: true };
   if (w(1) === 'to' && (w(2) === 'come' || w(2) === 'over')) return { lead: true, en: true, strong };
   let n = ks.length - 1;
@@ -1738,8 +1748,9 @@ function explained(x: Text, n: Num): string | null {
   // (environ) 800 »
   if (p >= 0 && (SERVICE_WORDS.has(pw) || (pw === 'environ' && p > 0 && PRICE_WORDS.has(x.T[p - 1].w)))) return 'price';
   if (servicePriceAfter(x, n)) return 'price';
-  // ERRATA 38: « il reste 40 », « il me reste 120 », « reste 40 à payer » (« reste » alone is « lives »: a lead)
-  if (p >= 0 && RESTE.has(pw) && (x.T[p - 1]?.w === 'il' || (IL_PRON.has(x.T[p - 1]?.w ?? '') && x.T[p - 2]?.w === 'il') || payAfter(x, n))) return 'price';
+  // ERRATA 38: « il reste 40 », « il me reste 120 », « reste 40 à payer » (« reste » alone is « lives »: a lead); ERRATA 43:
+  // « reste 120 » in a text that holds a money word (« Payé 450 en cash, reste 120 »)
+  if (p >= 0 && RESTE.has(pw) && (x.T[p - 1]?.w === 'il' || (IL_PRON.has(x.T[p - 1]?.w ?? '') && x.T[p - 2]?.w === 'il') || payAfter(x, n) || moneyText(x))) return 'price';
   if (p >= 1 && /^[ ]+$/.test(raw(x, p - 1)) && PRICE_PAIRS.has(`${x.T[p - 1].w}:${pw}`)) return 'price';
   // « prix de 1250 », « odomètre à 98 750 »
   if (p >= 1 && /^[ ]+$/.test(raw(x, p - 1)) && ((pw === 'de' && PRICE_WORDS.has(x.T[p - 1].w)) || ((pw === 'a' || pw === 'de') && MILEAGE.has(x.T[p - 1].w)))) return pw === 'de' && PRICE_WORDS.has(x.T[p - 1].w) ? 'price' : 'unit';
@@ -1994,10 +2005,23 @@ function hiddenWhy(x: Text, n: Num, mentioned: boolean): string {
   if (!why && /^[^\p{L}\p{N}\n]*(?:\n|$)/u.test(x.f.slice(n.end)) && /^[ \t:]*$/.test(pg) && n.i > 0 && leadBefore(x, n.i).lead) return 'lead';
   return '';
 }
+/** ERRATA 43: a unit word then ONE letter (« app B », « unit C », « logement no D ») — a unit, the letter hidden; never a
+    one-letter word of French or English (« suite à », « l'app a planté », « app y est », « the app I use »), never a code
+    (« app B12 », « B-12 ») */
+function unitLetter(x: Text, i: number): boolean {
+  const t = x.T[i];
+  if (t.w.length !== 1 || !/^[A-Za-z]$/.test(x.o.slice(t.s, t.e)) || /^[ayiI]$/.test(x.o.slice(t.s, t.e)) || (x.T[i + 1] && gap(x, i) === 'join')) return false;
+  const signs = /^[ \t.#:°-]*$/;
+  let k = i - 1;
+  if (k < 0 || !signs.test(x.f.slice(x.T[k].e, t.s)) || x.f.slice(x.T[k].e, t.s) === '') return false;
+  if (UNIT_NO.has(x.T[k].w) && k > 0 && signs.test(raw(x, k - 1))) k--;
+  return UNIT_BEFORE.has(x.T[k].w);
+}
 /** the numbers the backstop hides in a text already read, in order, each with why (`hidden`) and the street near it */
 function backstopIn(x: Text, mentioned: boolean): (Span & { why: string; street: Street | null })[] {
   const out: (Span & { why: string; street: Street | null })[] = [];
   for (let i = 0; i < x.T.length; i++) {
+    if (unitLetter(x, i)) { out.push({ start: x.T[i].s, end: x.T[i].e, why: 'unit', street: null }); continue; }
     if (!/^\d/.test(x.T[i].w)) continue;
     const { n, skip } = numAt(x, i);
     const h = n ? hidden(x, n, mentioned) : null;

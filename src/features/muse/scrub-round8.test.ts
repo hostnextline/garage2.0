@@ -112,3 +112,31 @@ describe('ERRATA 42 P6: a town that is also a street of the region, after « sur
     for (const s of ['Je suis à Laval', 'à Longueuil demain', 'Longueuil est loin', 'Camion 2 fait Laval, camion 3 à Brossard', 'Je suis à Laval, camion 2']) expect(scrubText(s), s).toBe(s);
   });
 });
+
+describe('ERRATA 43: « reste » refined — money when the text holds a money word or « à payer » / a currency follows; else a strong lead; always under the veto', () => {
+  it('verify5 #25, verify6 #5: « reste N » in a text that holds « payé / cash / $ / dû / solde / facture… » is money', () => {
+    for (const s of ['Payé 450 en cash, reste 120', 'Client paye 85 cash, reste 40 la semaine prochaine', 'Virement reçu, reste 60', 'Montant dû, reste 75',
+      'La facture est réglée à moitié, reste 210', 'Solde : reste 35', 'Acompte de 100 reçu, reste 340 au comptant', 'reste 40 à payer', 'reste 40 $']) {
+      expect(scrubText(s), s).toBe(s);
+    }
+  });
+  it('no money word: « reste » is « lives » (a strong lead); a street right after always wins', () => {
+    for (const [s, out] of [['je reste 12', `je reste ${N}`], ['reste 40', `reste ${N}`], ['sa mère reste 1450', `sa mère reste ${N}`],
+      ['Payé 200 $, sa mère reste 1450 Cartier', 'Payé 200 $, sa mère reste [adresse]'], ['Payé cash. Je reste 45 Fleury', 'Payé cash. Je reste [adresse]']] as const) {
+      expect(scrubText(s), s).toBe(out);
+    }
+  });
+});
+
+describe('ERRATA 43: a unit word and ONE letter is a unit — the letter becomes « [n°] »', () => {
+  it('verify7 w37 « Fleury app B, sonnez fort »; « unit C », « app. B », « appartement D », « bureau B », « porte A »', () => {
+    expect(leaky(['w37'])).toEqual([]);
+    for (const [s, out] of [['Fleury app B, sonnez fort', `Fleury app ${N}, sonnez fort`], ['unit C', `unit ${N}`], ['app. B en haut', `app. ${N} en haut`],
+      ['appartement D', `appartement ${N}`], ['bureau B, 2e étage', `bureau ${N}, 2e étage`], ['porte A', `porte ${N}`], ['logement no B', `logement no ${N}`]] as const) {
+      expect(scrubText(s), s).toBe(out);
+    }
+  });
+  it('never a French or English one-letter word after a unit word (« suite à », « l\'app a planté », « app y est »), never a code', () => {
+    for (const s of ['suite à votre visite', 'suite a votre appel', "l'app a planté", 'mon app y est pas', 'the app I use', 'app B12 installée']) expect(scrubText(s), s).toBe(s);
+  });
+});

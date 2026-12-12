@@ -67,12 +67,17 @@ const UNIT = /^(?:app|apt|appt|appartement|unit|unite|suite|bureau|local|porte|l
 function phonesOf(text) {
   const out = [];
   for (const run of text.matchAll(/\d+(?:[^\p{L}\p{N}]{1,4}\d+)*/gu)) {
-    const g = run[0].match(/\d+/g);
+    const g = [...run[0].matchAll(/\d+/g)].map((m) => ({ d: m[0], end: run.index + m.index + m[0].length }));
     for (let i = 0; i < g.length; i++) {
       let d = '';
       for (let j = i; j < g.length && d.length < 11; j++) {
-        d += g[j];
-        if (d.length === 10 || (d.length === 11 && d[0] === '1')) out.push(d.slice(-10));
+        d += g[j].d;
+        if (d.length === 10 || (d.length === 11 && d[0] === '1')) {
+          // ERRATA 45 (round 8): never a phone across a car's year and a mileage (« RAV4 2019, 62 000 km », « 2013, 210 000
+          // km »: blind a030, a046) — a group that is a year, and the groups end right before « km / mi / miles »
+          const mileage = /^[ \t]*(?:km|kms|kilom|mi\b|miles)/.test(text.slice(g[j].end));
+          if (!(mileage && g.slice(i, j + 1).some((x) => /^(?:19|20)\d\d$/.test(x.d)))) out.push(d.slice(-10));
+        }
       }
     }
   }
@@ -101,14 +106,20 @@ export function kinds(form) {
   for (const p of phones) if (p.length === 10) out.push({ kind: 'phone', w: p });
   return out;
 }
-/** a word as a loose pattern: spaces and dashes alike, « saint / st » and « sainte / ste » alike, a whole word */
+/** a word as a loose pattern: spaces and dashes alike, « saint / st » and « sainte / ste » alike, a whole word; a street's
+    particle optional, or glued (ERRATA 45, round 8: « 4500 Lorimier », « 4500 delorimier » for « de Lorimier ») */
 function loose(w) {
-  const core = esc(w).replace(/(?:\\-|[\s-])+/g, '[\\s-]+').replace(/^saint(?=e?\b|\[)/, '(?:saint|st)').replace(/^st(?=e?\[)/, '(?:saint|st)');
-  return new RegExp(`(?<![\\p{L}])${core}(?![\\p{L}])`, 'u');
+  const p = /^(de la |de l'|du |des |de |d')(?=\p{L})/u.exec(w);
+  const name = p ? w.slice(p[0].length) : w;
+  const core = esc(name).replace(/(?:\\-|[\s-])+/g, '[\\s-]+').replace(/^saint(?=e?\b|\[)/, '(?:saint|st)').replace(/^st(?=e?\[)/, '(?:saint|st)');
+  const part = p ? `(?:${p[0].trim().split(/\s+/).map(esc).join('[\\s-]*')}[\\s-]*)?` : '';
+  return new RegExp(`(?<![\\p{L}])${part}${core}(?![\\p{L}])`, 'u');
 }
 /** a number as a whole number (no digit glued before or after; « 3-2150 » with any dash or space at its dash); its digits
     may be split by spaces or one line break (« 4 500 », « 45⏎00 »: ERRATA 28) */
-const whole = (n) => new RegExp(`(?<![\\p{N}])${n.split('-').map((p) => [...p].map(esc).join('[ \\t]*\\n?[ \\t]*')).join('[\\s-]*')}(?![\\p{N}])`, 'u');
+const whole = (n) => new RegExp(`(?<![\\p{N}])${n.split('-').map((p) => [...p].map((c, i) => (i === 0 ? '' : p.length >= 4 && i === p.length - 3 && /\d/.test(c)
+  // ERRATA 45 (round 8): a period or a comma of thousands before the last 3 digits of a civic of 4 or 5 (« 4.500 », « 4,500 »)
+  ? '[ \\t]*[.,]?\\n?[ \\t]*' : '[ \\t]*\\n?[ \\t]*') + esc(c)).join('')).join('[\\s-]*')}(?![\\p{N}])`, 'u');
 /** the civic number of a street in the form's words: the run of 1–5 digits (with a letter, or « 3-2150 ») right before it
     (a type, « de / du / des / d' / de la », a comma or one line break between); else the first such number after it */
 function civicOf(input, street) {
