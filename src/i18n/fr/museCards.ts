@@ -111,7 +111,15 @@ export const museCards = {
     hasApptHint: 'Pour un deuxième rendez-vous de la même voiture, touche «\u00a0Modifier\u00a0».',
     when: '{day}, {hours}',
     allDay: 'dans la journée',
-    someone: 'Ce client'
+    someone: 'Ce client',
+    /* le moment n’est plus offert (ERRATA 86) : une phrase, puis UN seul bouton pour réserver */
+    notOffered: 'Ce moment n’est plus offert\u00a0: {why}.',
+    notOfferedWhy: {
+      full: 'il n’y a plus de place à ce moment-là',
+      far: 'il ajoute trop de route à cette journée',
+      kind: 'pas avec ce véhicule',
+      other: 'l’horaire a changé'
+    }
   },
   /* pourquoi le texto de confirmation ne partira pas (le code du serveur) */
   noTextWhy: {

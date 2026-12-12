@@ -747,3 +747,55 @@ test('V13-10 the read race: after an app booking, TWO reads of the same card at 
   for (const s of out.draftAndRead) assert.deepEqual(s.split(' | '), ['no card', 'cancelled/booked after'], s);
 });
 }
+
+/* ———————————— ERRATA 86 (round 14): never « Réserver » and « Réserver quand même » together; a half-day with no hours ————————————
+   The fifth shoot's « 14-autre-auto »: « jeudi après-midi » (moment {day, block: 'pm'}, no hours) with « Plages d'arrivée »
+   on was judged NOT offered (the planner answers windows, block 'day'; no window is « pm »), so the card showed both
+   buttons with no word of why — and its « Réserver » would have sent book_job a block key, which window mode refuses.
+   A half-day asked in window mode is the planner's first window that starts in that block's hours; none → the block's
+   own hours, not offered, with why (`offered_why`). */
+test('ERRATA 86: « Plages d’arrivée » on — « jeudi après-midi » (block pm, no hours) is the first window of that afternoon: offered, « Réserver » only, booked at that window; the afternoon closed → not offered, `offered_why` full, « Réserver quand même » only; blocks mode unchanged', async () => {
+  const thu = await nextDow(4);
+  const cardFor = async (c, day, block) => {
+    await clearLog();
+    await queue({ tools: [{ name: 'propose_booking', arguments: { customer_id: c.id, services: [{ service_id: service, qty: 1 }], moment: { day, block } } }] }, { text: 'Voici la carte.' });
+    const a = await ask(`réserve ${c.first} ${day} ${block}`, owner.jwt);
+    assert.equal(a.cards?.length, 1, JSON.stringify(await toolAnswers()).slice(0, 600));
+    return a.cards[0];
+  };
+  // blocks mode (this file's): the block as it is, offered
+  const b0 = await custWithCar('Pia', 'Blocs');
+  const c0 = await cardFor(b0, thu, 'pm');
+  assert.deepEqual([c0.moment.block, c0.moment.win_start, c0.offered, c0.choices], ['pm', null, true, []], JSON.stringify(c0.moment));
+  const trucks = (await q(`select id from public.trucks where active and deleted_at is null`)).map((r) => r.id);
+  await rpc(owner.jwt, 'windows_switch', { p_op: randomUUID(), p_on: true });
+  try {
+    // the afternoon has room: its first window; offered; « Réserver » only (no « quand même »)
+    const c = await custWithCar('Paul', 'Apresmidi');
+    const card = await cardFor(c, thu, 'pm');
+    assert.equal(card.moment.block, 'day', JSON.stringify(card.moment));
+    assert.ok(card.moment.win_start >= 720 && card.moment.win_start < 960, `a window of the afternoon: ${JSON.stringify(card.moment)}`);
+    assert.equal(card.offered, true);
+    assert.deepEqual(card.choices, [], 'never « Réserver quand même » beside « Réserver »');
+    assert.equal(card.offered_why ?? null, null);
+    const done = await confirmOf(card.id, owner.jwt);
+    assert.equal(done.http, 200, JSON.stringify(brief(done)));
+    const [j] = await q(`select day::text, block, win_start from public.jobs where customer_id = $1 and deleted_at is null`, [c.id]);
+    assert.deepEqual(j, { day: thu, block: 'day', win_start: card.moment.win_start }, 'booked at the window the card showed');
+    // the afternoon closed on every vehicle that day: not offered, why « full »; the block's hours shown; only the force
+    const fri = (await q(`select ($1::date + 1)::text d`, [thu]))[0].d;
+    for (const t of trucks) await q(`insert into public.truck_days (truck_id, day, ranges) values ($1, $2, '[[480,720]]') on conflict (truck_id, day) do update set ranges = excluded.ranges`, [t, fri]);
+    try {
+      const d = await custWithCar('Paule', 'Fermee');
+      const shut = await cardFor(d, fri, 'pm');
+      assert.deepEqual([shut.moment.block, shut.moment.win_start, shut.moment.win_end], ['day', 720, 960], JSON.stringify(shut.moment));
+      assert.equal(shut.offered, false);
+      assert.equal(shut.offered_why, 'full');
+      assert.deepEqual(shut.choices.map((x) => x.choice), ['force'], 'owner: « Réserver quand même » only');
+    } finally {
+      await q(`delete from public.truck_days where day = $1 and truck_id = any($2)`, [fri, trucks]);
+    }
+  } finally {
+    await rpc(owner.jwt, 'windows_switch', { p_op: randomUUID(), p_on: false });
+  }
+});

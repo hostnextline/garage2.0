@@ -177,6 +177,9 @@ export interface BookingCard extends ProposalBase {
   /** the moment asked again at this point: false = « Ce moment n'est plus libre » (owner / office: « Réserver quand
       même » in `choices`); null = not asked yet (no address until one is picked) */
   offered?: boolean | null;
+  /** why it is not offered (ERRATA 86): `full` (no place left then), `far` (too much driving that day), `kind` (not with
+      the vehicle asked); the card says it in one sentence above its ONE booking button */
+  offered_why?: 'full' | 'far' | 'kind' | null;
   /** 2 other moments, as chips */
   others: CardMoment[];
   /** null = the address on the customer's file */

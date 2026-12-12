@@ -101,3 +101,47 @@ describe('ERRATA 84 (a): a live « Réserver » is never drawn for a card the se
     expect(waitingCards([turn(booking())])).toBe(1);
   });
 });
+
+describe('ERRATA 86: a booking card never shows both « Réserver » and « Réserver quand même »', () => {
+  const buttons = () => [...box.querySelectorAll('[data-testid="muse-card-actions"] button')].map((b) => NB(b.textContent!));
+  it('the moment still offered: « Réserver » only, no sentence', async () => {
+    await show(booking({ offered: true }));
+    expect(buttons()).toEqual(['Réserver', 'Modifier', 'Annuler']);
+    expect(q('muse-booking-gone')).toBeNull();
+  });
+  it('not offered, owner / office (`force`): ONE sentence that says why above, and « Réserver quand même » only', async () => {
+    await show(booking({ offered: false, offered_why: 'full', choices: [{ choice: 'force' }] }));
+    expect(buttons()).toEqual(['Réserver quand même', 'Modifier', 'Annuler']);
+    expect(q('muse-booking-book')).toBeNull();
+    expect(NB(q('muse-booking-gone')!.textContent!)).toBe('Ce moment n’est plus offert : il n’y a plus de place à ce moment-là.');
+    const order = [...box.querySelectorAll('[data-testid="muse-booking-gone"], [data-testid="muse-card-actions"]')].map((e) => (e as HTMLElement).dataset.testid);
+    expect(order).toEqual(['muse-booking-gone', 'muse-card-actions']);
+    for (const [why, words] of [['far', 'il ajoute trop de route à cette journée'], ['kind', 'pas avec ce véhicule'], [null, 'l’horaire a changé']] as const) {
+      await show(booking({ offered: false, offered_why: why, choices: [{ choice: 'force' }] }));
+      expect(NB(q('muse-booking-gone')!.textContent!)).toBe(`Ce moment n’est plus offert : ${words}.`);
+    }
+    lang.value = 'en';
+    await show(booking({ offered: false, offered_why: 'full', choices: [{ choice: 'force' }] }));
+    expect(NB(q('muse-booking-gone')!.textContent!)).toBe('This time is no longer offered: there is no room left at that time.');
+    expect(buttons()[0]).toBe('Book anyway');
+  });
+  it('« Réserver quand même » books with the force choice', async () => {
+    api.confirmCard.mockResolvedValue({ ok: true, card: booking({ status: 'done', done: { href: '#/job/J1', undo: true } }) });
+    await show(booking({ offered: false, offered_why: 'full', choices: [{ choice: 'force' }] }));
+    await act(async () => { q('muse-card-choice-force')!.click(); });
+    await tick();
+    expect(api.confirmCard).toHaveBeenCalledWith(ID, { choice: 'force' });
+  });
+  it('not offered and no « quand même » (a conversation’s card, a mechanic): the sentence and « Réserver » only', async () => {
+    await show(booking({ kind: 'chat_booking', offered: false, offered_why: 'far' }));
+    expect(buttons()).toEqual(['Réserver', 'Modifier', 'Annuler']);
+    expect(NB(q('muse-booking-gone')!.textContent!)).toBe('Ce moment n’est plus offert : il ajoute trop de route à cette journée.');
+  });
+  it('a card that ended or cannot book says nothing of the moment', async () => {
+    await show(booking({ status: 'cancelled', ended: 'replaced', offered: false, offered_why: 'full', choices: [{ choice: 'force' }] }));
+    expect(q('muse-booking-gone')).toBeNull();
+    await show(booking({ offered: false, offered_why: 'full', choices: [{ choice: 'force' }], appointment: APPT }));
+    expect(q('muse-booking-gone')).toBeNull();
+    expect(q('muse-card-choice-force')).toBeNull();
+  });
+});

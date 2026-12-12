@@ -17,7 +17,7 @@ import { appointmentOf, appointmentWords, baseOf, defineKind, loadProposal, opOf
 import { callFn, refusedBy } from '../../callfn.ts';
 import { onePhone, addressWords } from '../../words.ts';
 import {
-  OFFERS, areaOf, minutesOf, momentsOf, plannerRows, pointOf, serviceAsks, servicesOf, stillOffered,
+  OFFERS, areaOf, blocksOf, isFar, minutesOf, momentsOf, plannerRows, pointOf, serviceAsks, servicesOf, stillOffered,
   type Ask, type MomentsArgs, type MomentsPreview, type Point, type ServiceLine
 } from '../book/moments.ts';
 import { gateFor, insertOnce, office, ownCar, rpcStep } from './common.ts';
@@ -56,6 +56,8 @@ export interface BookingPreview {
   cars: CardCar[];
   /** the moment still offered at that point (null: not asked yet, no point until an address is picked) */
   offered: boolean | null; choices: { choice: 'force' }[]; place: CardPlaceField | null;
+  /** why it is not offered (ERRATA 86): the card says it in one sentence */
+  offered_why?: NotOffered | null;
 }
 
 /* ———————————— the facts of the card ———————————— */
@@ -111,18 +113,51 @@ function exactPoint(a: BookingArgs): Point | null {
   if (a.place) return { source: 'place', lat: a.place.lat, lng: a.place.lng, label: a.place.city };
   return a.point ?? null;
 }
+/** why a moment is not offered (ERRATA 86), said on the card in one sentence: `full` = no place left at that moment (or
+    the vehicles do not work then), `far` = it adds too much driving to that day (« Garde-route »: a far moment is never
+    offered), `kind` = not with the vehicle asked */
+export type NotOffered = 'full' | 'far' | 'kind';
+/** ERRATA 86: a half-day with no hours (« jeudi après-midi »: a block key) while the garage books by windows (« Plages
+    d'arrivée »): the block's hours, its windows are the ones that START in them; null = not a half-day in window mode */
+export function halfDay(m: Pick<Moment, 'block' | 'win_start' | 'flex'>, booking: Record<string, any> | null | undefined): { start: number; end: number } | null {
+  if (booking?.windows_on !== true || m.flex || m.win_start != null || m.block === 'day') return null;
+  const b = blocksOf(booking).find((x) => x.key === m.block);
+  return b ? { start: b.start, end: b.end } : null;
+}
 /** the planner's moment for the one chosen: still offered (the same day, block or window, vehicle kind; a flexible one:
-    anything that day), what it adds, the map's ask */
-export async function momentNow(me: Caller, a: BookingArgs, lang: Lang): Promise<{ offered: boolean | null; moment: CardMoment | null }> {
+    anything that day; a half-day in window mode: its first window, ERRATA 86), what it adds, the map's ask; not offered:
+    why (`why`) */
+export async function momentNow(me: Caller, a: BookingArgs, lang: Lang): Promise<{ offered: boolean | null; moment: CardMoment | null; why: NotOffered | null }> {
   const m = a.moment;
-  if (!m) return { offered: null, moment: null };
+  if (!m) return { offered: null, moment: null, why: null };
+  const half = halfDay(m, (await settings()).booking);
   const point = exactPoint(a);
-  const fallback: CardMoment = { n: 0, day: m.day, block: m.block, win_start: m.win_start, win_end: m.win_end, flex: m.flex, kind: m.kind, add_min: null, unmeasured: false, best: false, ask: null };
-  if (!point) return { offered: null, moment: fallback };
+  // a half-day in window mode is shown (and booked, if nothing better) as the block's own hours: never a block key
+  const fallback: CardMoment = half
+    ? { n: 0, day: m.day, block: 'day', win_start: half.start, win_end: half.end, flex: false, kind: m.kind, add_min: null, unmeasured: false, best: false, ask: null }
+    : { n: 0, day: m.day, block: m.block, win_start: m.win_start, win_end: m.win_end, flex: m.flex, kind: m.kind, add_min: null, unmeasured: false, best: false, ask: null };
+  if (!point) return { offered: null, moment: fallback, why: null };
   const ask: Ask = { point, duration: a.duration, need: a.need, kind: a.need ? null : a.kind, from: m.day, days: 1, day: m.day, exclude: null };
-  const now = await momentsOf(me, ask, await plannerRows(me, ask), 60, lang);
-  const found = m.flex ? now.find((x) => x.day === m.day) ?? null : stillOffered({ ...m, kind: m.kind }, now);
-  return found ? { offered: true, moment: { ...found, n: 0, flex: m.flex, ...(m.flex ? { win_start: null, win_end: null } : {}) } } : { offered: false, moment: fallback };
+  const rows = await plannerRows(me, ask);
+  const now = await momentsOf(me, ask, rows, 60, lang);
+  const inHalf = (x: { day: string; block: string | null; win_start?: number | null }) => !!half && x.day === m.day && x.block === 'day' && x.win_start != null && x.win_start >= half.start && x.win_start < half.end;
+  const found = m.flex ? now.find((x) => x.day === m.day) ?? null
+    : half ? now.find((x) => inHalf(x) && (!m.kind || x.kind === m.kind)) ?? null
+    : stillOffered({ ...m, kind: m.kind }, now);
+  if (found) return { offered: true, moment: { ...found, n: 0, flex: m.flex, ...(m.flex ? { win_start: null, win_end: null } : {}) }, why: null };
+  // why not: the planner's rows of that very moment — none (full, or no vehicle working then), all far, or another vehicle
+  const same = rows.filter((r) => (m.flex ? r.day === m.day : half ? inHalf(r) : r.day === m.day && r.block === m.block && (r.win_start ?? null) === (m.win_start ?? null)));
+  const why: NotOffered = !same.length ? 'full' : same.every(isFar) ? 'far' : 'kind';
+  return { offered: false, moment: fallback, why };
+}
+/** the moment « Réserver » books: the one asked; a half-day in window mode (ERRATA 86): the window the card shows (the
+    planner's, else the block's own hours) — book_job refuses a block key in window mode */
+export function bookedMoment(m: Moment, shown: CardMoment | null | undefined, booking: Record<string, any> | null | undefined): Moment {
+  const half = halfDay(m, booking);
+  if (!half) return m;
+  const w = shown && shown.block === 'day' && shown.win_start != null ? shown : null;
+  return { ...m, block: 'day', win_start: w ? w.win_start : half.start, win_end: w ? w.win_end : half.end, flex: false,
+    kind: (w?.kind ?? m.kind) as VehicleKind | null, truck: w?.ask?.truckId ?? m.truck };
 }
 
 /** the card's facts, as the person (§7.5 « Preview »); `force`: « Réserver quand même » may be offered (a chat's
@@ -150,7 +185,9 @@ async function previewOf(a: BookingArgs, x: PreviewCtx, force: boolean): Promise
     moment: now.moment,
     others: a.offers.filter((o) => !a.moment || !(o.day === a.moment.day && o.block === a.moment.block && o.win_start === a.moment.win_start)).slice(0, 2),
     offered: now.offered,
-    // « Réserver quand même » (a full moment): owner and office, as book_job allows (§7.5); never in a chat
+    offered_why: now.offered === false ? now.why : null,
+    // « Réserver quand même » (a full moment): owner and office, as book_job allows (§7.5); never in a chat. The card then
+    // shows it ALONE, with why (ERRATA 86): never beside « Réserver »
     choices: force && now.offered === false && office(x.me.access) ? [{ choice: 'force' }] : [],
     place: needed ? { required: true, prefill: a.prefill, picked: a.place } : null
   };
@@ -179,7 +216,7 @@ function bookingCard(p: Proposal<BookingArgs, BookingPreview>): BookingCard {
   return {
     ...baseOf(p), type: 'booking', customer: v.customer, new_customer: nc, dupes: v.dupes,
     ...(a.choose_customer && !v.customer ? { choose_customer: true } : {}), car: v.car, ...(v.cars?.length ? { cars: v.cars } : {}), services: v.services,
-    total_cents: v.total_cents, moment, offered: v.offered, others: v.others, place: v.place, area: a.area ?? null,
+    total_cents: v.total_cents, moment, offered: v.offered, ...(v.offered === false ? { offered_why: v.offered_why ?? null } : {}), others: v.others, place: v.place, area: a.area ?? null,
     text: { first_name: v.first_name, off: v.off }, problem: a.problem, notes: a.notes,
     // the customer's appointment that counts for it (ERRATA 78): the jobs table, read by `withJobs` or kept by the claim
     appointment: appointmentOf(p)
@@ -230,8 +267,9 @@ function steps(p: Proposal<BookingArgs, BookingPreview>, x: Parameters<KindDef['
     } });
   }
   out.push({ name: 'book', run: async (op) => {
-    const m = a.moment;
-    if (!m) return { ok: false, code: 'bad_block', error: 'Choisis le moment avant de réserver.' };
+    if (!a.moment) return { ok: false, code: 'bad_block', error: 'Choisis le moment avant de réserver.' };
+    // a half-day in window mode: the window the card showed (ERRATA 86)
+    const m = bookedMoment(a.moment, p.preview?.moment, (await settings()).booking);
     const jobId = await opOf(p.id, 'job');
     // a mechanic without « Réserver » books for his own vehicle only (book_job's own rule)
     const truck = !can(x.me.access, 'book') && hasRole(x.me.access, 'mechanic') && m.truck && (x.me.access.trucks ?? []).includes(m.truck) ? m.truck : null;

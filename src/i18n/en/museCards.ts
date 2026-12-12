@@ -105,7 +105,14 @@ export const museCards: typeof fr = {
     hasApptHint: 'For a second appointment for the same car, tap “Edit”.',
     when: '{day}, {hours}',
     allDay: 'during the day',
-    someone: 'This customer'
+    someone: 'This customer',
+    notOffered: 'This time is no longer offered: {why}.',
+    notOfferedWhy: {
+      full: 'there is no room left at that time',
+      far: 'it adds too much driving to that day',
+      kind: 'not with this vehicle',
+      other: 'the schedule changed'
+    }
   },
   noTextWhy: {
     sms_off: 'the customer does not want texts',

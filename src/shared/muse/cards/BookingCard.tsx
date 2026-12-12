@@ -49,6 +49,12 @@ export function BookingCardView(p: { flow: CardFlow }) {
   // « {prénom} recevra le texto de confirmation » only while the card can still book (ERRATA 81: never on a card that
   // ended, nor one that cannot book)
   const promise = (live || f.phase === 'running' || f.phase === 'pending') && !blocked;
+  // ERRATA 86: ONE booking button, never « Réserver » beside « Réserver quand même ». The moment still offered:
+  // « Réserver »; not offered: one sentence that says why, then « Réserver quand même » when the person may force it
+  // (owner, office: the server offers it), else « Réserver » (a conversation's card never forces: the server says why)
+  const force = c.choices.some((x) => x.choice === 'force') && c.offered !== true;
+  const gone = c.offered === false && live && !blocked;
+  const goneWhy = c.offered_why && ['full', 'far', 'kind'].includes(c.offered_why) ? c.offered_why : 'other';
 
   const fields = (): CardFields | undefined => {
     if (!nc) return undefined;
@@ -147,15 +153,16 @@ export function BookingCardView(p: { flow: CardFlow }) {
           ? <div class="stack" data-testid="muse-booking-appt" data-blocks="true"><Banner kind="warn">{apptWords}</Banner><p class="small muted" style={{ margin: 0 }}>{t('museCards.booking.hasApptHint')}</p></div>
           : <p class="small" style={{ margin: 0 }} data-testid="muse-booking-appt" data-blocks="false">{apptWords}</p>
       )}
+      {/* why the moment is no longer offered, right above its one booking button (ERRATA 86) */}
+      {gone && <div data-testid="muse-booking-gone"><Banner kind="warn">{t('museCards.booking.notOffered', { why: t(`museCards.booking.notOfferedWhy.${goneWhy}`) })}</Banner></div>}
       <StateLine phase={f.phase} card={c} local={f.local} words={stateWords} />
       {f.sms && <SmsLine shown={f.sms} kind="booking" />}
       {tell && <p class="small muted" style={{ margin: 0 }}>{f.tellWords}</p>}
       {live && (
         <Actions>
-          {!blocked && <Button variant="primary" disabled={!!missing} onClick={() => book()} data-testid="muse-booking-book">{t('museCards.book')}</Button>}
-          {!blocked && c.choices.filter((x) => x.choice === 'force').map((x) => (
-            <Button key={x.choice} disabled={!!missing} onClick={() => book('force')} data-testid="muse-card-choice-force">{t(choiceKey(c.kind, x))}</Button>
-          ))}
+          {!blocked && (force
+            ? <Button variant="primary" disabled={!!missing} onClick={() => book('force')} data-testid="muse-card-choice-force">{t(choiceKey(c.kind, { choice: 'force' }))}</Button>
+            : <Button variant="primary" disabled={!!missing} onClick={() => book()} data-testid="muse-booking-book">{t('museCards.book')}</Button>)}
           <Button variant="ghost" onClick={modify} data-testid="muse-card-modify">{t('museCards.modify')}</Button>
           <Button variant="ghost" onClick={() => f.cancel()} data-testid="muse-card-cancel">{t('museCards.cancel')}</Button>
         </Actions>
