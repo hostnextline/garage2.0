@@ -46,7 +46,7 @@ export function StateLine(p: { phase: Phase; card: Pick<ProposalBase, 'changed' 
   const tone = phase === 'done' ? 'ok' : phase === 'refused' ? 'bad' : phase === 'changed' ? 'warn' : 'muted';
   return (
     <div class="muse-card-state" data-testid="muse-card-state" data-phase={phase} aria-live="polite">
-      {words && <p class={`muse-state muse-state-${tone}`} style={{ margin: 0 }}>{words}</p>}
+      {words ? <p class={`muse-state muse-state-${tone}`} style={{ margin: 0 }}>{words}</p> : null}
       {went.length > 0 && <p class="small muted" style={{ margin: 0 }} data-testid="muse-card-went">{t('museCards.state.went', { steps: went.join(', ') })}</p>}
       {p.local.offline && <p class="small" style={{ margin: 0 }} data-testid="muse-card-offline">{t('museCards.state.offline')}</p>}
     </div>

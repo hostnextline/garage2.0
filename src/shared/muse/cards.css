@@ -20,6 +20,8 @@
 .muse-after { font-weight: 520; }
 .muse-arrow { color: var(--ink-2); }
 .muse-card-state p { font-size: var(--t-sm); }
+/* nothing to say (a booking blocked by a coming appointment, ERRATA 87): no room taken (seen on round 14's AFTER picture) */
+.muse-card-state:empty { display: none; }
 .muse-state-ok { color: var(--ok); font-weight: 560; }
 .muse-state-bad { color: var(--bad); font-weight: 520; }
 .muse-state-warn { color: var(--warn); font-weight: 520; }

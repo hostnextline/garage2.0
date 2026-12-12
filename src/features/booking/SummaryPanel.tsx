@@ -6,7 +6,7 @@ import { duration, today as todayOf } from '../../lib/dates';
 import { money } from '../../lib/money';
 import { customerName, vehicle as vehicleRow, vehicleLabel, truckLabel } from '../../data/select';
 import { Panel, Kv, Money, BigStep, Banner } from '../../ui';
-import { appointmentWhen, oneDot } from '../../shared/muse/cards/words';
+import { appointmentWhen, oneDot, screenWords } from '../../shared/muse/cards/words';
 import { comingAppointment } from './coming';
 import { carDraftLabel } from '../../domain/moment/logic';
 import { choiceWords } from '../../domain/moment/choice';
@@ -39,8 +39,8 @@ export function BookStep(p: { b: Booking; onClick: () => Promise<void> }) {
   const coming = b.a.museId && !walkIn ? comingAppointment(b.d.customerId, b.d.car || null) : null;
   if (!coming) return step;
   const first = (b.cust?.first_name || '').trim() || t('museCards.booking.someone');
-  const words = oneDot(t(coming.blocks || !coming.car ? 'museCards.booking.hasAppt' : 'museCards.booking.hasApptCar',
-    { name: first, when: appointmentWhen(coming, b.l), car: coming.car ? [coming.car.year, coming.car.make, coming.car.model].filter(Boolean).join(' ') : '' }));
+  const words = screenWords(oneDot(t(coming.blocks || !coming.car ? 'museCards.booking.hasAppt' : 'museCards.booking.hasApptCar',
+    { name: first, when: appointmentWhen(coming, b.l), car: coming.car ? [coming.car.year, coming.car.make, coming.car.model].filter(Boolean).join(' ') : '' })), b.l);
   return (
     <div class="stack book-step-coming">
       {coming.blocks

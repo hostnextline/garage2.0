@@ -182,3 +182,17 @@ describe('ERRATA 87: card words — a blocked card never waits for a confirmatio
     expect(title()).toBe('Customer already booked');
   });
 });
+
+describe('round 14, seen on the AFTER pictures', () => {
+  it('87: the blocked card’s empty state line takes no room (the fifth shoot’s gap between the hint and the buttons)', async () => {
+    const disk = (await import(/* @vite-ignore */ ['node', 'fs'].join(':'))) as { readFileSync: (p: URL, enc: 'utf8') => string };
+    const css = disk.readFileSync(new URL(import.meta.url.replace(/cards\/[^/]*$/, '') + 'cards.css'), 'utf8');
+    expect(css).toMatch(/\.muse-card-state:empty\s*\{\s*display:\s*none;?\s*\}/);
+    await show(booking({ kind: 'chat_booking', appointment: APPT }));
+    expect(q('muse-card-state')!.childNodes.length).toBe(0);
+  });
+  it('89: the car of the appointment never breaks after its year (« (2017 / Toyota Corolla) » on the phone)', async () => {
+    await show(booking({ appointment: { ...APPT, blocks: false, car: { year: 2017, make: 'Toyota', model: 'Corolla' } } }));
+    expect(q('muse-booking-appt')!.textContent).toContain('(2017 Toyota Corolla)');
+  });
+});

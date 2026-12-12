@@ -18,7 +18,7 @@ import { CustomerPicker } from '../../customers/CustomerPicker';
 import { CardMap } from './CardMap';
 import { SmsLine } from './SmsLine';
 import { PlaceField } from './PlaceField';
-import { momentWords, midLine, overlaps, SEP, frSpaces, appointmentWhen, oneDot } from './words';
+import { momentWords, midLine, overlaps, SEP, frSpaces, appointmentWhen, oneDot, screenWords } from './words';
 import type { CardFlow } from './useCard';
 
 export function BookingCardView(p: { flow: CardFlow }) {
@@ -42,8 +42,9 @@ export function BookingCardView(p: { flow: CardFlow }) {
   const appt = c.appointment ?? null;
   const blocked = !!appt && appt.blocks && !appt.after;
   const first = (c.text.first_name || '').trim() || t('museCards.booking.someone');
-  const apptWords = appt ? oneDot(t(appt.blocks || !appt.car ? 'museCards.booking.hasAppt' : 'museCards.booking.hasApptCar',
-    { name: first, when: appointmentWhen(appt, l), car: appt.car ? carWords(appt.car) : '' })) : '';
+  // the screen's typography (ERRATA 89): « (2017 Toyota Corolla) » never breaks after the year
+  const apptWords = appt ? screenWords(oneDot(t(appt.blocks || !appt.car ? 'museCards.booking.hasAppt' : 'museCards.booking.hasApptCar',
+    { name: first, when: appointmentWhen(appt, l), car: appt.car ? carWords(appt.car) : '' })), l) : '';
   const stateWords = f.phase === 'cancelled' && c.ended === 'booked' && appt?.after ? t('museCards.state.bookedAfter', { when: appointmentWhen(appt, l) })
     : f.phase === 'refused' && c.refused?.code === 'has_job' && appt ? t('museCards.state.refused', { why: apptWords }) : undefined;
   // « {prénom} recevra le texto de confirmation » only while the card can still book (ERRATA 81: never on a card that
