@@ -586,7 +586,8 @@ le 20 », « jusqu'au 15 », « le 18 pour / si / ou… »), a time's minutes, a
 équipe / voiture » before it, an object's own number (« pont 2 », « clé numéro 7 », « groupe 35 »), « qui / que » after it,
 an ordinal, « fois / x ». Round 8 (ERRATA 43, 44; `priceWin`, each under the veto, which `hiddenWhy` reads first): a range
 of days (« du 22 au 29 », « entre le 12 et le 15 »); an hour said in words (« 9 to 5 », « until / till / by / from / at 6 »
-with 1–12 or a 24-hour time; « jusqu'à 6 », « à partir de 9 » with 1–24 or a 24-hour time); a 24-hour time beside a word of
+with 1–12 or a 24-hour time, never « at » right after a street's name: « Fleury at 12 » hides both, « at » is also the English
+« au »; « jusqu'à 6 », « à partir de 9 » with 1–24 or a 24-hour time); a 24-hour time beside a word of
 time (« done 1610 », « ETA 1430 », « arrivé 0815 », « job finie 1645 »; fix7's guard of a 24-hour time still applies: no street
 within 3 words, no street mention in the text); a number joined by a dash to a group holding letters (a part's code: « 15400-
 PLM-A02 », the veto read after the whole code; never a civic's letter « 4500-A »); 2–4 digits then « ? » in a text that asks a
