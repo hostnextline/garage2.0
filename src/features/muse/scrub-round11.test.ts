@@ -46,4 +46,9 @@ describe('ERRATA 71: the landmark phrase also takes ERRATA 49\'s landmarks and �
     expect(scrubText('Mme Martin en face du Jean Coutu')).toBe('Mme Martin en face du Jean Coutu');
     expect(scrubText('Martin attend près du Tim Hortons')).toBe('Martin attend près du Tim Hortons');
   });
+  it('the name is never a word of the landmark itself: « en face du Petro-Canada » keeps « Canada », « … du parc Jarry » keeps « Jarry »', () => {
+    expect(scrubText('en face du Petro-Canada')).toBe('en face du Petro-Canada');
+    expect(scrubText('Côté pas loin du Petro-Canada')).not.toContain(R);
+    expect(scrubText('Fleury en face du parc Jarry')).toBe(`${R} en face du parc Jarry`);
+  });
 });

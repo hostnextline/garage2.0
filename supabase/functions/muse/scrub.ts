@@ -1680,6 +1680,8 @@ function landmarkPhrases(x: Text): Set<number> {
     phrase and its word, signs or emoji): (g) */
 function onlyName(x: Text, s: Street, end: number): boolean {
   const near = landmarkPhrases(x);
+  // the name is never a word of the landmark itself (« en face du Petro-Canada »: « Canada » is the landmark's, ERRATA 71)
+  for (let j = s.k; j <= end; j++) if (near.has(j)) return false;
   for (let j = 0; j < x.T.length; j++) {
     if (j >= s.k && j <= end) continue;
     const w = x.T[j].w;
