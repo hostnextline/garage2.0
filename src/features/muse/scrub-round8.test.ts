@@ -188,3 +188,15 @@ describe('ERRATA 42 P3 with fix7\'s decision 2: « su » is « sur » — a car,
     }
   });
 });
+
+describe('ERRATA 44 under the veto, read before « at » too: « at » is also the English « au » — never an hour right after a street\'s name (round 8, fix8\'s own forms)', () => {
+  it('« Fleury at 12 », « fleury at 12 », « Saint-Denis at 12 », « Papineau, at 12 »: the street hidden AND the number (as round 7 did)', () => {
+    for (const [s, out] of [['Fleury at 12', `${R} at ${N}`], ['fleury at 12', `${R} at ${N}`], ['Saint-Denis at 12', `${R} at ${N}`], ['Papineau, at 12', `${R}, at ${N}`],
+      ["It's Fleury at 12", `It's ${R} at ${N}`]] as const) {
+      expect(scrubText(s), s).toBe(out);
+    }
+  });
+  it('the English hours keep theirs (« can you come at 7 », « see you at 10 », « I\'m home at 6 », « drop it off at 8 », « Monday at 10 »)', () => {
+    for (const s of ['can you come at 7', 'see you at 10', "I'm home at 6", 'drop it off at 8', 'Monday at 10', 'I finish work at 5', 'pick it up tomorrow at 10']) expect(scrubText(s), s).toBe(s);
+  });
+});
