@@ -26,7 +26,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /* ———————————— street addresses (§12): ONE reader, for the scrub and for the card's address box (words.ts) ————————————
    Read in any case, accents or not, in three street layers, then the scrub's fourth and last layer, the number backstop
-   (ERRATA 18, 21, then 26–31: a number's fate, `backstopReasons`, below: not the card's box) (review-server F1, build-verify: « 4500 papineau », « 4500 de
+   (ERRATA 18, 21, 26–30, 34, 37–41: a number's fate, `backstopReasons`; and net 2, the street mentions, `mentionsIn`: not the card's box) (review-server F1, build-verify: « 4500 papineau », « 4500 de
    lorimier », « au 5555 du Parc », « 10 Place Ville Marie » went to Meta; verify2: « 2875 beaubien », « 8770 LANGELIER »,
    « 3456 ch du coteau-rouge », a number and its street on two lines):
    1. the streets of OUR OWN files (the customers' and the jobs' addresses, the trucks' starts: `streets.ts` loads them on
@@ -995,35 +995,34 @@ const UUID_IN = /(?<![A-Za-z0-9_-])[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
     `\S*` still swallows it, so a uuid inside a link goes with the link) */
 const KEPT = /([-])/g;
 
-/* ———————————— the FOURTH layer (ERRATA 18, 21, then the lead's principle of round 6: ERRATA 26–31, 34) ————————————
+/* ———————————— the FOURTH layer, NET 1 (ERRATA 18, 21, the lead's principle of round 6: ERRATA 26–30, 34; round 7: 37–41) ————
    Recognising every street will always miss some (a name that starts like a common word, a make or a colour that is a
    street, a misspelled street, a street of no list, the street said in another sentence). An address needs its civic
-   number. So, LAST, on every free text going to Meta, after the three street layers, a number's fate depends on three
-   things only:
+   number AND its street: net 1 (here) guards the number, net 2 (`mentionsIn`, below) the street — a leak needs both nets
+   to fail. LAST, on every free text going to Meta, after the three street layers, a number's fate depends on:
    (1) a CLOSED context right next to it that says what it is (`explained`, the one place that decides « explained »);
-   (2) a street near it (`streetAfter`, the one place that decides « a street is near »): the next word, or the word after
-       ONE word that may stand between a civic number and its street, whatever spaces, line breaks, signs or emoji stand
-       between: a street type with its name, a street on file, ANY name of the region's list — makes, models, brands,
-       colours and common words included —, or a near-match of one (one letter off, `nearStreet`). It ALWAYS beats (1),
-       but for two closed exceptions for a car's year (1950–2039) and three for a count of a car, a brand or a colour
-       (`spared`);
-   (3) for a number of 1 or 2 digits, a street named anywhere in the same text (`streetInText`, the one place that decides
-       « a street is in this text »).
-   The rules (`hidden`):
-   - a unit before a number (« app / app. / appt / apt / appart / appartement / logement / log / unité / unit / suite /
-     local / bureau / porte », « no / n° / numéro / num / # / : » between allowed) → « [n°] », always (ERRATA 30);
-   - a lead that says where someone lives (« j'habite », « adresse », « je reste », « I live at ») → « [n°] » whatever
-     follows (but a measure, a currency or a month said right after it when no « au / at / adresse » stands right before);
-   - a street near it → « [n°] », but `spared` (ERRATA 26);
-   - 3 to 5 digits: « [n°] » unless (1) explains it (ERRATA 21: DEFAULT-DENY); a 24-hour time (« vers 1430 », ERRATA 34)
-     only in a text that names no street (« jsuis sur wagner a 1430 » is a civic);
-   - 1 or 2 digits, in a text that names a street: « [n°] » unless a count noun or a unit right after, a time, a date with
-     its month or its weekday, money, an ordinal (« 1er / 2e »), « fois » or a highway / an exit explains it (ERRATA 31);
-   - 1 or 2 digits otherwise: « [n°] » when a word follows it (on the same line or after line breaks) and nothing in (1)
-     explains it (ERRATA 27a).
-   A word list made to keep a NAME (the deny list) never keeps a number. Its words stay (a street name alone is
-   information, like the postal area, §12). The card's address box (words.ts) is not this layer: it reads the card's own
-   words from the person's raw texts (§12). */
+   (2) a street right after it (`streetAfter`, the one place that decides « a street is near »): the next word, or the word
+       after ONE word that may stand between a civic number and its street, whatever spaces, line breaks, signs or emoji
+       stand between: a street type with its name, a street on file, ANY name of the region's list — makes, models, brands,
+       colours and common words included —, or a near-match of one (one edit, Damerau, never a word of the language:
+       `nearStreet`). It ALWAYS beats (1), but for closed exceptions (`spared`: a day before a month, a car's year, a count
+       of cars, brands or colours).
+   ERRATA 31 (a street named in the text hid its loose small numbers) is WITHDRAWN (round 7): net 2 hides the street.
+   The rules (`hiddenWhy`):
+   - a street's name glued to the number (« 14papineau », a typo of 7 letters and more) → « [n°] »;
+   - a unit before a number (« app / appt / apt / appart / appartement / logement / log / unité / unit / suite / local /
+     bureau / porte / condo / chambre », « no / n° / numéro / num / # / : » between allowed) → « [n°] », always (ERRATA 30;
+     a glued unit word is split by `normalise`, ERRATA 37);
+   - a lead that says where someone lives (« j'habite », « adresse », « reste » in any form but « il reste N », « I live at »)
+     → « [n°] » whatever follows (but a measure, a currency, a month that is no street, « à payer »); « je suis à / on est à /
+     c'est à / chez nous à » + a number → « [n°] » unless money, a unit, a date or a count (ERRATA 38);
+   - a street right after it → « [n°] », but `spared`;
+   - 3 to 5 digits: « [n°] » unless (1) explains it (ERRATA 21: DEFAULT-DENY); a 24-hour time only with no street within 3
+     words after it and no street mention in the text (ERRATA 38);
+   - 1 or 2 digits: « [n°] » when a word follows it (on the same line or after line breaks) and nothing in (1) explains it
+     (ERRATA 27a; a count agrees, ERRATA 37); a weak lead (« au », « c'est le ») before it with nothing after → « [n°] ».
+   A word list made to keep a NAME (the deny list) never keeps a number. The card's address box (words.ts) is not this
+   layer: it reads the card's own words from the person's raw texts (§12). */
 
 /** a currency after a number (« 1250 $ », « 800 dollars », « 40 piasses », « 350 tx ») */
 const CURRENCY = set('dollars dollar piasses piasse piastres piastre balles bucks cad usd cennes tx taxes tax');
