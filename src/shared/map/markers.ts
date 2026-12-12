@@ -59,26 +59,64 @@ export function crossesSeg(b: Box, [x1, y1, x2, y2]: Seg): boolean {
     places, ERRATA 69: « Nouveau rendez-vous » was drawn over « Centrale »), preferring a side that crosses no route line
     (`lines`, ERRATA 69: « Centrale » sat on the red line; when every side that fits crosses one, the first that fits);
     null: none (the label is not shown: the strip under the map names the stop). A map with no size yet: the usual side */
-export function placeLabel(at: Box, size: { w: number; h: number }, map: Box, others: readonly Box[], kind: 'home' | 'stop' = 'stop', lines: readonly Seg[] = []): LabelSide | null {
+export function placeLabel(at: Box, size: { w: number; h: number }, map: Box, others: readonly Box[], kind: 'home' | 'stop' = 'stop', lines: readonly Seg[] = [],
+  o: { noGo?: readonly Box[]; strict?: boolean } = {}): LabelSide | null {
   const order: LabelSide[] = kind === 'home' ? ['below', 'above', 'right', 'left'] : ['right', 'left', 'below', 'above'];
   if (map.right - map.left <= 0 || map.bottom - map.top <= 0) return order[0];
   // ERRATA 74: the four corners too, after the four sides, when the sides all meet a line
   const corners: LabelSide[] = ['right-down', 'right-up', 'left-down', 'left-up'];
+  // ERRATA 80 (a): the map's own controls (the + / − buttons, the credit) are no-go boxes, 4 px around them: a label never
+  // sits under them (« Nouveau rendez-vous » slid under the phone's « − » on « Sur la carte »)
+  const noGo = (o.noGo ?? []).map((b) => ({ left: b.left - NOGO, top: b.top - NOGO, right: b.right + NOGO, bottom: b.bottom + NOGO }));
   let fits: LabelSide | null = null;
   for (const side of [...order, ...corners]) {
     const b = labelBox(at, size, side);
-    if (!inside(b, map) || others.some((o) => hits(b, o))) continue;
+    if (!inside(b, map) || others.some((x) => hits(b, x)) || noGo.some((x) => hits(b, x))) continue;
     if (!lines.some((l) => crossesSeg(b, l))) return side;
     if (!corners.includes(side)) fits ??= side;
   }
   // the start's name never lies on a route line (ERRATA 74: « Centrale » covered the line on the phone's move card): no
-  // free place → not shown (its badge, the H.I.S logo, says it); a stop's name on a line beats no name (ERRATA 69)
-  return kind === 'home' ? null : fits;
+  // free place → not shown (its badge, the H.I.S logo, says it); on a small map a stop's name neither (ERRATA 80 c: « Jean »
+  // lay on the red line of the move card): the strip under the map names it. The big map keeps a stop's name on a line
+  // rather than none (ERRATA 69)
+  return kind === 'home' || o.strict ? null : fits;
+}
+/** the room kept around a map's control (ERRATA 80 a) */
+const NOGO = 4;
+/** the room kept between two stops' drawn rings (ERRATA 80 d) */
+export const STOP_GAP = 4;
+/** how far to move each stop so that no two stops' RINGS touch (ERRATA 80 d: « 2 » and « 1 » almost touched): two that are
+    closer than `gap` px move apart along the line between their centres, half each, a pixel at a time, never out of the
+    map; [dx, dy] per stop (0, 0: unmoved). `rings` = what each stop draws without its soft shadow (`ringBox`, scale counted) */
+export function spreadStops(rings: readonly Box[], o: { map?: Box; gap?: number } = {}): [number, number][] {
+  const gap = o.gap ?? STOP_GAP;
+  const push: [number, number][] = rings.map(() => [0, 0]);
+  const at = (i: number): Box => ({ left: rings[i].left + push[i][0], right: rings[i].right + push[i][0], top: rings[i].top + push[i][1], bottom: rings[i].bottom + push[i][1] });
+  const apart = (a: Box, b: Box) => Math.max(a.left - b.right, b.left - a.right, a.top - b.bottom, b.top - a.bottom);
+  const ok = (b: Box) => !o.map || o.map.right - o.map.left <= 0 || inside(b, o.map);
+  for (let round = 0; round < 60; round++) {
+    let moved = false;
+    for (let i = 0; i < rings.length; i++) for (let j = i + 1; j < rings.length; j++) {
+      const a = at(i), b = at(j);
+      if (apart(a, b) >= gap) continue;
+      let vx = (b.left + b.right - a.left - a.right) / 2, vy = (b.top + b.bottom - a.top - a.bottom) / 2;
+      const len = Math.hypot(vx, vy);
+      if (len < 0.5) { vx = 1; vy = 0; } else { vx /= len; vy /= len; }
+      // one pixel each, away from the other (a stop that would leave the map stays: the other goes on alone)
+      const ai: Box = { left: a.left - vx, right: a.right - vx, top: a.top - vy, bottom: a.bottom - vy };
+      const bj: Box = { left: b.left + vx, right: b.right + vx, top: b.top + vy, bottom: b.bottom + vy };
+      if (ok(ai)) { push[i] = [push[i][0] - vx, push[i][1] - vy]; moved = true; }
+      if (ok(bj)) { push[j] = [push[j][0] + vx, push[j][1] + vy]; moved = true; }
+    }
+    if (!moved) break;
+  }
+  // whole pixels, rounded away from the other stop (never back into the gap)
+  return push.map(([x, y]) => [x < 0 ? Math.floor(x) : Math.ceil(x), y < 0 ? Math.floor(y) : Math.ceil(y)] as [number, number]);
 }
 /** the box a marker's icon really DRAWS (ERRATA 74): its own box grown by each outer `box-shadow` of its computed style
     (the rings `0 0 0 3px`, the soft shadow below it: offset, spread and the whole blur radius); an inset shadow draws
     inside. `shadow` = getComputedStyle(icon).boxShadow ('none' or the list the browser gives) */
-export function drawnBox(b: Box, shadow: string | null | undefined): Box {
+export function drawnBox(b: Box, shadow: string | null | undefined, scale = 1, rings = false): Box {
   const out = { ...b };
   if (!shadow || shadow === 'none') return out;
   // split the list at the commas outside a colour's parentheses
@@ -94,7 +132,11 @@ export function drawnBox(b: Box, shadow: string | null | undefined): Box {
     if (/\binset\b/.test(part)) continue;
     const n = part.replace(/[a-z-]+\([^)]*\)/gi, ' ').split(/\s+/).filter((w) => /^-?[\d.]+(px)?$/.test(w)).map((w) => parseFloat(w));
     if (n.length < 2) continue;
-    const [x, y, blur = 0, spread = 0] = n;
+    // ERRATA 80 d: a marker drawn bigger (the chosen stop's scale(1.12)) draws its shadow bigger too; the rings alone:
+    // the shadows with no blur (what the eye reads as the marker)
+    const [x0, y0, blur0 = 0, spread0 = 0] = n;
+    if (rings && blur0) continue;
+    const [x, y, blur, spread] = [x0 * scale, y0 * scale, blur0 * scale, spread0 * scale];
     out.left = Math.min(out.left, b.left + x - spread - blur);
     out.right = Math.max(out.right, b.right + x + spread + blur);
     out.top = Math.min(out.top, b.top + y - spread - blur);

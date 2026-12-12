@@ -50,6 +50,12 @@
   box-shadow: 0 0 0 2px var(--solid), 0 5px 12px -4px rgba(0, 0, 0, 0.6); }
 .mv-pin span { position: absolute; inset: 7px; border-radius: 50%; background: var(--solid); }
 
+/* a marker moved off its true place (ERRATA 80 c, d): a short tether in the route's colour back to where the line starts;
+   the icon above it (both positioned: the later one paints on top) */
+.mv-num, .mv-badge { position: relative; }
+.mv-tether { position: absolute; left: 50%; top: 50%; height: 4px; margin-top: -2px; transform-origin: 0 50%; border-radius: 2px;
+  background: var(--tc, var(--ink-2)); box-shadow: 0 0 0 2px var(--solid); pointer-events: none; }
+
 /* the words next to a marker */
 .mv-label { position: absolute; left: calc(100% + 6px); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; padding: 3px 9px 4px;
   border-radius: 9px; white-space: nowrap; pointer-events: none; color: var(--ink); line-height: 1.25; font-size: 13px;

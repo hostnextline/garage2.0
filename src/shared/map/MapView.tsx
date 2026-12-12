@@ -17,7 +17,7 @@
    fitPadding, controls (zoom buttons), label (for screen readers), onBackgroundClick, refit. */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type * as Leaflet from 'leaflet';
-import { iconSpec, zIndexOf, drawable, markerSig, markerChange, sameLine, samePoints, safeColor, shouldFit, placeLabel, labelBox, nudgeOff, drawnBox, type Box, type Seg, type MapMarker, type MapLine, type MarkerSig } from './markers';
+import { iconSpec, zIndexOf, drawable, markerSig, markerChange, sameLine, samePoints, safeColor, shouldFit, placeLabel, labelBox, nudgeOff, drawnBox, spreadStops, type Box, type Seg, type MapMarker, type MapLine, type MarkerSig } from './markers';
 import { TOMTOM_KEY } from '../../lib/config';
 import { tomtomTiles, tileWatch, checkTile, OSM_ATTRIBUTION } from '../../lib/tomtom';
 import './mapview.css';
@@ -140,19 +140,33 @@ function arrangeLabels(box: HTMLElement | null, s?: State | null) {
     return;
   }
   again.delete(box);
-  // where each icon really is, the start's push of the last run taken off (never reset first: a run that stops half way
-  // left the badge back on the stop)
+  // where each icon really is, the push of the last run taken off (never reset first: a run that stops half way left the
+  // badge back on the stop)
   const pushOf = (mk: HTMLElement): [number, number] => [Number(mk.dataset.nx || 0), Number(mk.dataset.ny || 0)];
   const icons: (Box | null)[] = mks.map((mk, i) => {
     const r = rects[i]!;
-    const [nx, ny] = mk.classList.contains('mv-home') ? pushOf(mk) : [0, 0];
+    const [nx, ny] = pushOf(mk);
     return { left: r.left - nx, top: r.top - ny, right: r.right - nx, bottom: r.bottom - ny };
+  });
+  // a marker drawn bigger (the chosen stop's scale(1.12)) draws its rings and shadow bigger (ERRATA 80 d)
+  const scaleOf = (mk: HTMLElement, i: number) => { const el = iconEl(mk); return el && el.offsetWidth ? rects[i]!.width / el.offsetWidth : 1; };
+  const shadowOf = (mk: HTMLElement) => { const el = iconEl(mk); try { return el ? getComputedStyle(el).boxShadow : 'none'; } catch { return 'none'; } };
+  const isHome = (mk: HTMLElement) => mk.classList.contains('mv-home');
+  // ERRATA 80 d: two stops never touch — what they draw as rings stays 4 px apart (each moves half, inside the map); the
+  // route keeps their true places, a short tether joins a stop moved far
+  const stopIdx = mks.map((mk, i) => (mk.classList.contains('mv-job') && icons[i] ? i : -1)).filter((i) => i >= 0);
+  const spread = spreadStops(stopIdx.map((i) => drawnBox(icons[i]!, shadowOf(mks[i]), scaleOf(mks[i], i), true)), { map: plain(map) });
+  stopIdx.forEach((i, k) => {
+    const [dx, dy] = spread[k];
+    setPush(mks[i], dx, dy, 'var(--c)');
+    const b = icons[i]!;
+    icons[i] = { left: b.left + dx, right: b.right + dx, top: b.top + dy, bottom: b.bottom + dy };
   });
   // what each icon really draws: its rings and its shadow (ERRATA 74: the moved stop's rings lay over the start's badge)
   const drawn: (Box | null)[] = mks.map((mk, i) => {
-    const el = iconEl(mk), own = icons[i];
-    if (!el || !own) return null;
-    try { return drawnBox(own, getComputedStyle(el).boxShadow); } catch { return own; }
+    const own = icons[i];
+    if (!iconEl(mk) || !own) return null;
+    try { return drawnBox(own, shadowOf(mk), scaleOf(mk, i)); } catch { return own; }
   });
   // a start never sits on a stop: its badge moves off the stops it covers until what both DRAW is clear by 4 px (the stop
   // keeps its true place on its route)
@@ -162,8 +176,9 @@ function arrangeLabels(box: HTMLElement | null, s?: State | null) {
     const stops = drawn.filter((b, k) => k !== i && !!b && !mks[k].classList.contains('mv-home')) as Box[];
     // and its own badge stays inside the map
     const [dx, dy] = nudgeOff(own, stops, { map: plain(map), core: icons[i] ?? own });
-    mk.dataset.nx = String(dx); mk.dataset.ny = String(dy);
-    mk.style.transform = dx || dy ? `translate(${dx}px, ${dy}px)` : '';
+    // ERRATA 80 c: the route visibly starts at the DRAWN badge — a short tether, in the colour of the line leaving it, joins
+    // the badge to its true place (where the line starts, under the stop)
+    setPush(mk, dx, dy, lineColorAt(s, mk) ?? 'var(--ink-2)');
     if (!dx && !dy) return;
     const b = icons[i]!;
     icons[i] = { left: b.left + dx, right: b.right + dx, top: b.top + dy, bottom: b.bottom + dy };
@@ -178,6 +193,10 @@ function arrangeLabels(box: HTMLElement | null, s?: State | null) {
       }
     } catch { /* a map going away */ }
   }
+  // ERRATA 80 a: the map's own controls (+ / −, the credit) are no-go boxes for the words
+  const noGo = [...box.querySelectorAll<HTMLElement>('.leaflet-control')].map((c) => c.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0).map(plain);
+  // a small map never puts a stop's name on a route line (ERRATA 80 c); the big map may, rather than none
+  const strict = !box.classList.contains('mv-full');
   const placed: Box[] = [];
   mks.forEach((mk, i) => {
     const label = mk.querySelector<HTMLElement>(':scope > .mv-label');
@@ -185,12 +204,45 @@ function arrangeLabels(box: HTMLElement | null, s?: State | null) {
     if (!label || !own) return;
     const others = [...(icons.filter((b, k) => k !== i && !!b) as Box[]), ...placed];
     const size = { w: label.offsetWidth, h: label.offsetHeight };
-    const side = placeLabel(own, size, map, others, mk.classList.contains('mv-home') ? 'home' : 'stop', segs);
+    const side = placeLabel(own, size, map, others, isHome(mk) ? 'home' : 'stop', segs, { noGo, strict });
     label.dataset.side = side ?? 'none';
     if (side) placed.push(labelBox(own, size, side));
   });
 }
-
+/** a marker moved off its true place by (dx, dy) px: kept on the element (the next run takes it off what it measures),
+    drawn with a transform, and joined to its true place by a tether when it went more than a few pixels (ERRATA 80 c) */
+export function setPush(mk: HTMLElement, dx: number, dy: number, color: string): void {
+  mk.dataset.nx = String(dx); mk.dataset.ny = String(dy);
+  mk.style.transform = dx || dy ? `translate(${dx}px, ${dy}px)` : '';
+  let tether = mk.querySelector<HTMLElement>(':scope > .mv-tether');
+  const far = Math.hypot(dx, dy);
+  if (far < 6) { tether?.remove(); return; }
+  if (!tether) { tether = document.createElement('span'); tether.className = 'mv-tether'; tether.setAttribute('aria-hidden', 'true'); mk.prepend(tether); }
+  tether.style.width = `${far.toFixed(1)}px`;
+  tether.style.transform = `rotate(${Math.atan2(-dy, -dx)}rad)`;
+  tether.style.setProperty('--tc', color);
+}
+/** the colour of the route line that starts (or ends) where this marker really is, else null */
+function lineColorAt(s: State | null | undefined, mk: HTMLElement): string | null {
+  if (!s) return null;
+  try {
+    const id = mk.dataset.mk;
+    const d = id ? [...s.markers.entries()].find(([k]) => k === id)?.[1] : null;
+    if (!d) return null;
+    const at = s.map.latLngToContainerPoint(d.mk.getLatLng());
+    let best: { c: string; d: number } | null = null;
+    for (const l of s.lines) {
+      const pts = l.stroke.getLatLngs() as Leaflet.LatLng[];
+      for (const ll of [pts[0], pts[pts.length - 1]]) {
+        if (!ll) continue;
+        const p = s.map.latLngToContainerPoint(ll);
+        const dd = Math.hypot(p.x - at.x, p.y - at.y);
+        if (dd < 3 && (!best || dd < best.d)) best = { c: safeColor(l.line.color, '#5D6B78'), d: dd };
+      }
+    }
+    return best?.c ?? null;
+  } catch { return null; }
+}
 export function MapView(p: MapViewProps) {
   const box = useRef<HTMLDivElement>(null);
   const st = useRef<State | null>(null);

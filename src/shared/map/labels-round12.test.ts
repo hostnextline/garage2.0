@@ -68,7 +68,8 @@ describe('ERRATA 74: what the markers DRAW, and the start\'s name off the route'
     const css = read('shared/map/mapview.css');
     for (const s of ['right-up', 'right-down', 'left-up', 'left-down']) expect(css).toMatch(new RegExp(`\\.mv-label\\[data-side='${s}'\\]`));
     const mv = read('shared/map/MapView.tsx');
-    expect(mv).toMatch(/drawnBox\(own, getComputedStyle\(el\)\.boxShadow\)/);
+    // round 13: the shadow read once (`shadowOf`) and the marker's scale counted (ERRATA 80 d)
+    expect(mv).toMatch(/drawnBox\(own, shadowOf\(mk\), scaleOf\(mk, i\)\)/);
   });
   it('a small map takes whole zoom levels (no scaled tile, no hair between two tiles); the big map keeps half levels', () => {
     expect(read('shared/map/MapView.tsx')).toMatch(/zoomSnap: full \? 0\.5 : 1/);
