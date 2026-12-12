@@ -21,7 +21,8 @@ import { navigate } from '../../../platform/router';
 import { me } from '../../../data/auth';
 import { settings } from '../../../data/select';
 import { museState } from '../../../services/bubbles';
-import { Button, ask as askUi, toast } from '../../../ui';
+import { wide } from '../../../platform/media';
+import { Button, Sheet, ask as askUi, toast } from '../../../ui';
 import type { SendGuard, SlotApi } from '../../customers/ConversationSheet';
 import type { Card } from '../cardTypes';
 import { MuseCard } from '../cards/MuseCard';
@@ -52,15 +53,20 @@ export function stillThere(f: Flag, words: string): boolean {
 /** a flag in the person's words */
 export const flagWords = (f: Flag): string => t(`museChat.flag.${f.flag}`, { words: f.words });
 
-export function ReplyStrip(p: { target: ChatTarget; api: SlotApi }) {
+/** `inWindow`: the strip of the SMALL conversation window (« Texto entrant »): on a phone its booking or places card opens
+    full height in a sheet from one button, instead of a long card squeezed inside the window (ERRATA 59) */
+export function ReplyStrip(p: { target: ChatTarget; api: SlotApi; inWindow?: boolean }) {
   if (museState() !== 'on') return null;
-  return <Strip key={p.target.customerId ?? p.target.phone ?? ''} target={p.target} api={p.api} />;
+  return <Strip key={p.target.customerId ?? p.target.phone ?? ''} target={p.target} api={p.api} inWindow={!!p.inWindow} />;
 }
 
-function Strip(p: { target: ChatTarget; api: SlotApi }) {
+function Strip(p: { target: ChatTarget; api: SlotApi; inWindow: boolean }) {
   const { target } = p;
   const [view, setView] = useState<View>({ kind: 'idle' });
   const [card, setCard] = useState<Card | null>(null);
+  const [cardOpen, setCardOpen] = useState(false);
+  // a phone's small window: the tall cards (a booking, the places) open full height (ERRATA 59)
+  const sheetCard = p.inWindow && !wide.value && !!card && (card.type === 'booking' || card.type === 'moments');
   const [pilot, setPilot] = useState(false);
   /** the draft whose words are in the box (or were): its id makes the op of the send */
   const draft = useRef<{ id: string; words: string; flags: Flag[]; warned: boolean } | null>(null);
@@ -235,12 +241,22 @@ function Strip(p: { target: ChatTarget; api: SlotApi }) {
           <div class="muse-reply-actions">
             <Button size="sm" variant="ghost" icon={<RotateCcw size={16} />} onClick={() => void draftNow({ again: true })} data-testid="muse-reply-again">{t('museChat.again')}</Button>
             <Button size="sm" variant="ghost" icon={<X size={16} />} onClick={ignore} data-testid="muse-reply-ignore">{t('museChat.ignore')}</Button>
-            {card && <Button size="sm" variant="ghost" onClick={() => cardBox.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' })} data-testid="muse-reply-see-card">{t('museChat.seeCard')}</Button>}
+            {card && !sheetCard && <Button size="sm" variant="ghost" onClick={() => cardBox.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' })} data-testid="muse-reply-see-card">{t('museChat.seeCard')}</Button>}
           </div>
         </>
       )}
       {view.kind === 'stop' && !card && <p class="small muted muse-reply-line" data-testid="muse-reply-stop">{t('museChat.stopInfo')}</p>}
-      {card && <div class="muse-reply-card" ref={cardBox}><MuseCard card={card} onWho={(id) => void draftNow({ pick: id })} onCard={onCard} /></div>}
+      {card && !sheetCard && <div class="muse-reply-card" ref={cardBox}><MuseCard card={card} onWho={(id) => void draftNow({ pick: id })} onCard={onCard} /></div>}
+      {card && sheetCard && (
+        <div class="muse-reply-actions">
+          <Button size="sm" onClick={() => setCardOpen(true)} data-testid="muse-reply-open-card">{t(card.type === 'moments' ? 'museChat.openPlaces' : 'museChat.openCard')}</Button>
+        </div>
+      )}
+      {card && sheetCard && (
+        <Sheet open={cardOpen} onClose={() => setCardOpen(false)} title={t('museChat.cardTitle')} data-testid="muse-reply-card-sheet">
+          <MuseCard card={card} onWho={(id) => void draftNow({ pick: id })} onCard={onCard} />
+        </Sheet>
+      )}
     </div>
   );
 }

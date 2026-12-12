@@ -4,7 +4,7 @@
    did not answer); only a conversation never read, or texts switched off, has no box. The pretend text of « Essayer »
    has none either. ✨ Muse's strip (Part 31, contract §21.1) sits under the messages while the box is there: its words go
    INTO the box, and this window's own « Envoyer » sends them (its guard first, then `onSent`). */
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { Minus, X, Send, UserRound, CalendarPlus } from 'lucide-preact';
 import { t, lang } from '../../lib/i18n';
 import { stamp } from '../../lib/dates';
@@ -67,6 +67,15 @@ export function ChatWindow(p: { chat: Chat; texts: IncomingText[]; who: string |
   useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [shown.length, last?.id, last?.files?.length]);
 
   const write = (v: string) => { setText(v); setDraft(phone, v); };
+  // the box grows with the words (Muse's draft too), whole lines, 6 at most (conversation.css): a browser without
+  // `field-sizing` (Safari on an iPhone) is sized here from the words' own height (ERRATA 59: a draft cut to one line)
+  const input = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const el = input.current;
+    if (!el || (typeof CSS !== 'undefined' && CSS.supports?.('field-sizing', 'content'))) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
+  }, [text]);
   // ✨ Muse's hooks around this window's own send (contract §21.1)
   const guard = useRef<SendGuard | null>(null);
   const sentTo = useRef<((words: string, status: string) => void) | null>(null);
@@ -113,12 +122,12 @@ export function ChatWindow(p: { chat: Chat; texts: IncomingText[]; who: string |
         ))}
         {state !== 'ok' && <p class="small muted conv-win-note" data-testid="text-window-note">{t(`conversation.bubble.${state === 'off' ? 'off' : 'error'}`)}</p>}
         {pretend && <p class="small muted conv-win-note" data-testid="text-window-pretend">{t('conversation.bubble.pretend')}</p>}
-        {canReply && msgs != null && <ReplyStrip target={{ customerId: null, phone }} api={slot} />}
+        {canReply && msgs != null && <ReplyStrip target={{ customerId: null, phone }} api={slot} inWindow />}
         <div ref={end} />
       </div>
       {canReply && (
         <footer class="conv-win-foot">
-          <textarea class="textarea conv-win-input" rows={1} maxLength={1000} value={text} placeholder={t('conversation.placeholder')} aria-label={t('conversation.placeholder')}
+          <textarea ref={input} class="textarea conv-win-input" rows={1} maxLength={1000} value={text} placeholder={t('conversation.placeholder')} aria-label={t('conversation.placeholder')}
             onInput={(e) => write((e.currentTarget as HTMLTextAreaElement).value)}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && wide.value) { e.preventDefault(); void send(); } }} data-testid="text-window-input" />
           <IconButton icon={<Send />} label={t('conversation.send')} onClick={send} disabled={!text.trim() || busy} class="conv-win-send" data-testid="text-window-send" />
