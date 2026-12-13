@@ -876,6 +876,9 @@ step('19. ERRATA 90 (verify14 W14n): « Modifier » of a blocked card → the bo
     await card.getByTestId('muse-card-modify').click();
     const line = page.getByTestId('book-coming');
     await line.waitFor({ timeout: 20000 });
+    // ERRATA 107 follow-up (fix18b suites, panel-phone-dark read '' once in 4 full runs): wait for the line's words to be
+    // drawn (a redraw of the bottom bar can replace the node between waitFor and the read), then read them as before
+    await page.waitForFunction(() => (document.querySelector('[data-testid="book-coming"]')?.innerText || '').trim().length > 0, null, { timeout: 10000 });
     // the screen's typography (no-break spaces, word joiners around « – ») read as plain words
     assert.match(flat((await line.innerText()).replace(/[\u00a0\u202f]/g, ' ').replace(/\u2060/g, '')), /^Marc a déjà un rendez-vous ven\. \d{1,2} [^,]+, 8 h – 12 h\.$/);
     // long enough for anything that opens by itself over the screen (a window coming back, the calendar's big map under
