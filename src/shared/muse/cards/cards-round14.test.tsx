@@ -132,9 +132,14 @@ describe('ERRATA 86: a booking card never shows both « Réserver » and « Rés
     await tick();
     expect(api.confirmCard).toHaveBeenCalledWith(ID, { choice: 'force' });
   });
-  it('not offered and no « quand même » (a conversation’s card, a mechanic): the sentence and « Réserver » only', async () => {
+  // ERRATA 93 (round 15) replaces round 14's « the sentence and « Réserver » alone »: that « Réserver » could only be refused
+  it('not offered and no « quand même » (a conversation’s card, a mechanic): the sentence and « Modifier · Annuler » only — never a « Réserver » that can only be refused (ERRATA 93)', async () => {
     await show(booking({ kind: 'chat_booking', offered: false, offered_why: 'far' }));
-    expect(buttons()).toEqual(['Réserver', 'Modifier', 'Annuler']);
+    expect(buttons()).toEqual(['Modifier', 'Annuler']);
+    expect(q('muse-booking-book')).toBeNull();
+    // it cannot book from the card: no promise of a text, no « En attente de ta confirmation » (as a blocked card)
+    expect(q('muse-booking-text')).toBeNull();
+    expect(q('muse-card-state')?.textContent ?? '').toBe('');
     expect(NB(q('muse-booking-gone')!.textContent!)).toBe('Ce moment n’est plus offert : il ajoute trop de route à cette journée.');
   });
   it('a card that ended or cannot book says nothing of the moment', async () => {

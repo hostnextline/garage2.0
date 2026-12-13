@@ -47,15 +47,19 @@ export function BookingCardView(p: { flow: CardFlow }) {
     { name: first, when: appointmentWhen(appt, l), car: appt.car ? carWords(appt.car) : '' })), l) : '';
   const stateWords = f.phase === 'cancelled' && c.ended === 'booked' && appt?.after ? t('museCards.state.bookedAfter', { when: appointmentWhen(appt, l) })
     : f.phase === 'refused' && c.refused?.code === 'has_job' && appt ? t('museCards.state.refused', { why: apptWords }) : undefined;
-  // « {prénom} recevra le texto de confirmation » only while the card can still book (ERRATA 81: never on a card that
-  // ended, nor one that cannot book)
-  const promise = (live || f.phase === 'running' || f.phase === 'pending') && !blocked;
   // ERRATA 86: ONE booking button, never « Réserver » beside « Réserver quand même ». The moment still offered:
   // « Réserver »; not offered: one sentence that says why, then « Réserver quand même » when the person may force it
-  // (owner, office: the server offers it), else « Réserver » (a conversation's card never forces: the server says why)
+  // (owner, office: the server offers it), else no booking button at all — ERRATA 93: a « Réserver » that can only be
+  // refused is never shown (the mechanic, a conversation's card): the sentence and « Modifier · Annuler »
   const force = c.choices.some((x) => x.choice === 'force') && c.offered !== true;
   const gone = c.offered === false && live && !blocked;
   const goneWhy = c.offered_why && ['full', 'far', 'kind'].includes(c.offered_why) ? c.offered_why : 'other';
+  // ERRATA 93: not offered and no « quand même »: the card cannot book from here (as a blocked one: no promise, no « En
+  // attente de ta confirmation »)
+  const stuck = gone && !force;
+  // « {prénom} recevra le texto de confirmation » only while the card can still book (ERRATA 81: never on a card that
+  // ended, nor one that cannot book)
+  const promise = (live || f.phase === 'running' || f.phase === 'pending') && !blocked && !stuck;
 
   const fields = (): CardFields | undefined => {
     if (!nc) return undefined;
@@ -156,14 +160,14 @@ export function BookingCardView(p: { flow: CardFlow }) {
       )}
       {/* why the moment is no longer offered, right above its one booking button (ERRATA 86) */}
       {gone && <div data-testid="muse-booking-gone"><Banner kind="warn">{t('museCards.booking.notOffered', { why: t(`museCards.booking.notOfferedWhy.${goneWhy}`) })}</Banner></div>}
-      <StateLine phase={f.phase} card={c} local={f.local} words={blocked && live ? null : stateWords} />
+      <StateLine phase={f.phase} card={c} local={f.local} words={(blocked || stuck) && live ? null : stateWords} />
       {f.sms && <SmsLine shown={f.sms} kind="booking" />}
       {tell && <p class="small muted" style={{ margin: 0 }}>{f.tellWords}</p>}
       {live && (
         <Actions>
           {!blocked && (force
             ? <Button variant="primary" disabled={!!missing} onClick={() => book('force')} data-testid="muse-card-choice-force">{t(choiceKey(c.kind, { choice: 'force' }))}</Button>
-            : <Button variant="primary" disabled={!!missing} onClick={() => book()} data-testid="muse-booking-book">{t('museCards.book')}</Button>)}
+            : !gone && <Button variant="primary" disabled={!!missing} onClick={() => book()} data-testid="muse-booking-book">{t('museCards.book')}</Button>)}
           <Button variant="ghost" onClick={modify} data-testid="muse-card-modify">{t('museCards.modify')}</Button>
           <Button variant="ghost" onClick={() => f.cancel()} data-testid="muse-card-cancel">{t('museCards.cancel')}</Button>
         </Actions>

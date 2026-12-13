@@ -863,3 +863,42 @@ test('ERRATA 86: « Plages d’arrivée » on — « jeudi après-midi » (block
     await rpc(owner.jwt, 'windows_switch', { p_op: randomUUID(), p_on: false });
   }
 });
+
+/* ———————————— ERRATA 93 (round 15): a « matin » ask resolves only to a morning window ————————————
+   verify14 W14o: « vendredi matin » with the vehicles working from 12 h became « 11 h – 15 h », offered. A half-day's
+   window starts in the block's hours, at least half of it lies in them, and the planner's arrival in it is before the
+   block's end; none → the morning is not offered (its own hours shown, why `full`). */
+test('ERRATA 93: « Plages d’arrivée » on — « vendredi matin » with the vehicles working from 12 h → not offered (8 h – 12 h shown, `full`), never « 11 h – 15 h »; from 10 h → a morning window, offered; the owner may force, the mechanic gets no force', async () => {
+  const thu = await nextDow(4);
+  const fri = (await q(`select ($1::date + 1)::text d`, [thu]))[0].d;
+  const trucks = (await q(`select id from public.trucks where active and deleted_at is null`)).map((r) => r.id);
+  const cardFor = async (c, jwt) => {
+    await clearLog();
+    await queue({ tools: [{ name: 'propose_booking', arguments: { customer_id: c.id, services: [{ service_id: service, qty: 1 }], moment: { day: fri, block: 'am' } } }] }, { text: 'Voici la carte.' });
+    const a = await ask(`réserve ${c.first} vendredi matin`, jwt);
+    assert.equal(a.cards?.length, 1, JSON.stringify(await toolAnswers()).slice(0, 600));
+    return a.cards[0];
+  };
+  const hours = (from) => Promise.all(trucks.map((t) => q(`insert into public.truck_days (truck_id, day, ranges) values ($1, $2, $3::jsonb) on conflict (truck_id, day) do update set ranges = excluded.ranges`, [t, fri, JSON.stringify([[from, 1200]])])));
+  await rpc(owner.jwt, 'windows_switch', { p_op: randomUUID(), p_on: true });
+  try {
+    await hours(720);
+    const c = await custWithCar('Mia', 'Matin');
+    const card = await cardFor(c, owner.jwt);
+    assert.deepEqual([card.moment.block, card.moment.win_start, card.moment.win_end], ['day', 480, 720], `never « 11 h – 15 h » for a morning: ${JSON.stringify(card.moment)}`);
+    assert.equal(card.offered, false);
+    assert.equal(card.offered_why, 'full');
+    assert.deepEqual(card.choices.map((x) => x.choice), ['force'], 'the owner: « Réserver quand même » only');
+    const m = await cardFor(await custWithCar('Mel', 'Matin'), meca.jwt);
+    assert.equal(m.offered, false);
+    assert.deepEqual(m.choices, [], 'the mechanic cannot force');
+    // from 10 h: the morning has a window that is a morning (it starts before 12 h, half of it at least before 12 h), offered
+    await hours(600);
+    const ok = await cardFor(await custWithCar('Max', 'Matin'), owner.jwt);
+    assert.equal(ok.offered, true, JSON.stringify(ok.moment));
+    assert.ok(ok.moment.win_start < 720 && ok.moment.win_start + ok.moment.win_end <= 1440, `a morning window: ${JSON.stringify(ok.moment)}`);
+  } finally {
+    await q(`delete from public.truck_days where day = $1 and truck_id = any($2)`, [fri, trucks]);
+    await rpc(owner.jwt, 'windows_switch', { p_op: randomUUID(), p_on: false });
+  }
+});

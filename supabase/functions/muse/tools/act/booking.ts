@@ -124,6 +124,15 @@ export function halfDay(m: Pick<Moment, 'block' | 'win_start' | 'flex'>, booking
   const b = blocksOf(booking).find((x) => x.key === m.block);
   return b ? { start: b.start, end: b.end } : null;
 }
+/** ERRATA 93 (round 15): a window that answers a half-day ask (« vendredi matin »): it starts in the block's hours, at least
+    half of it lies in them, and the planner's arrival in it (when known) is before the block's end — a morning is never
+    « 11 h – 15 h », nor a window the vehicles can only reach in the afternoon (the morning is then not offered) */
+export function inHalfDay(x: { win_start?: number | null; win_end?: number | null; eta?: number | null }, half: { start: number; end: number }): boolean {
+  const ws = x.win_start;
+  if (ws == null || ws < half.start || ws >= half.end) return false;
+  if ((ws + (x.win_end ?? ws)) / 2 > half.end) return false;
+  return x.eta == null || x.eta < half.end;
+}
 /** the planner's moment for the one chosen: still offered (the same day, block or window, vehicle kind; a flexible one:
     anything that day; a half-day in window mode: its first window, ERRATA 86), what it adds, the map's ask; not offered:
     why (`why`) */
@@ -140,13 +149,14 @@ export async function momentNow(me: Caller, a: BookingArgs, lang: Lang): Promise
   const ask: Ask = { point, duration: a.duration, need: a.need, kind: a.need ? null : a.kind, from: m.day, days: 1, day: m.day, exclude: null };
   const rows = await plannerRows(me, ask);
   const now = await momentsOf(me, ask, rows, 60, lang);
-  const inHalf = (x: { day: string; block: string | null; win_start?: number | null }) => !!half && x.day === m.day && x.block === 'day' && x.win_start != null && x.win_start >= half.start && x.win_start < half.end;
+  const inHalf = (x: { day: string; block: string | null; win_start?: number | null; win_end?: number | null }, eta: number | null | undefined) =>
+    !!half && x.day === m.day && x.block === 'day' && inHalfDay({ win_start: x.win_start, win_end: x.win_end, eta }, half);
   const found = m.flex ? now.find((x) => x.day === m.day) ?? null
-    : half ? now.find((x) => inHalf(x) && (!m.kind || x.kind === m.kind)) ?? null
+    : half ? now.find((x) => inHalf(x, x.ask?.eta) && (!m.kind || x.kind === m.kind)) ?? null
     : stillOffered({ ...m, kind: m.kind }, now);
   if (found) return { offered: true, moment: { ...found, n: 0, flex: m.flex, ...(m.flex ? { win_start: null, win_end: null } : {}) }, why: null };
   // why not: the planner's rows of that very moment — none (full, or no vehicle working then), all far, or another vehicle
-  const same = rows.filter((r) => (m.flex ? r.day === m.day : half ? inHalf(r) : r.day === m.day && r.block === m.block && (r.win_start ?? null) === (m.win_start ?? null)));
+  const same = rows.filter((r) => (m.flex ? r.day === m.day : half ? inHalf(r, r.eta) : r.day === m.day && r.block === m.block && (r.win_start ?? null) === (m.win_start ?? null)));
   const why: NotOffered = !same.length ? 'full' : same.every(isFar) ? 'far' : 'kind';
   return { offered: false, moment: fallback, why };
 }
