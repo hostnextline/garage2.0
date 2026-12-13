@@ -114,8 +114,11 @@ describe('ERRATA 90: the screen that holds the conversation window', () => {
     expect(r('#/agenda?muse=abc')).toBeNull();
     expect(r('#/')).toBeNull();
   });
-  it('a phone draws the heads at the top right there; the window is hidden, not taken away (conversation.css)', () => {
+  it('a phone draws the heads at the top there — ERRATA 98: IN the top bar, left of ✨ (never on the « Revenir à Muse » banner, its ×, the title or the subtitle), the bar making their room; the window is hidden, not taken away (conversation.css)', () => {
     expect(css).toMatch(/\.conv-win\.is-held \{[^}]*visibility: hidden/);
-    expect(css).toMatch(/\.app:not\(\.app-wide\) \.conv-heads\.is-held \{[^}]*top: calc\(env\(safe-area-inset-top\) \+ 62px\); bottom: auto/);
+    expect(css).toMatch(/html:not\(\.muse-sheet\) \.app:not\(\.app-wide\) \.conv-heads\.is-held \{[^}]*top: calc\(env\(safe-area-inset-top\) \+ 4px\); bottom: auto; right: calc\(var\(--sp-4\) \+ 44px \+ 8px\)/);
+    expect(css).toMatch(/\.app:not\(\.app-wide\):has\(\.conv-heads\.is-held\) \.topbar-muse \{ margin-left: 50px; \}/);
+    // Muse's sheet over the screen keeps its own place for them
+    expect(css).toMatch(/html\.muse-sheet \.conv-heads \{[^}]*top: calc\(env\(safe-area-inset-top\) \+ 62px\)/);
   });
 });

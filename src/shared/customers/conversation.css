@@ -47,9 +47,20 @@ html.muse-sheet .conv-heads { top: calc(env(safe-area-inset-top) + 62px); bottom
 /* no peek over the sheet: it covered the question and Muse's answer for 2 minutes (review-app F8); the head says it */
 html.muse-sheet .conv-peek { display: none; }
 /* ERRATA 90: the booking screen of a Muse card (« Modifier ») — the window folds (kept, hidden: it comes back as it was);
-   a phone's heads wait at the top right, clear of the screen's bottom bar (« Marc a déjà un rendez-vous … », « Réserver ») */
+   a phone's heads wait at the top, clear of the screen's bottom bar (« Marc a déjà un rendez-vous … », « Réserver »).
+   ERRATA 98: IN the top bar, left of ✨, at the bar's size (44 px) — never on the « Revenir à Muse » banner, its ×, nor
+   the screen's title and subtitle (at 62 px they sat on the banner's × and touched « L'app »); the bar makes their room
+   (its sync state and its title move left: the title ends in « … » before a head covers it). Muse's sheet over the
+   screen (html.muse-sheet) keeps its own place for them. */
 .conv-win.is-held { visibility: hidden; pointer-events: none; }
-.app:not(.app-wide) .conv-heads.is-held { top: calc(env(safe-area-inset-top) + 62px); bottom: auto; right: max(12px, env(safe-area-inset-right)); }
+html:not(.muse-sheet) .app:not(.app-wide) .conv-heads.is-held { top: calc(env(safe-area-inset-top) + 4px); bottom: auto; right: calc(var(--sp-4) + 44px + 8px); gap: 6px; }
+html:not(.muse-sheet) .app:not(.app-wide) .conv-heads.is-held .conv-head-btn { width: 44px; height: 44px; box-shadow: 0 0 0 2px color-mix(in srgb, var(--chrome, #c4c8cd) 55%, transparent), 0 6px 16px -8px rgba(0,0,0,0.45); }
+html:not(.muse-sheet) .app:not(.app-wide) .conv-heads.is-held .conv-head-btn .avatar { width: 38px; height: 38px; font-size: 14px; }
+html:not(.muse-sheet) .app:not(.app-wide) .conv-heads.is-held .conv-head-count { top: -3px; right: -6px; }
+html:not(.muse-sheet) .app:not(.app-wide):has(.conv-heads.is-held) .topbar-muse { margin-left: 50px; }
+html:not(.muse-sheet) .app:not(.app-wide):has(.conv-heads.is-held .conv-head-btn:nth-child(2)) .topbar-muse { margin-left: 100px; }
+html:not(.muse-sheet) .app:not(.app-wide):has(.conv-heads.is-held .conv-head-btn:nth-child(3)) .topbar-muse { margin-left: 150px; }
+html:not(.muse-sheet) .app:not(.app-wide):has(.conv-heads.is-held .conv-head-btn:nth-child(4)) .topbar-muse { margin-left: 200px; }
 .conv-win-head { display: flex; align-items: center; gap: 2px; padding: 4px 4px 4px 14px; border-bottom: 1px solid var(--line); }
 .conv-win-who { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .conv-win-body { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: var(--sp-2); overscroll-behavior: contain; }
