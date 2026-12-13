@@ -216,6 +216,16 @@ describe('the cards waiting for the person (the red « 1 »)', () => {
       cards: [proposal(ID), proposal('id2', { status: 'done' }), proposal('id3', { expires_at: '2000-01-01T00:00:00Z' }), { type: 'day_map', day: '2026-12-10' } as Card] });
     expect(waitingCards([t])).toBe(1);
   });
+  it('ERRATA 95, 93: a booking card that cannot book from the card (a coming appointment blocks it; not offered and no « quand même ») is not counted — it waits for « Modifier » or « Annuler »', () => {
+    const book = (o: Record<string, unknown>) => ({ ...(proposal(`b-${Math.random()}`) as object), type: 'booking', kind: 'booking', offered: true, choices: [], appointment: null, ...o }) as unknown as Card;
+    const at = (cards: Card[]) => turnOf({ qid: 'q', question: 'x', photos: 0, answer: '', finish: 'stop', error: null, at: new Date().toISOString(), cards });
+    const APPT = { day: '2026-12-18', from: 480, to: 720, after: false, blocks: true, car: null };
+    expect(waitingCards([at([book({})])])).toBe(1);
+    expect(waitingCards([at([book({ appointment: APPT })])])).toBe(0);
+    expect(waitingCards([at([book({ appointment: { ...APPT, blocks: false, car: { year: 2021, make: 'Kia', model: 'Soul' } } })])])).toBe(1);
+    expect(waitingCards([at([book({ offered: false, choices: [] })])])).toBe(0);
+    expect(waitingCards([at([book({ offered: false, choices: [{ choice: 'force' }] })])])).toBe(1);
+  });
   it('a card changed on the screen stays in place; its follow-up goes below it', () => {
     turns.value = [turnOf({ qid: 'q', question: 'x', photos: 0, answer: '', finish: 'stop', error: null, at: new Date().toISOString(), cards: [proposal(ID)] })];
     cardChanged(proposal(ID, { status: 'done' }));

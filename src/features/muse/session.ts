@@ -77,6 +77,9 @@ export function waitingCards(list: Turn[], now = Date.now()): number {
     // a booking card already booked after it is not waiting (ERRATA 84 a)
     const c = asSeen(c0);
     if (!('status' in c) || !('expires_at' in c)) continue;
+    // a booking card that cannot book from the card waits for « Modifier » or « Annuler », not for a confirmation: a coming
+    // appointment blocks it (ERRATA 95), or its moment is no longer offered and the person cannot force it (ERRATA 93)
+    if (c.type === 'booking' && ((c.appointment?.blocks && !c.appointment.after) || (c.offered === false && !c.choices.some((x) => x.choice === 'force')))) continue;
     if ((c.status === 'proposed' || c.status === 'draft') && Date.parse(c.expires_at) > now) n++;
   }
   return n;

@@ -45,7 +45,7 @@ export function BookStep(p: { b: Booking; onClick: () => Promise<void> }) {
     <div class="stack book-step-coming">
       {coming.blocks
         ? <div data-testid="book-coming" data-blocks="true"><Banner kind="warn">{words}</Banner></div>
-        : <p class="small muted" style={{ margin: 0 }} data-testid="book-coming" data-blocks="false">{words}</p>}
+        : <p class="small muted book-coming-other" data-testid="book-coming" data-blocks="false">{words}</p>}
       {step}
     </div>
   );

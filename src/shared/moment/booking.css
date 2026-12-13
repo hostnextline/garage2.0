@@ -17,6 +17,10 @@
 .book-bar { position: sticky; z-index: 20; bottom: calc(84px + env(safe-area-inset-bottom)); margin: 0 calc(-1 * var(--sp-2)); padding: 6px; border-radius: 26px; }
 .book-bar .bigstep { min-height: 64px; padding-top: var(--sp-2); padding-bottom: var(--sp-2); }
 .book-bar .bigstep-ring { width: 46px; height: 46px; }
+/* ERRATA 85, 95: the grey line of another car's appointment above « Réserver » (an amber Banner keeps its own padding):
+   in the bar, the Banner's inner padding — never on the bar's top border nor at its edge */
+.book-coming-other { margin: 0; }
+.book-bar .book-coming-other { padding: var(--sp-2) var(--sp-4) 0; }
 /* a field that gets the focus scrolls above the « Réserver » bar and the menu bar */
 @media (max-width: 959px) { .book input, .book textarea, .book select, .book button { scroll-margin-bottom: 190px; } }
 .book-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex: none; box-shadow: 0 0 0 1px var(--glass-edge); }
