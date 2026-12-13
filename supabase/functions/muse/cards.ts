@@ -61,6 +61,8 @@ export interface ProposalBase {
       carte. » (a job made anywhere after it); `sibling` « Ce client vient d’être réservé par l’autre carte » (two cards of
       one answer, ERRATA 79); else null */
   ended?: Ended;
+  /** ISO time the card was made: an ended card's map is the day as it was then (ERRATA 102) */
+  made_at?: string;
 }
 /** why a card no longer waits, when a newer card or a booking ended it (ERRATA 72 d, 78, 79), or « Modifier » handed it to
     the app's booking screen (`continued`, ERRATA 97) */

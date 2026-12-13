@@ -130,7 +130,9 @@ export function BookingCardView(p: { flow: CardFlow }) {
         <b>{w.day}</b>{SEP}<span class="num">{w.hours}</span>{w.kind && <>{SEP}<span>{midLine(w.kind)}</span></>}{w.road && <>{SEP}<span class="muted" data-testid="muse-booking-road">{w.road}</span></>}
         {c.area && !picked && <> <span class="muted">({t('museCards.moments.near', { label: c.area.label })})</span></>}
       </p>
-      <CardMap ask={c.moment.ask} area={picked ? null : c.area} day={c.moment.day} name={name} address={addressShown} noAdds />
+      {/* ERRATA 102: a card that no longer waits draws the day as it was when it was made (its own stop as proposed) */}
+      <CardMap ask={c.moment.ask} area={picked ? null : c.area} day={c.moment.day} name={name} address={addressShown} noAdds
+        asOf={isEnded(f.phase) || f.phase === 'done' ? c.made_at ?? null : null} />
       {/* the other moments under their heading, never one that overlaps the chosen moment (ERRATA 70: « 9 h – 13 h » and
           « 10 h – 14 h » were offered beside a chosen « 8 h – 12 h », with no word of what they were) */}
       {live && others.length > 0 && (

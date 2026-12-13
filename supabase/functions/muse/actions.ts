@@ -219,7 +219,9 @@ export function baseOf(p: Proposal<any, any>): ProposalBase {
     // carte plus récente » (`replaced`), « Ce client vient d’être réservé par une autre carte » or, with the booking card's
     // appointment, « … a déjà été réservé (…) après cette carte » (`booked`), « … par l’autre carte » (`sibling`);
     // ERRATA 97: « Continué dans l'app » (`continued`: « Modifier » gave it to the booking screen), wherever it is drawn again
-    ended: status === 'cancelled' && ENDED.includes(p.error as Ended) ? p.error as Ended : null
+    ended: status === 'cancelled' && ENDED.includes(p.error as Ended) ? p.error as Ended : null,
+    // ERRATA 102: when the card was made (an ended card's map is the day as it was then)
+    made_at: p.created_at
   };
 }
 const ENDED: readonly Ended[] = ['replaced', 'booked', 'sibling', 'continued'];

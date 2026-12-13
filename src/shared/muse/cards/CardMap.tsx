@@ -14,9 +14,9 @@ import { useHover, useFinePointer, HOVER_MS } from '../../moment/hooks';
 import type { CardArea, CardAsk } from '../cardTypes';
 
 /** the server's ask, with the stop's name and address from the phone's copy (§8.3) */
-export function previewAsk(a: CardAsk, name: string, address: string, label?: string): PreviewAsk {
+export function previewAsk(a: CardAsk, name: string, address: string, label?: string, asOf?: string | null): PreviewAsk {
   return { day: a.day, block: a.block, truckId: a.truckId, lat: a.lat, lng: a.lng, name, address, when: a.when,
-    eta: a.eta ?? null, exact: !!a.exact, exclude: a.exclude ?? null, row: a.row ?? null, ...(label ? { label } : {}) };
+    eta: a.eta ?? null, exact: !!a.exact, exclude: a.exclude ?? null, row: a.row ?? null, ...(label ? { label } : {}), ...(asOf ? { asOf } : {}) };
 }
 
 /** may this person see a card's map, and is it only his truck's */
@@ -29,14 +29,16 @@ export function mapAccess(): 'none' | 'own' | 'all' {
 /** `label`: the stop's own words on the map (a move: the customer), else « Nouveau rendez-vous » */
 /** `noAdds`: the card says the planner's drive itself (a booking: « + 26 min de route »): the map does not say another
     figure that could disagree (ERRATA 57 a) */
-export function CardMap(p: { ask: CardAsk | null; area?: CardArea | null; day?: string | null; name?: string; label?: string; address?: string; height?: number; noAdds?: boolean }) {
+/** `asOf`: a card that no longer waits (ended, or « Fait »): the day as it was when the card was made — its own stop as it
+    was proposed, never the day re-planned with an appointment booked after it (ERRATA 102) */
+export function CardMap(p: { ask: CardAsk | null; area?: CardArea | null; day?: string | null; name?: string; label?: string; address?: string; height?: number; noAdds?: boolean; asOf?: string | null }) {
   const [full, setFull] = useState(false);
   const fine = useFinePointer();
   const hov = useHover<true>(HOVER_MS, fine && !!p.ask && !p.area);
   const access = mapAccess();
   if (!p.ask && !(p.area && p.day)) return null;
   if (access === 'none') return <p class="small muted" style={{ margin: 0 }} data-testid="muse-map-none">{t('museCards.map.noAccess')}</p>;
-  const ask = p.ask ? previewAsk(p.ask, p.name || '', p.address || '', p.label) : null;
+  const ask = p.ask ? previewAsk(p.ask, p.name || '', p.address || '', p.label, p.asOf) : null;
   const pin = p.area ? { label: t('museCards.map.area', { label: p.area.label }), lat: p.area.lat, lng: p.area.lng } : null;
   const day = p.ask?.day ?? p.day ?? null;
   return (

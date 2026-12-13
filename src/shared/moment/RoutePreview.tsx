@@ -34,7 +34,9 @@ export interface PreviewAsk extends Spot { when: string; exclude?: string | null
       route said (no number, no strip of stops), the exact move's own words (merge-main review M-1) */
   exact?: boolean;
   /** the stop's own words on the map and the strip (a Muse card moving Jean: « Jean T. »); default « Nouveau rendez-vous » */
-  label?: string }
+  label?: string;
+  /** the day as it was at that ISO time (an ended Muse card: the appointments made after it are not drawn, ERRATA 102) */
+  asOf?: string | null }
 /** a stop of the route the appointment joins, as the strip under the map says it */
 export interface StripStop { id: string; n: number | string; name: string; done: boolean; fresh: boolean }
 
@@ -54,14 +56,14 @@ function useRouteDay(a: PreviewAsk, when = false) {
   // « Déplacer » to that very minute: on its truck, its place in the route not said (the server decides it at the move)
   const exact = !!a.exact && a.eta != null;
   const placed = useMemo(() => {
-    const d = dayOf(a.day, a.exclude);
+    const d = dayOf(a.day, a.exclude, a.asOf);
     // the exact move: its place in the route only when the server said it (a Muse move card: move_preview's order, ERRATA
     // 60 — the moved stop on its route with its number); the app's own exact move keeps the pin without a number
     if (exact) return placeOn(d, saysOrder(a.row) ? a : { ...a, row: null });
     if (on) return placeOn(d, a);
     const p = placeNewStop(d, a);
     return { before: p.before, after: p.after, truckId: p.truckId, rank: null };
-  }, [on, exact, a.day, a.block, a.truckId, a.lat, a.lng, a.exclude, a.eta, rowSig(a)]);
+  }, [on, exact, a.day, a.block, a.truckId, a.lat, a.lng, a.exclude, a.asOf, a.eta, rowSig(a)]);
   const after = useMemo(() => assemble(placed.after, { nameOf: staffName }), [placed]);
   const before = useMemo(() => assemble(placed.before, { nameOf: staffName }), [placed]);
   const trA: TruckRoute | undefined = placed.truckId ? after.trucks.find((x) => x.id === placed.truckId) : undefined;
