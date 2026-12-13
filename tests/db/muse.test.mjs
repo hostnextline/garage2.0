@@ -957,6 +957,22 @@ test('ERRATA 105: the person\'s job writes and the online booking try their whol
   assert.deepEqual(await state(), s0, 'applied again: the same');
 }));
 
+test('ERRATA 106: the runbook\'s live check of the locks (ops/live/PARTIE31.md, 2 c), read as written, run on this copy: true, true, true, 13 with Part 31; a job_step that takes its row first says false', () => tx(async (h) => {
+  const rb = readFileSync(new URL('../../ops/live/PARTIE31.md', import.meta.url), 'utf8');
+  const s2 = rb.slice(rb.indexOf('## 2. '), rb.indexOf('## 3. '));
+  const blocks = [...s2.matchAll(/```sql\n([\s\S]*?)```/g)].map((m) => m[1]).filter((b) => b.includes('job_step_bloc_d_abord'));
+  assert.equal(blocks.length, 1, 'one check');
+  const sql = blocks[0].replace(/^\s+/gm, ' ');
+  assert.doesNotMatch(sql.replace(/'(?:[^']|'')*'/g, "''"), /\b(insert|update|delete|truncate|drop|alter|create|grant|revoke|do)\b\s/i, 'it only reads');
+  await h.as(null); await h.c.query('reset role');
+  const now = (await h.q(sql))[0];
+  assert.deepEqual([now.job_step_bloc_d_abord, now.job_customer_bloc_d_abord, now.machine_bloc_d_abord, Number(now.refaits_si_interblocage)], [true, true, true, 13]);
+  // a job_step that takes the appointment's row before the block (live before Part 31) is said false
+  const d = await h.val(`select pg_get_functiondef('public.job_step(uuid,uuid,text,jsonb)'::regprocedure)`);
+  await h.q(d.replace("if p_action in ('cancel', 'no_show', 'reopen') then perform public.job_locks(p_job, p_action); end if;", ''));
+  assert.equal((await h.q(sql))[0].job_step_bloc_d_abord, false);
+}));
+
 test('Part 31 bis (20261210000200_sans_hermes.sql): nothing of Hermes is left — its table, its keys, its brakes', () => tx(async (h) => {
   const sql = readFileSync(new URL('../../supabase/migrations/20261210000200_sans_hermes.sql', import.meta.url), 'utf8');
   assert.match(sql.split('\n')[0], /^-- Part 31 bis — Hermes is gone/);

@@ -60,7 +60,13 @@ fonctions de Supabase.
 jamais roulé d'elle-même) : verte ; noter son commit ; vérifier que `donnees/hermes_questions.json` y est (la dernière
 copie de Hermes, avec `questions_hermes` lignes).
 
-## 2. La migration 31 (inerte : `settings.muse.on` est faux)
+## 2. La migration 31 (Muse reste éteinte : `settings.muse.on` est faux)
+
+Même Muse éteinte, la migration change aussi trois fonctions de l'app d'aujourd'hui : `job_step` (« Annuler », « Client
+absent », « Remettre à l'agenda »), `job_customer` (« Changer de client ») et `job_items_machine` (une ligne de travail pour
+la machine à pneus) prennent maintenant le verrou du bloc avant celui du rendez-vous, et ces écritures, comme réserver,
+déplacer et la réservation en ligne, sont refaites par le serveur quand PostgreSQL les arrête dans un interblocage — un
+correctif : plus de « Le serveur a eu un problème » quand deux personnes touchent le même bloc au même moment.
 
 a. **L'ESSAI** : `ops/live/partie31/essai-partie31.sql` (remplacer `<C>` par C31 et `<SHA256>` par
    `shasum -a 256 supabase/migrations/20261210000100_muse.sql` au commit C31). Il vérifie que la Partie 29 est là et pas la
@@ -93,7 +99,18 @@ c. **CONTRÔLE** (lecture seule) : `avant.sql` de nouveau → `partie31_la` vrai
    `activity.via`, `activity.via_ref`, `jobs.via`, `ops_backup_runs.source`, `settings.muse` ; les nombres de CUTOVER 2c
    inchangés ; `select muse->>'on', muse->>'admin_staff', muse#>>'{chat,auto,mode}' from public.settings where id = 1` →
    `false`, vide, `off`. L'app d'aujourd'hui marche avec (elle ne lit ni n'écrit rien de neuf). La migration n'envoie aucun
-   `DROP`, `DELETE` ni `TRUNCATE` et peut être appliquée deux fois (`tests/db/muse.test.mjs`, « S120 »).
+   `DROP`, `DELETE` ni `TRUNCATE` et peut être appliquée deux fois (`tests/db/muse.test.mjs`, « S120 »). Et le correctif des
+   verrous, en lecture seule :
+   ```sql
+   select position('public.job_locks(p_job, p_action)' in s.t) between 1 and position('from public.jobs where id = p_job and deleted_at is null for update' in s.t) as job_step_bloc_d_abord,
+          position('public.job_locks(p_job, ''customer'')' in c.t) between 1 and position('public.muse_job_guard(' in c.t) as job_customer_bloc_d_abord,
+          position('perform public.lock_block(j.day, j.block)' in m.t) between 1 and position('update public.jobs set needs_machine' in m.t) as machine_bloc_d_abord,
+          (select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prosrc like '%v_tries_105%') as refaits_si_interblocage
+     from (select prosrc t from pg_proc where oid = 'public.job_step(uuid,uuid,text,jsonb)'::regprocedure) s,
+          (select prosrc t from pg_proc where oid = 'public.job_customer(uuid,uuid,uuid,uuid)'::regprocedure) c,
+          (select prosrc t from pg_proc where oid = 'public.job_items_machine()'::regprocedure) m;
+   ```
+   → `t`, `t`, `t`, `13` (avant la migration : `f`, `f`, `f`, `0`). Autre chose : on s'arrête et on le dit à Hassan.
 
 ## 3. Les secrets des fonctions
 
@@ -199,6 +216,7 @@ Réglages → Muse → « Muse pour l'équipe ». Il pose une question ; il vér
 1. L'app : Vercel → promouvoir le déploiement noté en 0.5 (ou un `git revert` sur `main` avec `[important]`).
 2. Les fonctions : `muse` reste inutilisée (Muse éteinte dans Réglages) ou revient à la fonction provisoire ; `backup`,
    `notify`, `ring` reviennent à leur commit d'avant (`5e23639e`, `0b15944d`, `837c89d8`) si l'une gêne.
-3. La migration 31 est additive : on la laisse (jamais de DROP). Muse éteinte (`settings.muse.on` faux), elle ne fait rien.
+3. La migration 31 est additive : on la laisse (jamais de DROP). Muse éteinte (`settings.muse.on` faux), il n'en reste
+   que le correctif des verrous (2, plus haut), qu'on garde.
 4. Le pilote : Réglages → « Pilote automatique » → Éteint, ou « Bloquer » le compte « Muse (auto) » dans Équipe.
 5. Après l'étape 9, Hermes ne revient pas (sa table est dans les sauvegardes d'avant) : c'est la volonté de Hassan.

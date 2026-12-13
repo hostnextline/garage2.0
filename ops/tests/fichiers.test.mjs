@@ -307,6 +307,21 @@ test('Part 31 (Muse) after Part 29 (Hassan, 2026-12-10): its own runbook from to
   assert.match(essai, /20261210000100_muse\.sql/);
   assert.match(essai, /set_config\('lock_timeout', '5s', true\)/);
   assert.ok(!/\b(drop|truncate|delete from)\b/i.test(essai.replace(/--.*$/gm, '')), 'the try sends no DROP, TRUNCATE or DELETE');
+  // ERRATA 106: Muse off, the migration is not « nothing »: one plain sentence says it also changes the locks of job_step,
+  // job_customer and job_items_machine (a fix, ERRATA 100) and makes a deadlock harmless (ERRATA 105), with one read-only
+  // live check of it in 2 c; never again « elle ne fait rien »
+  const s2 = rb.slice(rb.indexOf('## 2. '), rb.indexOf('## 3. '));
+  const said = s2.replace(/```[\s\S]*?```/g, ' ').split(/(?<=[.!?])\s+/).filter((x) => /job_step/.test(x) && /job_customer/.test(x) && /job_items_machine/.test(x));
+  assert.equal(said.length, 1, 'one sentence names the three functions');
+  assert.match(said[0], /Muse éteinte/);
+  assert.match(said[0], /verrou/);
+  assert.match(said[0], /correctif/);
+  assert.doesNotMatch(rb, /ne fait rien/, 'the migration is no longer said to do nothing');
+  assert.doesNotMatch(s2.split('\n')[0], /inerte/, 'nor « inerte » in its title');
+  const check = s2.slice(s2.indexOf('**CONTRÔLE**'));
+  assert.match(check, /job_step_bloc_d_abord/);
+  assert.match(check, /refaits_si_interblocage/);
+  assert.match(check, /→ `t`, `t`, `t`, `13`/);
   // CUTOVER.md's top note points to it, says hermes removed and muse added, and keeps the test URLs off live
   const cut = lire('ops/live/CUTOVER.md');
   assert.ok(cut.indexOf('ops/live/PARTIE31.md') >= 0 && cut.indexOf('ops/live/PARTIE31.md') < cut.indexOf('## 0. '), 'CUTOVER.md points to PARTIE31.md at its top');
