@@ -322,6 +322,9 @@ end $$;
 -- double — a walk-in (`p_today`: only today's), « Remettre comme avant » of a cancel (the job back), a job put in another
 -- customer's name: one of his appointments (booked, on the way, on site; today or later), the same car or none named on
 -- either side, not `p_except`. Said the way a booking card says it (muse_book_seen's fields); null = none.
+-- ERRATA 92 (round 15): one number, two files = one customer, as muse_book_seen reads it — the jobs of every file with his
+-- number (the same `phone_digits`) count too; « the same car » on another file (its own row of that car): the same make and
+-- model (and year, and VIN, when both have one).
 create or replace function public.muse_coming_job(p_customer uuid, p_vehicle uuid, p_except uuid, p_today boolean default false) returns jsonb
 language sql stable set search_path = public as $$
   select jsonb_build_object('job_id', x.id, 'day', x.day, 'block', x.block, 'win_start', x.win_start, 'win_end', x.win_end,
@@ -331,10 +334,20 @@ language sql stable set search_path = public as $$
            'to', case when x.win_start is not null and x.win_end is not null and not x.win_flex then x.win_end
                       else (select b.end_min from public.blocks_set() b where b.key = x.block) end)
     from public.jobs x
-   where x.customer_id = p_customer and x.deleted_at is null and x.status in ('booked', 'en_route', 'on_site')
+   where (x.customer_id = p_customer
+          or x.customer_id in (select c.id from public.customers c join public.customers me on me.id = p_customer
+                                where me.phone_digits is not null and c.phone_digits = me.phone_digits and c.deleted_at is null))
+     and x.deleted_at is null and x.status in ('booked', 'en_route', 'on_site')
      and x.id is distinct from p_except
      and (case when p_today then x.day = public.local_today() else x.day >= public.local_today() end)
-     and (p_vehicle is null or x.vehicle_id is null or x.vehicle_id = p_vehicle)
+     and (p_vehicle is null or x.vehicle_id is null or x.vehicle_id = p_vehicle
+          or (x.customer_id <> p_customer and exists (
+                select 1 from public.vehicles v join public.vehicles w on w.id = x.vehicle_id
+                 where v.id = p_vehicle and btrim(coalesce(v.make, '')) <> ''
+                   and lower(btrim(coalesce(w.make, ''))) = lower(btrim(coalesce(v.make, '')))
+                   and lower(btrim(coalesce(w.model, ''))) = lower(btrim(coalesce(v.model, '')))
+                   and (w.year is null or v.year is null or w.year = v.year)
+                   and (w.vin is null or v.vin is null or upper(w.vin) = upper(v.vin)))))
    order by x.day, x.created_at
    limit 1
 $$;
@@ -421,9 +434,11 @@ begin
       end if;
       return;
     end if;
-    -- a walk-in (the customer is here now): never a second job of his today, the same car or none named
+    -- a walk-in (the customer is here now): never a second job of his today, the same car or none named — ERRATA 92: of
+    -- any file with his number, so his number's lock too, after the file's (muse_claim's order)
     if found and a.kind = 'walk_in' then
       perform pg_advisory_xact_lock(hashtextextended('muse:book:' || p_customer::text, 0));
+      perform public.muse_number_lock(p_customer::text);
       if public.muse_coming_job(p_customer, case when a.args->>'vehicle_id' ~* '^[0-9a-f-]{36}$' then (a.args->>'vehicle_id')::uuid end, null, true) is not null then
         perform public.fail('has_job', 'Ce client a déjà un rendez-vous aujourd’hui.');
       end if;

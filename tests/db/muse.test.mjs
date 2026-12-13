@@ -537,6 +537,84 @@ test('ERRATA 84 (b), the last instant: the app books file B WHILE a Muse booking
   }
 });
 
+test('ERRATA 92: muse_coming_job (walk-in, « Remettre comme avant », a job put in another customer\'s name) sees every file of the number — the same car on the other file (its own row, the same make / model / year) counts; another named car, another number, a deleted file: nothing', () => tx(async (h) => {
+  const owner = await h.person('Hassan Jeha', ['owner']);
+  const mech = await h.person('Saleh Mécano', ['mechanic']);
+  const day = await futureDay(h);
+  const dow = await h.val(`select extract(dow from $1::date)::int`, [day]);
+  await h.truck('Camion de Saleh', mech, { [dow]: DAY });
+  const a = await h.customer('Olga', ...HERE, { last: 'Doublon', phone: '514 555-0191' });
+  const b = await h.customer('Olga', ...HERE, { last: 'Doublon', phone: '+1 (514) 555-0191' });
+  const other = await h.customer('Olga', ...HERE, { last: 'Autre', phone: '514 555-0192' });
+  const [civicA, civicB, kiaB] = [uuid(), uuid(), uuid()];
+  await h.q(`insert into public.vehicles (id, customer_id, year, make, model) values ($1, $4, 2014, 'Honda', 'Civic'), ($2, $5, 2014, 'honda', 'Civic '), ($3, $5, 2018, 'Kia', 'Rio')`, [civicA, civicB, kiaB, a, b]);
+  const coming = (car) => h.val(`select public.muse_coming_job($1, $2, null, false)`, [a, car]);
+  await asWith(h, owner, {});
+  await h.rpc('book_job', { p_op: uuid(), p_job: { customer_id: other, day, block: 'pm', duration_min: 30 }, p_items: [] });
+  await h.as(null);
+  assert.equal(await coming(null), null, 'another number');
+  await asWith(h, owner, {});
+  const jb = (await h.rpc('book_job', { p_op: uuid(), p_job: { customer_id: b, vehicle_id: civicB, day, block: 'am', duration_min: 30 }, p_items: [] })).job_id;
+  await h.as(null);
+  const s1 = await coming(null);
+  assert.deepEqual([s1?.job_id, s1?.day, s1?.blocks], [jb, day, true], JSON.stringify(s1));
+  assert.equal((await coming(civicA))?.job_id, jb, 'the same car on the other file is the same car');
+  await h.q(`update public.jobs set vehicle_id = $2 where id = $1`, [jb, kiaB]);
+  assert.equal(await coming(civicA), null, 'another named car');
+  assert.equal((await coming(null))?.job_id, jb, 'no car named: any car');
+  await h.q(`update public.customers set deleted_at = now() where id = $1`, [b]);
+  assert.equal(await coming(null), null, 'a deleted file');
+}));
+
+test('ERRATA 92, the last instant: the app opens a walk-in on file B WHILE a Muse walk-in of file A (the same number) is being written (two real connections) → the Muse one waits for the number\'s lock (muse_claim\'s order: the file, then the number) and is refused (`has_job`); ONE job today for that number', async () => {
+  const staff = uuid(), custA = uuid(), custB = uuid(), truck = uuid(), card = uuid();
+  const setup = await pool.connect();
+  const asOwner = async (c, hd) => {
+    await c.query(`select set_config('request.jwt.claims', $1, true), set_config('request.jwt.claim.sub', $2, true), set_config('request.headers', $3, true)`,
+      [JSON.stringify({ sub: staff, role: 'authenticated' }), staff, JSON.stringify(hd)]);
+    await c.query('set local role authenticated');
+  };
+  try {
+    await setup.query(`insert into auth.users (id, instance_id, aud, role, email, encrypted_password, email_confirmed_at, created_at, updated_at, raw_app_meta_data, raw_user_meta_data)
+      values ($1, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', $2, '', now(), now(), now(), '{}', '{}')`, [staff, `${staff.slice(0, 8)}@test.local`]);
+    await setup.query(`insert into public.staff (id, full_name, short_name, roles, rights, email) values ($1, 'Surplace Muse', 'Surplace', '{owner}', '{}', $2)`, [staff, `${staff.slice(0, 8)}@test.local`]);
+    await setup.query(`insert into public.trucks (id, name, active, sort) values ($1, 'Camion surplace', true, 0)`, [truck]);
+    await setup.query(`insert into public.customers (id, first_name, last_name, phone, lat, lng, address) values ($1, 'Surplace', 'Muse', '514 555-0176', 45.515, -73.64, '1 rue Test'), ($2, 'Surplace', 'Muse', '(514) 555-0176', 45.515, -73.64, '1 rue Test')`, [custA, custB]);
+    // file A's walk-in card claimed a moment ago (running), its « Confirmer » on its way to walk_in
+    await setup.query(`insert into public.muse_actions (id, staff_id, kind, args, target, status, created_at, claimed_at, expires_at)
+      values ($1, $2, 'walk_in', $3, '{}', 'running', now() - interval '1 minute', now(), now() + interval '1 hour')`, [card, staff, JSON.stringify({ customer_id: custA })]);
+    const a = await pool.connect(), b = await pool.connect();
+    try {
+      await a.query('begin'); await b.query('begin');
+      await asOwner(a, {});
+      const appJob = (await a.query(`select public.walk_in(p_op => $1, p_job => $2, p_items => '[]') r`, [uuid(), JSON.stringify({ customer_id: custB, truck_id: truck, duration_min: 30 })])).rows[0].r;
+      await asOwner(b, { 'x-his-via': 'muse', 'x-his-muse-action': card });
+      const muse = b.query(`select public.walk_in(p_op => $1, p_job => $2, p_items => '[]') r`, [uuid(), JSON.stringify({ customer_id: custA, truck_id: truck, duration_min: 30 })])
+        .then((r) => ({ ok: r.rows[0].r }), (e) => ({ e }));
+      await new Promise((r) => setTimeout(r, 200));
+      await a.query('commit');
+      const got = await muse;
+      await b.query(got.e ? 'rollback' : 'commit');
+      assert.ok(got.e, `the Muse walk-in was made: ${JSON.stringify(got.ok)}`);
+      assert.equal(code(got.e), 'has_job', got.e.message);
+      assert.ok(appJob);
+    } finally { a.release(); b.release(); }
+    assert.equal((await setup.query(`select count(*)::int n from public.jobs where customer_id = any($1) and deleted_at is null and day = public.local_today()`, [[custA, custB]])).rows[0].n, 1, 'one job today for that number');
+  } finally {
+    const jobs = (await setup.query(`select id from public.jobs where customer_id = any($1)`, [[custA, custB]])).rows.map((r) => r.id);
+    await setup.query(`delete from public.activity where entity_id = any($1)`, [jobs]);
+    await setup.query(`delete from public.job_items where job_id = any($1)`, [jobs]);
+    await setup.query(`delete from public.jobs where id = any($1)`, [jobs]);
+    await setup.query(`delete from public.op_log where by = $1`, [staff]);
+    await setup.query(`delete from public.muse_actions where staff_id = $1`, [staff]);
+    await setup.query(`delete from public.customers where id = any($1)`, [[custA, custB]]);
+    await setup.query(`delete from public.trucks where id = $1`, [truck]);
+    await setup.query(`delete from public.staff where id = $1`, [staff]);
+    await setup.query(`delete from auth.users where id = $1`, [staff]);
+    setup.release();
+  }
+});
+
 test('muse_take / muse_free: one at a time; the holder renews and frees; another holder can neither take nor free it before its time', () => tx(async (h) => {
   const a = uuid(), b = uuid();
   const take = (k, who, s = 150) => h.val(`select public.muse_take($1, $2, $3)`, [k, who, s]);

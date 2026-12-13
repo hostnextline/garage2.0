@@ -748,6 +748,70 @@ test('V13-10 the read race: after an app booking, TWO reads of the same card at 
 });
 }
 
+/* ———————————— ERRATA 92 (round 15): verify14's V14-6, as verify14 wrote it ————————————
+   verify14 found the walk-in left outside 84 (b): a Muse walk-in card on file A while file B (the same number) has a job
+   today → no warning, « Confirmer » made a second job today for that number (`muse_coming_job` read one file). The test is
+   copied below UNCHANGED, in a block of its own (verify14's `V` says « V14 »), with the helpers this file did not have
+   there; it only logged: the lines after « ERRATA 92 asserted » are the outcome the errata ask, so it is red on 5fae074e. */
+{
+const tryRpc = async (jwt, name, body) => {
+  const r = await fetch(`${API}/rest/v1/rpc/${name}`, { method: 'POST', headers: headers(jwt), body: JSON.stringify(body) });
+  const text = await r.text();
+  let d; try { d = JSON.parse(text); } catch { d = { raw: text }; }
+  return { ok: r.ok, http: r.status, d };
+};
+const dayPlus = async (n) => (await q(`select (public.local_today() + $1::int)::text d`, [n]))[0].d;
+const numberJobs = async (digits) => (await q(`select count(*)::int n from public.jobs j join public.customers c on c.id = j.customer_id where c.phone_digits = $1 and j.deleted_at is null and j.status <> 'cancelled'`, [digits]))[0].n;
+const V = (...a) => console.log('V14', ...a);
+
+test('V14-6 a Muse WALK-IN card on file A while file B (same number) has a job TODAY → ? (muse_coming_job reads one file: fix14 decision 2)', async () => {
+  const today = await dayPlus(0);
+  const a = await custWithCar('Olga', 'Surplace');
+  const b = await customer('Olga', 'Surplace', { phone: a.phone, by: office.id });
+  const w = await tryRpc(meca.jwt, 'walk_in', { p_op: randomUUID(), p_job: { customer_id: b.id, truck_id: truck, duration_min: 30 }, p_items: [] });
+  assert.equal(w.ok, true, JSON.stringify(w.d));
+  const card = (await proposeVia('ouvre une job sur place pour Olga', owner.jwt, 'propose_walk_in', { customer_id: a.id, services: [{ service_id: service, qty: 1 }] })).cards[0];
+  const tap = card ? await confirmOf(card.id, owner.jwt) : null;
+  V('V14-6 walk-in card on A while B has a job today', JSON.stringify({ today, warnings: card?.warnings ?? card?.preview?.warnings ?? null, keys: card ? Object.keys(card).join(',') : null, tap: tap && brief(tap), jobs: await numberJobs(a.digits) }));
+  // ERRATA 92 asserted: `muse_coming_job` sees every file with the same number — the walk-in card on file A says file B's
+  // job today (red), its « Confirmer » is refused (`has_job`); ONE job today for that number
+  assert.ok(card, 'a walk-in card');
+  assert.ok((card.warnings ?? []).some((w) => w.level === 'red' && /^Olga a déjà un rendez-vous /.test(w.words)), JSON.stringify(card.warnings));
+  assert.deepEqual([tap.http, tap.code], [409, 'has_job'], JSON.stringify(brief(tap)));
+  assert.equal(await numberJobs(a.digits), 1, 'two jobs today for one phone number');
+});
+
+test('ERRATA 92: the other ways `muse_coming_job` serves, across two files of one number — a job put in the name of file A while file B has a coming appointment (no car named) is said and refused; « Remettre comme avant » of a cancel on file A while file B was booked meanwhile is refused', async () => {
+  const day = await dayPlus(3), day2 = await dayPlus(5);
+  // a job put in another customer's name
+  const jeanne = await customer('Jeanne', 'Autrenom');
+  const max = await customer('Max', 'Doublon');
+  const maxB = await customer('Max', 'Doublon', { phone: max.phone, by: office.id });
+  const j1 = await job(jeanne, day);
+  await job(maxB, day2);
+  const card = (await proposeVia('change le client du rendez-vous de Jeanne Autrenom pour Max Doublon', owner.jwt, 'propose_job_change', { job_id: j1, customer_id: max.id })).cards[0];
+  assert.ok(card, JSON.stringify(await toolAnswers()).slice(0, 500));
+  assert.ok((card.warnings ?? []).some((w) => w.level === 'red' && /^Max a déjà un rendez-vous /.test(w.words)), JSON.stringify(card.warnings));
+  const r = await confirmOf(card.id, owner.jwt);
+  assert.deepEqual([r.http, r.code], [409, 'has_job'], JSON.stringify(r).slice(0, 300));
+  assert.equal((await q(`select customer_id from public.jobs where id = $1`, [j1]))[0].customer_id, jeanne.id);
+  // « Remettre comme avant » of a Muse cancel on file A; file B booked meanwhile → refused, the job stays cancelled
+  const yves = await customer('Yves', 'Doublon');
+  const yvesB = await customer('Yves', 'Doublon', { phone: yves.phone, by: office.id });
+  const jy = await job(yves, day);
+  const cancel = (await proposeVia('annule le rendez-vous de Yves Doublon', owner.jwt, 'propose_cancel', { job_id: jy })).cards[0];
+  assert.ok(cancel, JSON.stringify(await toolAnswers()).slice(0, 500));
+  assert.equal((await confirmOf(cancel.id, owner.jwt)).ok, true);
+  await job(yvesB, day2);
+  const u = await muse({ action: 'undo', id: cancel.id }, owner.jwt);
+  assert.equal(u.ok, true, JSON.stringify(u).slice(0, 300));
+  assert.ok((u.card.warnings ?? []).some((w) => w.level === 'red' && /^Yves a déjà un rendez-vous /.test(w.words)), JSON.stringify(u.card.warnings));
+  const back = await confirmOf(u.card.id, owner.jwt);
+  assert.deepEqual([back.http, back.code], [409, 'has_job'], JSON.stringify(back).slice(0, 300));
+  assert.equal((await q(`select status from public.jobs where id = $1`, [jy]))[0].status, 'cancelled', 'the old job never comes back');
+});
+}
+
 /* ———————————— ERRATA 86 (round 14): never « Réserver » and « Réserver quand même » together; a half-day with no hours ————————————
    The fifth shoot's « 14-autre-auto »: « jeudi après-midi » (moment {day, block: 'pm'}, no hours) with « Plages d'arrivée »
    on was judged NOT offered (the planner answers windows, block 'day'; no window is « pm »), so the card showed both
