@@ -10,6 +10,14 @@ export const PEEK_MS = 2 * 60 * 1000;
 export const PRETEND_PHONE = '5145550100';
 export function isPretend(phone: string): boolean { return phoneId(phone) === PRETEND_PHONE; }
 
+/** ERRATA 90 (round 15): the booking screen « Modifier » of a Muse booking card opens (`/book?muse=<card>`) says the
+    customer's coming appointment right above « Réserver » (85): nothing may cover them. While that screen is on, the
+    conversation window folds into its round head (kept as it was, drawn again when the person leaves the screen); a tap on
+    the head opens it anyway. The card's id, or null on any other screen. */
+export function heldBy(r: { path: string; query: URLSearchParams }): string | null {
+  return r.path === '/book' ? r.query.get('muse') || null : null;
+}
+
 export interface BubblePlan {
   /** the small window (none while Muse's sheet covers a phone's screen) */
   win: Chat | null;

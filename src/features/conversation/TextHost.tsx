@@ -4,7 +4,7 @@
    puts it away until that number writes again. On a computer a new text opens the small window; on a phone it arrives
    as a round head with a few words (never over the work in hand). When more conversations wait than fit, the last head
    is « +N » and opens the next one. Loading: useIncomingTexts.ts; state on the device: store.ts; rules: bubbles.ts. */
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { MessageCircle } from 'lucide-preact';
 import { t } from '../../lib/i18n';
 import { formatPhone } from '../../lib/text';
@@ -13,12 +13,13 @@ import { access } from '../../data/auth';
 import { Avatar } from '../../ui';
 import { phoneOwners } from '../../shared/customers/dupes';
 import { wide } from '../../platform/media';
+import { route } from '../../platform/router';
 import { museOpen, setMuseOpen, museState, museCovers, textInView, textsOn, callsOn, checkTexts } from '../../services/bubbles';
 import { openChat, minimiseChat, closeChat, unread, textsOf, phoneId, type Chat } from '../../shared/customers/texts';
 import { ChatWindow } from './ChatWindow';
 import { useIncomingTexts } from './useIncomingTexts';
 import { chats, setChats } from './store';
-import { bubblePlan, openAsked } from './bubbles';
+import { bubblePlan, openAsked, heldBy } from './bubbles';
 import { repairPushOnce } from './pushRepair';
 import { openFromAlert } from './fromAlert';
 import '../../shared/customers/conversation.css';
@@ -39,7 +40,18 @@ export function TextHost() {
   const covered = museCovers(museOpen.value && museState() !== 'hidden', wide.value);
   const fold = () => { if (covered) setMuseOpen(false); };
   useEffect(() => (on ? openFromAlert((phone) => { fold(); setChats(openAsked(chats.value, phone, seen.current)); checkTexts(); }) : undefined), [on, covered]);
-  const { win, round, more, peek } = bubblePlan(chats.value, texts, covered);
+  // ERRATA 90: the booking screen of a Muse card (« Modifier ») — the window folds into its head while it is on (kept as it
+  // was: drawn hidden, its words, its strip and its card button untouched) and comes back when the person leaves the
+  // screen; a tap on the head opens it anyway (for this screen). A phone draws the heads at the top right there, clear of
+  // the screen's bottom bar (conversation.css); no « peek » over the bar meanwhile
+  const card = heldBy(route.value);
+  const [freed, setFreed] = useState<string | null>(null);
+  useEffect(() => { if (!card) setFreed(null); }, [card]);
+  const held = !!card && freed !== card;
+  const { win, round, more, peek: young } = bubblePlan(chats.value, texts, covered || held);
+  const kept = held && !covered ? chats.value.find((c) => c.state === 'open') || null : null;
+  const drawn = win || kept;
+  const peek = held ? null : young;
   // the customer's newest text in the window on screen: Muse's « where » (contract §5.3.3)
   const inView = win ? textsOf(texts, win.phone).pop()?.id ?? null : null;
   useEffect(() => { textInView.value = inView; return () => { textInView.value = null; }; }, [inView]);
@@ -47,12 +59,12 @@ export function TextHost() {
 
   const known = (c: Chat) => phoneOwners(c.phone, customersList.value)[0] || null;
   const whoOf = (c: Chat) => { const k = known(c); return k ? customerName(k) : c.name; };
-  const open = (c: Chat) => { fold(); setChats(openChat(chats.value, c.phone, texts)); };
+  const open = (c: Chat) => { fold(); if (held) setFreed(card); setChats(openChat(chats.value, c.phone, texts)); };
   const moreLabel = more.length ? t('conversation.bubble.more', { n: more.length }) : '';
   return (
     <>
-      {win && <ChatWindow key={phoneId(win.phone)} chat={win} texts={textsOf(texts, win.phone)} who={whoOf(win)} customerId={known(win)?.id || null}
-        onMin={() => setChats(minimiseChat(chats.value, win.phone, texts))} onClose={() => setChats(closeChat(chats.value, win.phone, texts))} />}
+      {drawn && <ChatWindow key={phoneId(drawn.phone)} chat={drawn} texts={textsOf(texts, drawn.phone)} who={whoOf(drawn)} customerId={known(drawn)?.id || null} held={!win}
+        onMin={() => setChats(minimiseChat(chats.value, drawn.phone, texts))} onClose={() => setChats(closeChat(chats.value, drawn.phone, texts))} />}
       {peek && (
         <button type="button" class="conv-peek" onClick={() => open(peek.chat)} data-testid="text-peek">
           <b class="ellipsis">{whoOf(peek.chat) || formatPhone(peek.chat.phone)}</b>
@@ -60,7 +72,7 @@ export function TextHost() {
         </button>
       )}
       {round.length > 0 && (
-        <div class="conv-heads" data-testid="text-heads">
+        <div class={`conv-heads${held ? ' is-held' : ''}`} data-testid="text-heads">
           {round.map((c) => {
             const who = whoOf(c), n = unread(c, texts), label = who || formatPhone(c.phone);
             return (

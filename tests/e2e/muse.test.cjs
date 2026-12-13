@@ -808,3 +808,103 @@ step('18. ERRATA 78 (verify12\'s W12b): Marc\'s booking card waits in the owner\
   assert.equal(marcJobs(), 1, 'never a second job for Marc');
   x.noErrors(o.page);
 });
+
+/* ERRATA 90 (round 15, verify14 W14n): « Modifier » of a card blocked by a coming appointment opens the booking screen with
+   « Marc a déjà un rendez-vous … » above « Réserver » (85). Nothing may cover that line or « Réserver »: the conversation
+   window folds while that screen is on (and comes back as it was when the person goes back). Measured where the eye is:
+   what is on top (elementFromPoint) at the left, the centre and the right of the line and of « Réserver ». */
+const onTop = (page, sel) => page.evaluate((sel) => {
+  const el = [...document.querySelectorAll(sel)].filter((e) => e.getBoundingClientRect().width > 0).pop();
+  if (!el) return ['none', 'none', 'none'];
+  const r = el.getBoundingClientRect(), y = r.top + r.height / 2;
+  return [r.left + 8, r.left + r.width / 2, r.right - 8].map((px) => {
+    const e = document.elementFromPoint(px, y);
+    if (e && el.contains(e)) return 'ok';
+    return e ? (e.closest('[data-testid]')?.getAttribute('data-testid') || e.className || e.tagName) : 'outside';
+  });
+}, sel);
+const PHONE_DEV = { name: 'phone', o: PHONE };
+const COMPUTER_DEV = { name: 'computer', o: { kind: 'desktop', viewport: { width: 1440, height: 900 } } };
+step('19. ERRATA 90 (verify14 W14n): « Modifier » of a blocked card → the booking screen; the line « Marc a déjà un rendez-vous … » and « Réserver » are on top (left, centre, right), phone and computer, light and dark, from the conversation AND from Muse\'s panel; back: the conversation as it was', async () => {
+  const FRIDAY = h.sql(`select ('${THURSDAY}'::date + 1)::text`);
+  const oil = h.sql(`select id from public.services where active and deleted_at is null and price_cents is not null order by sort, name_fr limit 1`);
+  const ref = `s${h.sql(`select n from (select id, row_number() over (order by sort, name_fr) n from public.services where active and deleted_at is null and (not is_promo or promo_until is null or promo_until >= public.local_today())) s where id = '${oil}'`)}`;
+  const digits = h.sql(`select phone from public.customers where id = '${C.Marc}'`).replace(/\D/g, '').slice(-10);
+  const faults = [];
+  const scene = async (dev, scheme, path) => {
+    const tag = `${path}-${dev.name}-${scheme}`;
+    // the world of the step, then Marc's coming appointment (Friday, made by Nadia BEFORE the card: the card is born blocked)
+    h.sql(`update public.staff set prefs = prefs || '{"texts": true}' where id = '${who.owner.id}'`);
+    const hook = h.sql(`insert into public.secrets (key, value) values ('call_hook', 'hook-e2e-muse-90') on conflict (key) do update set value = excluded.value returning value`);
+    await fetch('http://127.0.0.1:8021/ghl/_clear', { method: 'POST', headers: { authorization: 'Bearer pit-x', 'content-type': 'application/json' }, body: '{}' });
+    const bj = await x.rpcAs(await x.jwtOf(who.nadia.email), 'book_job', { p_op: randomUUID(), p_job: { customer_id: C.Marc, day: FRIDAY, block: 'am', duration_min: 45, truck_id: T.complet }, p_items: [] });
+    assert.ok(bj.job_id, JSON.stringify(bj).slice(0, 300));
+    const o = await M.openM({ ...dev.o, scheme });
+    await h.signIn(o.page, who.owner.email, PW);
+    await o.page.getByTestId('app').waitFor({ timeout: 20000 });
+    const page = o.page;
+    await x.clearMock();
+    // Marc texts: the window opens (a phone: from its head), Muse's draft in its box (and, from the conversation, its card)
+    if (path === 'conversation') await M.turns({ tools: [{ name: 'moments', arguments: { services: [ref], day: THURSDAY } }] }, { tools: [{ name: 'propose_booking', arguments: { offer: 1 } }] }, { text: 'Bonjour Marc, nous avons de la place jeudi avec le camion.' });
+    else await M.turns({ text: 'Bonjour Marc, nous avons de la place jeudi avec le camion.' });
+    await fetch('http://127.0.0.1:8021/ghl/_reply', { method: 'POST', headers: { authorization: 'Bearer pit-x', 'content-type': 'application/json' }, body: JSON.stringify({ contactId: `ct_1${digits}`, body: 'Bonjour, j’aimerais un changement d’huile jeudi' }) });
+    const rr = await fetch(`${h.API}/functions/v1/ring?k=${hook}&t=sms`, { method: 'POST', headers: { apikey: h.K.anon, 'content-type': 'application/json' }, body: JSON.stringify({ full_name: 'Marc Roy', phone: `+1${digits}`, message: { body: 'Bonjour, j’aimerais un changement d’huile jeudi' } }) });
+    assert.equal((await rr.json()).ok, true);
+    const win = page.getByTestId('text-window');
+    const t0 = Date.now();
+    while (Date.now() - t0 < 40000 && !(await win.isVisible().catch(() => false))) {
+      const peek = page.locator('[data-testid="text-peek"], [data-testid="text-head"]').first();
+      if (await peek.isVisible().catch(() => false)) await peek.click().catch(() => {});
+      await page.waitForTimeout(400);
+    }
+    const box = win.getByTestId('text-window-input');
+    const words = await until(() => box.inputValue(), (v) => /^Bonjour Marc/.test(v), 30000);
+    let card;
+    if (path === 'conversation') {
+      await win.getByTestId('muse-reply-open-card').click();
+      card = page.getByTestId('muse-reply-card-sheet').locator('[data-testid="muse-cv"][data-card="booking"]');
+      await card.waitFor({ timeout: 20000 });
+    } else {
+      // Muse's panel over the conversation (a phone: its sheet; the window waits as a head), a booking card for Marc
+      await M.turns({ tools: [{ name: 'propose_booking', arguments: { customer_id: C.Marc, services: [{ service_id: SVC_OIL, qty: 1 }], moment: { day: THURSDAY, block: 'am' } } }] }, { text: 'Voici la carte.' });
+      await M.ask(page, 'Réserve Marc jeudi matin');
+      card = M.cardOf(page, 'booking');
+      await card.waitFor({ timeout: 20000 });
+    }
+    await card.getByTestId('muse-card-modify').waitFor({ timeout: 15000 });
+    assert.equal(await card.getByTestId('muse-booking-book').count(), 0, `${tag}: the card is blocked (no « Réserver » on it)`);
+    await card.getByTestId('muse-card-modify').click();
+    const line = page.getByTestId('book-coming');
+    await line.waitFor({ timeout: 20000 });
+    assert.match(flat(await line.innerText()), /^Marc a déjà un rendez-vous ven\. \d{1,2} [^,]+, 8 h – 12 h\.$/);
+    await page.waitForTimeout(600);
+    const seen = { line: await onTop(page, '[data-testid="book-coming"]'), book: await onTop(page, '[data-testid="book-confirm"]') };
+    await h.shot(page, `muse-19-${tag}`);
+    for (const [what, pts] of Object.entries(seen)) if (pts.some((v) => v !== 'ok')) faults.push(`${tag}: ${what} covered ${JSON.stringify(pts)}`);
+    // back: the conversation as it was (its words, its card button), on top again — a phone through Muse's panel may come
+    // back under Muse's sheet, the window waiting as a head as before « Modifier »
+    await page.goBack();
+    await page.waitForFunction(() => !/^#\/book/.test(location.hash), null, { timeout: 10000 });
+    await page.waitForTimeout(600);
+    const sheetOpen = await page.getByTestId('muse-panel').isVisible().catch(() => false);
+    if (!(path === 'panel' && dev.name === 'phone' && sheetOpen)) {
+      if (!(await win.isVisible().catch(() => false))) faults.push(`${tag}: back — the conversation window did not come back`);
+      else {
+        if ((await box.inputValue()) !== words) faults.push(`${tag}: back — the box lost its words`);
+        const top = await onTop(page, '[data-testid="text-window-input"]');
+        if (top.some((v) => v !== 'ok')) faults.push(`${tag}: back — the window's box not on top ${JSON.stringify(top)}`);
+        if (path === 'conversation' && !(await win.getByTestId('muse-reply-open-card').isVisible().catch(() => false))) faults.push(`${tag}: back — « Voir la carte de réservation » gone`);
+      }
+    }
+    x.noErrors(page);
+  };
+  for (const path of ['conversation', 'panel']) {
+    for (const dev of [PHONE_DEV, COMPUTER_DEV]) {
+      for (const scheme of ['light', 'dark']) {
+        try { await scene(dev, scheme, path); } catch (e) { faults.push(`${path}-${dev.name}-${scheme}: ${String(e && e.message || e).slice(0, 300)}`); await M.onFail(`19-${path}-${dev.name}-${scheme}`); }
+        await M.endStep();
+      }
+    }
+  }
+  assert.deepEqual(faults, [], faults.join('\n'));
+});

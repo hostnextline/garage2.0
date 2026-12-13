@@ -22,7 +22,7 @@ const opened = new Set();
 /** a page in its own context, watched, the outside world faked; `o.speech`: the browser's dictation and voice pretended
     (window.museSpeech: what was said aloud, `hear(words)` makes the microphone hear words) */
 async function openM(o = PHONE) {
-  const r = await h.open({ kind: o.kind });
+  const r = await h.open({ kind: o.kind, scheme: o.scheme || 'light' });
   if (o.viewport) await r.page.setViewportSize(o.viewport);
   const page = r.page;
   pages.add(page); page.on('close', () => pages.delete(page));

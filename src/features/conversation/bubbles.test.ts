@@ -3,7 +3,8 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Chat, IncomingText } from '../../shared/customers/texts';
-import { bubblePlan, isPretend, openAsked, askEvery, sameTexts, refreshEvery, MAX_HEADS, PEEK_MS, ASK_MS, ASK_LIVE_MS, REFRESH_MS, REFRESH_QUIET_MS } from './bubbles';
+import { bubblePlan, isPretend, openAsked, askEvery, sameTexts, refreshEvery, heldBy, MAX_HEADS, PEEK_MS, ASK_MS, ASK_LIVE_MS, REFRESH_MS, REFRESH_QUIET_MS } from './bubbles';
+import { parseHash } from '../../platform/router';
 import { museCovers } from '../../services/bubbles';
 
 // the test runner empties CSS imports: the stylesheet is read from the disk
@@ -101,5 +102,20 @@ describe('a tap on a text alert (comms-guide-14)', () => {
   it('no number: nothing changes', () => {
     const before: Chat[] = [];
     expect(openAsked(before, '', [], NOW)).toBe(before);
+  });
+});
+
+describe('ERRATA 90: the screen that holds the conversation window', () => {
+  it('only the booking screen opened by a Muse card (`/book?muse=`): the card\'s id', () => {
+    const r = (hash: string) => heldBy(parseHash(hash));
+    expect(r('#/book?muse=abc')).toBe('abc');
+    expect(r('#/book')).toBeNull();
+    expect(r('#/book?muse=')).toBeNull();
+    expect(r('#/agenda?muse=abc')).toBeNull();
+    expect(r('#/')).toBeNull();
+  });
+  it('a phone draws the heads at the top right there; the window is hidden, not taken away (conversation.css)', () => {
+    expect(css).toMatch(/\.conv-win\.is-held \{[^}]*visibility: hidden/);
+    expect(css).toMatch(/\.app:not\(\.app-wide\) \.conv-heads\.is-held \{[^}]*top: calc\(env\(safe-area-inset-top\) \+ 62px\); bottom: auto/);
   });
 });

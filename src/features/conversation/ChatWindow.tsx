@@ -23,7 +23,9 @@ import { isPretend, refreshEvery } from './bubbles';
 
 type State = 'ok' | 'off' | 'no_phone' | 'error';
 
-export function ChatWindow(p: { chat: Chat; texts: IncomingText[]; who: string | null; customerId: string | null; onMin: () => void; onClose: () => void }) {
+/** `held`: folded while the booking screen of a Muse card is on (ERRATA 90, TextHost.tsx): drawn hidden, so it comes
+    back exactly as it was */
+export function ChatWindow(p: { chat: Chat; texts: IncomingText[]; who: string | null; customerId: string | null; held?: boolean; onMin: () => void; onClose: () => void }) {
   const l = lang.value;
   const phone = p.chat.phone;
   const [msgs, setMsgs] = useState<ChatMessage[] | null>(null);
@@ -100,7 +102,8 @@ export function ChatWindow(p: { chat: Chat; texts: IncomingText[]; who: string |
   const canReply = !pretend && (state === 'ok' || (state === 'error' && read));
   const slot: SlotApi = { messages: msgs, text, setText: write, guardSend: (fn) => { guard.current = fn; }, onSent: (fn) => { sentTo.current = fn; } };
   return (
-    <section class="conv-win glass-read" aria-label={t('conversation.bubble.title', { name: title })} data-testid="text-window">
+    <section class={`conv-win glass-read${p.held ? ' is-held' : ''}`} aria-label={t('conversation.bubble.title', { name: title })} aria-hidden={p.held ? 'true' : undefined}
+      inert={p.held || undefined} data-testid="text-window">
       <header class="conv-win-head">
         <span class="conv-win-who">
           <b class="ellipsis" data-testid="text-window-who">{title}</b>
