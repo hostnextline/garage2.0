@@ -11,13 +11,15 @@
 /* phone */
 .topbar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: var(--sp-3);
   padding: calc(env(safe-area-inset-top) + 8px) var(--sp-4) 8px; border-width: 0 0 1px; border-radius: 0;
-  /* clear at the top (the light behind shows), thicker at the bottom edge, where the screen scrolls under it */
-  background: linear-gradient(158deg, var(--glass-sheen), transparent 42%), linear-gradient(180deg, var(--glass), var(--glass-strong)); }
+  /* the reading glass (ERRATA 56): the screen scrolls under its words, so the page's text must not show through it */
+  background: linear-gradient(158deg, var(--glass-sheen), transparent 42%), var(--glass-read); }
 .tabbar { position: fixed; z-index: 30; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); display: flex; align-items: stretch; justify-content: space-around;
   border-radius: 22px; padding: 6px; }
 .tab { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 56px; border-radius: 16px;
-  color: var(--ink-2); text-decoration: none; font-size: 11.5px; font-weight: 520; font-stretch: 96%; border: 0; background: transparent; padding: 0 2px; }
-.tab span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  color: var(--ink-2); text-decoration: none; font-size: 11.5px; font-weight: 520; font-stretch: 96%; border: 0; background: transparent; padding: 2px 2px; }
+/* a label is never cut (ERRATA 70: « Vue d'ense… »): it takes a second line when it must; every icon stays on one line */
+.tab span { max-width: 100%; white-space: normal; text-align: center; line-height: 1.1; overflow-wrap: normal; hyphens: none; }
+.tabbar .tab:not(.tab-add) { justify-content: flex-start; padding-top: 7px; }
 .tab[aria-current='page'] { color: var(--ink); background: var(--sunken); }
 .tab[aria-current='page'] svg { color: var(--accent-ink); }
 .tab-add { flex: 0 0 72px; }
@@ -30,6 +32,16 @@
 .app-wide { display: grid; grid-template-columns: var(--sidebar) minmax(0, 1fr); }
 .sidebar { position: sticky; top: 12px; height: calc(100dvh - 24px); margin: 12px 0 12px 12px; border-radius: var(--r-xl); display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-4); overflow: auto; }
 .sidebar .brand-name { font-size: var(--t-md); white-space: normal; }
+/* a narrow phone (ERRATA 77, 320 px): the top bar's title in a few words (« H.I.S »), the tab labels inside their tab */
+.brand-short { display: none; }
+@media (max-width: 359px) {
+  .topbar .brand-long { display: none; }
+  .topbar .brand-short { display: block; }
+  .tabbar { left: 4px; right: 4px; padding: 4px; }
+  .tab { font-size: 10.5px; font-stretch: 88%; letter-spacing: -0.01em; padding: 2px 0; }
+  .tab-add { flex-basis: 58px; }
+  .tab-add-ring { width: 48px; height: 48px; }
+}
 .side-nav { display: flex; flex-direction: column; gap: var(--sp-4); flex: 1; }
 .side-group { display: flex; flex-direction: column; gap: 2px; }
 .side-group-title { font-size: var(--t-xs); color: var(--ink-3); font-weight: 520; padding: 0 var(--sp-3) 4px; }

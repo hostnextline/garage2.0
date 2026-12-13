@@ -1,4 +1,4 @@
-// « Refonte », the server functions of the field (ring, conversation, enroute, team, hermes, vin, backup, recon): one test
+// « Refonte », the server functions of the field (ring, conversation, enroute, team, vin, backup, recon; muse since Part 31): one test
 // per bug fixed, on the local copy (real accounts, real sign-in, fake GoHighLevel, Stripe, GitHub). Same helpers as
 // functions.test.mjs. Everything made here is removed at the end.
 import { test, before, after } from 'node:test';
@@ -94,7 +94,9 @@ test('supabase/config.toml names every server function, each with the platform�
   const named = [...toml.matchAll(/^\[functions\.([\w-]+)\]\s*\n\s*verify_jwt\s*=\s*(\w+)\s*$/gm)].map((m) => [m[1], m[2]]);
   assert.deepEqual(named.map((n) => n[0]).sort(), folders, 'one [functions.<name>] block per folder of supabase/functions, and none for a folder that is gone');
   assert.ok(named.every((n) => n[1] === 'false'), 'verify_jwt = false for all: each handler checks its caller itself');
-  for (const must of ['book', 'conversation', 'hermes', 'ring', 'recon']) assert.ok(folders.includes(must) && named.some((n) => n[0] === must), must);
+  for (const must of ['book', 'conversation', 'muse', 'ring', 'recon']) assert.ok(folders.includes(must) && named.some((n) => n[0] === must), must);
+  // Part 31: Hermes is gone, Muse is in its place (a function deployed for nothing is a door left open)
+  assert.ok(!folders.includes('hermes') && !named.some((n) => n[0] === 'hermes'), 'hermes is gone');
 });
 
 test('« Appel entrant » while the app is closed: a call is also sent as a notification to the devices of the owners who take the calls', async () => {
@@ -1281,35 +1283,4 @@ test('Branchements, the Stripe key: the endpoint made for the garage also hears 
   assert.ok(del > calls.indexOf(made), 'the old endpoint is removed after the new one is made');
   assert.equal(JSON.stringify(r).includes('whsec'), false, 'the secret never comes back in the answer');
   await q(`delete from public.secrets where key like 'stripe%'`);
-});
-
-/* ---------- Hermes' pairing ---------- */
-test('Hermes’ pairing: posts from anybody while no pairing is waiting do not block the real one; ten wrong codes burn the waiting code', async () => {
-  const fp = async (c) => Buffer.from(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(c))).toString('hex');
-  const key = 'k'.repeat(40);
-  try {
-    await q(`delete from public.rate_limits where key in ('hermes:pair', 'hermes:pair-any')`);
-    await q(`delete from public.secrets where key like 'hermes%'`);
-    for (let i = 0; i < 12; i++) assert.equal((await fn('hermes', { action: 'pair', code: 'n-' + i, url: MOCK + '/hermes', key })).code, 'no_pair');
-    await q(`insert into public.secrets (key, value) values ('hermes_pair', $1)`, [`${await fp('le-bon-code')}|${new Date(Date.now() + 600000).toISOString()}`]);
-    for (let i = 0; i < 3; i++) assert.equal((await fn('hermes', { action: 'pair', code: 'faux-' + i, url: MOCK + '/hermes', key })).code, 'bad_pair');
-    const ok = await fn('hermes', { action: 'pair', code: 'le-bon-code', url: MOCK + '/hermes', key });
-    assert.equal(ok.ok, true, 'the real pairing goes through: ' + JSON.stringify(ok));
-    assert.equal((await q(`select value from public.secrets where key = 'hermes_key'`))[0].value, key);
-    // guessing: the 10th wrong code in the hour cancels the waiting one
-    await q(`delete from public.rate_limits where key = 'hermes:pair'`);
-    await q(`insert into public.secrets (key, value) values ('hermes_pair', $1) on conflict (key) do update set value = excluded.value`, [`${await fp('autre-code')}|${new Date(Date.now() + 600000).toISOString()}`]);
-    const codes = [];
-    for (let i = 0; i < 10; i++) codes.push((await fn('hermes', { action: 'pair', code: 'devine-' + i, url: MOCK + '/hermes', key })).code);
-    assert.deepEqual(codes, [...Array(9).fill('bad_pair'), 'busy']);
-    assert.equal((await fn('hermes', { action: 'pair', code: 'autre-code', url: MOCK + '/hermes', key })).code, 'no_pair', 'burned');
-    // every post of this public door counts in a loose ceiling (120 an hour), even while no pairing is waiting
-    await q(`insert into public.rate_limits (key, bucket, n) values ('hermes:pair-any', floor(extract(epoch from now()) / 3600), 120)
-             on conflict (key, bucket) do update set n = 120`);
-    const over = await fn('hermes', { action: 'pair', code: 'n-x', url: MOCK + '/hermes', key });
-    assert.deepEqual([over.status, over.code], [429, 'busy'], JSON.stringify(over));
-  } finally {
-    await q(`delete from public.rate_limits where key in ('hermes:pair', 'hermes:pair-any')`);
-    await q(`delete from public.secrets where key like 'hermes%'`);
-  }
 });

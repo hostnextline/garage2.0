@@ -36,7 +36,8 @@ const tomorrow = addDays(today(), 1);
 const box = document.createElement('div');
 document.body.appendChild(box);
 const q = (id: string) => document.querySelector(`[data-testid="${id}"]`) as HTMLElement | null;
-const text = (id: string) => q(id)?.textContent || '';
+// a time never breaks (ERRATA 76: « Arrive à 15 h » with a no-break space): the words read with plain spaces
+const text = (id: string) => (q(id)?.textContent || '').replace(/\u00a0/g, ' ');
 const wait = async (ms = 800) => { await act(async () => { await new Promise((r) => setTimeout(r, ms)); }); };
 const pin = (id: string, map: string) => maps.last.get(map)?.markers.find((m) => m.id === id);
 function Host(p: { first?: BlockChoice | null }) {
@@ -201,7 +202,7 @@ describe('« Déplacer » to a time (exact move): the map shows the appointment 
     expect(q('bp-sugg-order')).toBeNull();
     act(() => { q('bp-see-map')!.click(); });
     await wait(300);
-    expect(text('route-preview-facts')).toContain('Arrive à 15 h (Camion Complet). Les autres arrêts gardent leur ordre.');
+    expect(text('route-preview-facts')).toContain('Arrive à 15 h — Camion Complet. Les autres arrêts gardent leur ordre.');
     expect(text('route-preview')).not.toMatch(/Arrêt \d+ sur \d+|Voiture/);
     expect(pin('new-stop', 'route-preview-map')?.number).toBe('');
     // the truck's own stops keep their numbers; the car's stop is not renumbered around the appointment
@@ -215,7 +216,7 @@ describe('« Déplacer » to a time (exact move): the map shows the appointment 
     await wait();
     act(() => { q('bp-see-map')!.click(); });
     await wait(300);
-    expect(text('route-preview-facts')).toContain('Arrive à 15 h (Camion Complet).');
+    expect(text('route-preview-facts')).toContain('Arrive à 15 h — Camion Complet.');
     expect(text('route-preview')).not.toMatch(/Arrêt \d+ sur \d+/);
     expect(pin('new-stop', 'route-preview-map')?.number).toBe('');
   });
@@ -225,7 +226,7 @@ describe('« Déplacer » to a time (exact move): the map shows the appointment 
     await wait();
     act(() => { q('bp-see-map')!.click(); });
     await wait(300);
-    expect(text('route-preview-facts')).toContain('Arrive à 15 h (Voiture).');
+    expect(text('route-preview-facts')).toContain('Arrive à 15 h — Voiture.');
   });
   it('the booking screen (no exactMove): the planner’s row as before', async () => {
     act(() => render(<BlockPicker lat={45.56} lng={-73.54} duration={60} value={{ ...chosen, truck: 'V' }} onPick={() => {}} layout="grid" />, box));

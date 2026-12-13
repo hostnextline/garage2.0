@@ -1,0 +1,146 @@
+/* ✨ Muse : l’assistant de l’app (le bouton en bas à droite, le panneau, « Questions de l’équipe »), contrat §3, §3.5, §12.3.
+   Tutoiement pour l’équipe. Les refus sans nombre ni phrase du propriétaire sont dans errors.ts. */
+export const muse = {
+  title: 'Muse',
+  open: 'Ouvrir Muse, ton assistant',
+  close: 'Fermer Muse',
+  waiting: { one: '{n} carte attend ta confirmation', other: '{n} cartes attendent ta confirmation' },
+  newChat: 'Nouvelle conversation',
+  more: 'Plus de choix',
+  back: 'Revenir à ma conversation',
+  voiceOn: 'Lire les réponses à voix haute',
+  voiceOff: 'Ne plus lire les réponses à voix haute',
+  dictLang: 'Langue de la dictée\u00a0: {lang}',
+  dictFr: 'Français',
+  dictEn: 'English',
+  team: 'Questions de l’équipe',
+  requests: 'Demandes de changement',
+  /* le titre du panneau sur cette page (ERRATA 89 : « Demandes de changement » prenait deux lignes) */
+  requestsTitle: 'Mes demandes',
+
+  // le premier écran (§3.2)
+  lead: 'Demande-moi n’importe quoi sur le garage\u00a0: l’agenda, un client, une auto, une facture… Je peux aussi réserver, déplacer, texter\u00a0: tu confirmes toujours avant.',
+  start: {
+    office1: 'Qu’est-ce qui est important aujourd’hui\u202f?',
+    office2: 'Trouve-moi une place jeudi pour un changement d’huile à Laval',
+    office3: 'Qui me doit de l’argent\u202f?',
+    meca1: 'Ma journée\u00a0: dans quel ordre\u202f?',
+    meca2: 'Check engine P0420 sur une Civic 2012\u00a0: par où commencer\u202f?',
+    meca3: 'Quel est le prochain arrêt\u202f?',
+    tres1: 'Les factures pas payées',
+    tres2: 'Les dépenses de ce mois',
+    tres3: 'La TPS et la TVQ à remettre'
+  },
+  privacy: 'Muse ne voit pas les numéros de téléphone ni les adresses des clients. Les photos ne sont pas gardées.',
+  private: 'Ta conversation est privée\u00a0: personne d’autre de l’équipe ne la voit. Le propriétaire peut relire les questions posées à Muse et les actions faites avec Muse.',
+  offline: 'Pas de réseau\u00a0: Muse répond seulement en ligne.',
+  off: 'Muse est éteint pour l’équipe (Réglages → Muse).',
+
+  // la boîte du bas
+  placeholder: 'Demande à Muse…',
+  ask: 'Ta question pour Muse',
+  send: 'Envoyer',
+  stop: 'Arrêter',
+  photo: 'Photo',
+  photoN: 'Photo {n} de ta question',
+  photos: { one: '{n} photo', other: '{n} photos' },
+  removePhoto: 'Enlever cette photo',
+  talk: 'Parler',
+  listening: 'J’écoute… (touche pour arrêter)',
+  micDenied: 'Autorise le micro pour cette app (Réglages de Safari, ou le cadenas à côté de l’adresse).',
+  sendIn: 'Envoi dans {n} s',
+  cancelSend: 'Annuler',
+  keys: 'Entrée envoie, Maj+Entrée\u00a0: nouvelle ligne, Échap ferme.',
+
+  // pendant et après une réponse (§3.5)
+  thinking: 'Je réfléchis…',
+  slowStill: 'Je cherche encore…',
+  slowLong: 'C’est long. Tu peux arrêter.',
+  running: 'Muse finit sa réponse…',
+  stopped: '(arrêté)',
+  lost: 'Réponse coupée (réseau).',
+  cut: 'Réponse coupée\u00a0: c’était trop long. Pose une question plus précise.',
+  filter: 'Muse ne peut pas répondre à ça.',
+  read: 'Lire',
+  copy: 'Copier',
+  copied: 'Copié',
+  copyFail: 'Sélectionne le texte pour le copier.',
+  retry: 'Réessayer',
+  fault: {
+    keyOwner: 'Meta refuse la clé de Muse\u00a0: remets la clé MUSE_KEY dans Supabase (Edge Functions → Secrets).',
+    billingOwner: 'Le compte Meta n’a plus de crédit\u00a0: ajoute du crédit sur dev.meta.ai.',
+    budgetOwner: 'Budget du mois atteint ({n}\u00a0$ US). Tu peux le monter dans Réglages → Muse.',
+    busyIn: 'Muse est occupé. Réessaie dans {n} s.',
+    busyMine: 'Tu as posé beaucoup de questions cette heure-ci. Réessaie vers {heure}.',
+    busyAll: 'Muse a reçu beaucoup de questions cette heure-ci. Réessaie un peu plus tard.',
+    server: 'Muse a un problème. Réessaie dans un instant.',
+    serverRef: 'Muse a un problème. Réessaie dans un instant. (code {ref})'
+  },
+
+  // un téléphone : Muse a ouvert un écran, la feuille s’est rangée
+  opened: 'Muse a ouvert\u00a0: {words}',
+  folded: 'Ta conversation avec Muse t’attend.',
+  backToMuse: 'Revenir à Muse',
+  hideBanner: 'Cacher ce message',
+  partBroken: 'Cette partie ne s’affiche pas. Redemande à Muse, ou rouvre Muse.',
+
+  // « Questions de l’équipe » (les propriétaires)
+  log: {
+    lead: 'Les questions posées à Muse et les actions faites avec Muse, par toute l’équipe. Seuls les propriétaires les voient.',
+    questions: 'Questions',
+    actions: 'Actions',
+    pilot: 'Pilote automatique',
+    who: 'La personne',
+    everyone: 'Tout le monde',
+    empty: 'Aucune question pour le moment.',
+    noActions: 'Aucune action pour le moment.',
+    more: 'Voir plus',
+    tainted: 'Proposé après lecture d’un message de client ou d’une note d’un autre.'
+  },
+  actor: { draft: 'réponse préparée à un texto', pilot: 'pilote automatique' },
+  finish: {
+    length: 'Réponse coupée (trop longue)',
+    cut: 'Réponse coupée',
+    stopped: 'Arrêtée',
+    filter: 'Refusée par le filtre de Meta',
+    error: 'Pas de réponse'
+  },
+  kind: {
+    booking: 'Réservation',
+    walk_in: 'Client sans rendez-vous',
+    move: 'Déplacement',
+    moves: 'Déplacement de toute une route',
+    day_order: 'Ordre de la journée',
+    cancel: 'Annulation',
+    job_change: 'Rendez-vous modifié',
+    work: 'Travail',
+    invoice: 'Facture',
+    payment: 'Paiement',
+    text: 'Texto',
+    day_texts: 'Heures envoyées aux clients',
+    told: 'Client averti',
+    customer: 'Fiche du client',
+    vehicle: 'Véhicule',
+    note: 'Note',
+    quote: 'Estimation',
+    stock: 'Inventaire',
+    expense: 'Dépense',
+    setting: 'Réglage',
+    request: 'Demande de changement',
+    chat_reply: 'Réponse à un texto',
+    chat_booking: 'Réservation par texto',
+    auto_reply: 'Réponse du pilote',
+    auto_booking: 'Réservation du pilote',
+    auto_handoff: 'Laissé à toi par le pilote'
+  },
+  status: {
+    draft: 'Places proposées',
+    proposed: 'En attente',
+    running: 'En cours',
+    done: 'Fait',
+    refused: 'Refusé',
+    cancelled: 'Annulé',
+    expired: 'Expiré',
+    shadow: 'Essai'
+  }
+};

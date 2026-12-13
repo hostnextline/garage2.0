@@ -44,6 +44,37 @@ export interface Settings extends Row {
   appearance: { theme?: string; mode?: string };
   maps: { provider?: 'photon' | 'tomtom' | 'google'; tomtom_key?: string; google_key?: string; tiles?: string };
   expense_categories: string[];
+  /** Muse (Part 31, contract §14.1): written by the owner only (the guard `settings_muse_guard`); `admin_staff` and
+      `chat.bot_staff` change only by SQL at release. Absent on a server of before Part 31. */
+  muse?: MuseSettings;
+}
+/** `settings.muse` (Part 31, contract §14.1, §13, §21.5): who has Muse, the month's ceiling, the chats and the pilot */
+export interface MuseSettings {
+  on: boolean;
+  /** the switch of each role (the owners always have Muse while it is on) */
+  roles: Partial<Record<Exclude<Role, 'owner'>, boolean>>;
+  budget_usd: number;
+  /** « Réfléchir plus »: 'high'; else 'medium' */
+  effort: 'medium' | 'high';
+  /** « Muse voit les adresses » (off: customers' streets never go to Meta) */
+  addresses: boolean;
+  /** « Sans confirmation » (§8.6): only 'note' and 'job_change' (its notes) */
+  skip: string[];
+  /** Hassan's staff id: the only account with the back office through Muse (§22.1) */
+  admin_staff: string | null;
+  chat: {
+    /** « Préparer la réponse quand j'ouvre un texto » (§21.2) */
+    draft_open: boolean;
+    /** the pilot's own staff account « Muse (auto) » (§21.5) */
+    bot_staff: string | null;
+    auto: {
+      mode: 'off' | 'shadow' | 'on'; shadow_since: string | null;
+      hours: { from: string; to: string; days: number[] };
+      wait_s: number;
+      caps: { per_number_day: number; per_day: number; bookings_day: number; booking_per_customer_days: number };
+      budget_usd: number; book: boolean; services: string[] | null; sign: string;
+    };
+  };
 }
 export interface Staff extends Base {
   full_name: string; short_name: string | null; email: string | null; phone: string | null; roles: Role[]; rights: Partial<Record<Right, boolean>>;
@@ -140,6 +171,9 @@ export interface Job extends Base {
   waiver_via?: 'phone' | 'online' | null;
   estimate_signed_at?: string | null; estimate_signer?: string | null; estimate_attachment?: string | null; estimate_cents?: number | null;
   confirm_sent_at: string | null; source: 'phone' | 'walk_in' | 'quote' | 'web'; quote_id: string | null;
+  /** booked with Muse (Part 31, trigger `jobs_via`: a person's confirm of a Muse proposal, or the pilot): « Réservé par
+      Hassan avec Muse ». Written by the server only; absent on a server of before Part 31. */
+  via?: 'muse' | null;
 }
 export interface JobItem extends Base {
   job_id: string; kind: ItemKind; service_id: string | null; item_id: string | null; description: string; qty: number; unit_cents: number; taxable: boolean;

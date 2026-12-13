@@ -99,11 +99,26 @@ end-to-end run starts from a new database. From an agent's shell, give `e2e.sh` 
 
 ## The fake outside services (port 8021, `tests/stack/mocks.mjs`)
 
-GoHighLevel, Stripe, the maps, NHTSA vPIC, Hermes, GitHub's tickets: each answers like the real one and logs every call.
-The functions are started with them (`lib/common.sh` `start_functions`, the same lines as `tests/stack/start.sh`):
-`GHL_API_BASE`, `STRIPE_API_BASE`, `OSRM_BASE`, `VPIC_BASE`, `PHOTON_BASE`, `GITHUB_OIDC_JWKS`, and for TomTom
+GoHighLevel, Stripe, the maps, NHTSA vPIC, Meta (Muse), Photon, GitHub's tickets: each answers like the real one and logs
+every call. The functions are started with them (`lib/common.sh` `start_functions`, the same lines as `tests/stack/start.sh`;
+a change of these lines restarts the functions, like a change of their code): `GHL_API_BASE`, `STRIPE_API_BASE`, `OSRM_BASE`,
+`VPIC_BASE`, `PHOTON_BASE` (`http://127.0.0.1:8021/photon`: Muse adds `/api/`), `GITHUB_OIDC_JWKS`, for TomTom
 `TOMTOM_KEY=tt-test` with `TOMTOM_BASE=http://127.0.0.1:8021/tomtom` (the two go together: a functions restart without
-them would start « drive » without the server key).
+them would start « drive » without the server key), and for Muse (Part 31) `MUSE_BASE=http://127.0.0.1:8021/meta/v1`,
+`MUSE_KEY=mk-test`, `MUSE_SALT=salt-test`, `MUSE_AUTO_SECRET=auto-test`, `MUSE_BOT_EMAIL=muse-auto@test.local`,
+`MUSE_BOT_PASSWORD=bot-test-pw` (`MUSE_MODEL` unset: the default model). `tests/stack/functions.ts` gives the functions the
+hosted platform's `EdgeRuntime.waitUntil` (the promise runs; a failure is written in `functions.log`).
+
+Muse (`tests/stack/mocks.mjs`, « Meta »): `POST /meta/v1/chat/completions` (key `mk-test`) streams exactly like the real
+answers recorded on 2026-12-10: `data:` lines, the first chunk with `role`, the words in pieces, each tool call by its
+`index`, `usage` on the last chunk (the one with `finish_reason`), then `data: [DONE]`; `stream: false` answers one JSON.
+What it answers next: `curl -s -X POST http://127.0.0.1:8021/control/muse -d '{"text":"…"}'` (or `{"tools":[{"name":"agenda",
+"arguments":{…}}]}`, `{"mode":"busy"}` for that one request, a list, `{"turns":[…]}`, `{"clear":true}`); nothing queued:
+« Réponse à : <the question> ». Logged: `{ svc: 'meta', auth, stream, body, turn, mode, usage, aborted? }`.
+Photon: `GET /photon/api/?q=` knows Laval, Longueuil, Terrebonne (in the area) and Sherbrooke (outside); logged
+`{ svc: 'photon', q, layer, … }`. GoHighLevel, for the conversations and the pilot: `POST /ghl/_reply { contactId, body,
+attachments?, direction?, at? }` (an outbound = a person who answered from GoHighLevel; at = its time), `POST /ghl/_clear
+{ contactId? }`.
 
 The maps (« Vraies routes », Part 27):
 - TomTom: `GET /tomtom/routing/1/calculateRoute/…/json` (« Je pars ») and `POST /tomtom/routing/matrix/2` (the planner's
@@ -125,6 +140,9 @@ that changes one puts it back):
 | `tomtom_ms=N` | each TomTom answer after N ms (0: at once) |
 | `noroad=lat,lng;…` | no road to or from those places (100 m) for TomTom AND OSRM (an island); `noroad=` clears |
 | `ghl=…`, `ghl_ms=N`, `stripe=…` | GoHighLevel and Stripe (the header of `mocks.mjs`) |
+| `muse=ok\|key\|billing\|busy\|down\|server\|midstream\|slow_first\|filter\|error_line\|nofinish\|legacy\|refusal` | Meta answers; 401; 402 (`billing_not_configured`); 429 and 503 with `Retry-After` (`muse_retry=S`, default 1); 500; half the words then the connection cut; nothing for `muse_first_ms` (default 8000) after the headers; `finish_reason: "content_filter"`; a `data: {"error":…}` line, no `[DONE]`; `[DONE]` with no `finish_reason`; `finish_reason: "function_call"`; `delta.refusal` |
+| `muse_ms=N` | each chunk of Meta's stream after N ms (« Arrêter » has time to come) |
+| `photon=ok\|down` | Photon answers, or 503 |
 
 The browser's TomTom (tiles, routing, geocoding of the app itself) is NOT these fakes: `tests/e2e/routes.test.cjs`
 answers it with Playwright's `ctx.route` (build key `tt-browser-test`) and fails a step on any request to a host it does

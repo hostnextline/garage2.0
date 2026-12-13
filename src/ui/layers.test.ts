@@ -19,7 +19,7 @@ const z = (css: string, sel: string): number => {
 describe('the tap shield’s place among the layers', () => {
   it('above the bars, under sheets, toasts and the menu', () => {
     const shield = z(components, '.tap-shield');
-    expect(shield).toBeGreaterThan(50);   // the bars, Hermes and the text heads (30–50)
+    expect(shield).toBeGreaterThan(50);   // the bars, Muse and the text heads (30–50)
     expect(shield).toBeLessThan(z(components, '.sheet-back'));
     expect(shield).toBeLessThan(z(components, '.toasts'));
     expect(shield).toBeLessThan(z(menu, '.agenda-menu-shade'));

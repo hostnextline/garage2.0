@@ -96,7 +96,8 @@ lock(){
 # ---------- the scratch copy of the project ----------
 sha_of(){ (cd "$PROJ" && find "$@" -type f ! -name .DS_Store -print0 2>/dev/null | LC_ALL=C sort -z | xargs -0 shasum -a 256 2>/dev/null | shasum -a 256 | cut -d' ' -f1); }
 db_sha(){ sha_of tests/stack/base.sql supabase/migrations; }
-fn_sha(){ sha_of supabase/functions tests/stack/functions.ts; }
+# the functions' code and their environment (the lines of start_functions below): a change of either restarts them
+fn_sha(){ echo "$(sha_of supabase/functions tests/stack/functions.ts) $(declare -f start_functions | shasum -a 256 | cut -d' ' -f1)"; }
 side_sha(){ sha_of tests/stack/mocks.mjs tests/stack/gateway.mjs; }
 key(){ node -e "console.log(require('$RUN/keys.json').$1)"; }
 is_garage(){ [ -f "$1/package.json" ] && [ -d "$1/supabase/migrations" ] && [ -f "$1/tests/stack/base.sql" ]; }
@@ -223,6 +224,8 @@ start_functions(){
       GHL_API_BASE=http://127.0.0.1:8021/ghl STRIPE_API_BASE=http://127.0.0.1:8021/stripe OSRM_BASE=http://127.0.0.1:8021/osrm \
       TOMTOM_KEY=tt-test TOMTOM_BASE=http://127.0.0.1:8021/tomtom \
       VPIC_BASE=http://127.0.0.1:8021/vpic PHOTON_BASE=http://127.0.0.1:8021/photon GITHUB_OIDC_JWKS=http://127.0.0.1:8021/github/jwks \
+      MUSE_BASE=http://127.0.0.1:8021/meta/v1 MUSE_KEY=mk-test MUSE_SALT=salt-test MUSE_AUTO_SECRET=auto-test \
+      MUSE_BOT_EMAIL=muse-auto@test.local MUSE_BOT_PASSWORD=bot-test-pw \
       APP_BASE_URLS=http://127.0.0.1:4173/ DENO_NO_UPDATE_CHECK=1 DENO_DIR="$TOOLS/deno-dir"
     start_service functions "$PROJ/tests/stack" "$DENO" run --allow-net --allow-env --allow-read "$PROJ/tests/stack/functions.ts" )
   fn_sha > "$STATE/functions.sha"
@@ -366,5 +369,5 @@ report_stack(){
   echo "   functions   Deno $("$DENO" --version 2>/dev/null | awk 'NR==1 {print $2}') on 8011 — $(echo "$fl" | tr ',' '\n' | grep -c .) of $nf loaded: $fl"
   bad=$(grep 'could not load' "$LOGS/functions.log" 2>/dev/null | cut -c1-300)
   [ -n "$bad" ] && echo "$bad" | sed 's/^/      !! /'
-  echo "   fake services (GoHighLevel, Stripe, maps: TomTom and OSRM, VIN, Hermes, GitHub) on 8021; front door http://127.0.0.1:54331"
+  echo "   fake services (GoHighLevel, Stripe, maps: TomTom and OSRM, VIN, Meta (Muse), Photon, GitHub) on 8021; front door http://127.0.0.1:54331"
 }

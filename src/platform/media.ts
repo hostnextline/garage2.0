@@ -12,6 +12,21 @@ const coarse = typeof window !== 'undefined' && window.matchMedia ? window.match
 export const touch = signal<boolean>(!!coarse?.matches);
 coarse?.addEventListener?.('change', (e) => { touch.value = e.matches; });
 
+/* Muse's panel docks beside the screen only from 1 280 px of window (errata 14): narrower, it opens OVER the page as a
+   sheet (one tap folds it) and nothing of the screen moves under it. */
+const mqDockWide = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(min-width: 1280px)') : null;
+/** wide enough for Muse's panel to dock beside a screen (≥ 1280 px) */
+export const dockWide = signal<boolean>(!!mqDockWide?.matches);
+mqDockWide?.addEventListener?.('change', (e) => { dockWide.value = e.matches; });
+
+/* Muse's docked panel (420 px and its margins) BESIDE a screen that keeps its computer layout: the sidebar (248 px) and
+   the screens' widest layout (about 1 000 px) need 1 680 px. Narrower, the panel floats over the page's right side and
+   the page keeps its own width (review-app F3: squeezed to 600 px, the screens' two columns overlapped). */
+const mqDock = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(min-width: 1680px)') : null;
+/** wide enough for Muse's panel beside a screen (≥ 1680 px) */
+export const dockRoom = signal<boolean>(!!mqDock?.matches);
+mqDock?.addEventListener?.('change', (e) => { dockRoom.value = e.matches; });
+
 /* The agenda's own width rule: the time grid (15-minute units) needs room, so it is drawn from 760 px; under that
    (phones) the day stays a list per truck. */
 const mqRoomy = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(min-width: 760px)') : null;

@@ -4,7 +4,10 @@
 > `d7b6c0d2` vers 23 h 10). Les sections 1 à 5 racontent cette nuit-là : elle est faite, ne pas la refaire. La Partie 27
 > seule, en partant d'aujourd'hui : **`ops/live/PARTIE27.md`**. Ce fichier reste la référence pour les clés de TomTom, la
 > mesure et l'interrupteur (5 bis) et pour le retour en arrière pièce par pièce (7). La Partie 28, après la 27 :
-> **`ops/live/PARTIE28.md`**. La Partie 29, après la 28 : **`ops/live/PARTIE29.md`**.
+> **`ops/live/PARTIE28.md`**. La Partie 29, après la 28 : **`ops/live/PARTIE29.md`**. La Partie 31 (Muse), après la 29 :
+> **`ops/live/PARTIE31.md`** — `hermes` retirée, `muse` ajoutée (les fonctions du dépôt depuis : `backup book client
+> conversation drive enroute muse notify recon ring stripe team vin`) ; les noms de `hermes` plus bas racontent la nuit
+> de la refonte, telle qu'elle a été.
 
 Le cahier de route du passage en ligne de la refonte, pièce par pièce : comment vérifier que chaque étape a marché, et
 comment revenir en arrière à chaque étape (et ce qui ne se défait pas). Rien de ce fichier ne se fait sans le **go du
@@ -276,8 +279,9 @@ Pendant ce temps l'app et les fonctions d'hier tournent sur la base qui change :
    `APP_BASE_URLS` (défaut : l'adresse Vercel), `BACKUP_REPOS` (défaut : `hostnextline/garage2.0-sauvegardes`),
    `HERMES_URL` / `HERMES_KEY` (la table `secrets` passe d'abord), `CODE_COMMIT` (nouvelle, facultative : le commit se
    lit dans l'adresse). **Jamais en ligne** : `GHL_API_BASE`, `STRIPE_API_BASE`, `OSRM_BASE`, `OSRM_BACKUP_BASE`, `TOMTOM_BASE`,
-   `VPIC_BASE`, `GITHUB_OIDC_JWKS` (elles servent aux tests, elles enverraient les appels ailleurs ; seule exception
-   possible : `OSRM_BASE` vers un serveur OSRM du garage lui-même, si le propriétaire en décide ainsi, 5 bis), ni les
+   `VPIC_BASE`, `GITHUB_OIDC_JWKS`, et depuis la Partie 31 `MUSE_BASE`, `MUSE_MODEL`, `PHOTON_BASE` (elles servent aux
+   tests, elles enverraient les appels ailleurs ; seule exception possible : `OSRM_BASE` vers un serveur OSRM du garage
+   lui-même, si le propriétaire en décide ainsi, 5 bis), ni les
    lignes `drive_limits` et `stripe_test_ok` de la table `secrets` (copies de test seulement).
 5. Les 6 fonctions qui tournent aujourd'hui avec un `_shared` d'un autre commit (`enroute`, `team`, `backup`, `hermes`,
    `stripe`, `vin`) changent donc aussi par leur `_shared` : c'est voulu, c'est la combinaison que les tests de l'API

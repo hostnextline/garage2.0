@@ -13,7 +13,7 @@ import { unitCount, unitIndex, unitMinutes, unitsAt } from '../../domain/moment/
 import { moveFocus, type UnitState, type Win } from '../../domain/moment/units';
 import { RouteHover, type PreviewAsk } from './RoutePreview';
 import { floatPlace, floatStyle, LABEL_H, type FloatAt, type Rect } from './place';
-import { useFinePointer, groupBox, HOVER_MS, SWITCH_MS, GRACE_MS } from './hooks';
+import { useFinePointer, groupBox, pointerMoved, HOVER_MS, SWITCH_MS, GRACE_MS } from './hooks';
 import type { GridDay } from './windowDays';
 
 export type { GridDay, GridJob, DayKind } from './windowDays';
@@ -213,7 +213,9 @@ export function PickGrid(p: PickGridProps) {
               p.onDayMenu(e, col.dataset.day as Day, span[0] + i * 15);
             }}
             onClick={(e) => { const u = unitOf(e.target); if (u) { setFocus({ day: u.day, m: u.m }); p.onUnit(u.day, u.m, u.state); } }}
-            onMouseOver={mouse ? (e) => { const u = unitOf(e.target); if (u && u.state === 'open') show(u, 'mouse'); else if (active?.by === 'mouse') leave(); } : undefined}
+            onMouseOver={mouse ? (e) => { const u = unitOf(e.target); if (u && u.state === 'open') { if (pointerMoved()) show(u, 'mouse'); } else if (active?.by === 'mouse') leave(); } : undefined}
+            // a page that changed under a still mouse says « mouseover » only: the first real move points the time (ERRATA 90)
+            onMouseMove={mouse ? (e) => { const u = unitOf(e.target); if (u && u.state === 'open') show(u, 'mouse'); } : undefined}
             onMouseLeave={mouse ? () => { if (active?.by === 'mouse') leave(); } : undefined}
             onFocusCapture={(e) => { const u = unitOf(e.target); if (u && u.state === 'open' && byKeys(u.el)) show(u, 'keys'); }}
             onBlurCapture={() => { if (active?.by === 'keys') leave(); }}

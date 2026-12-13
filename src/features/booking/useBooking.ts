@@ -14,7 +14,9 @@ import { winLen } from '../../domain/moment/choice';
 import type { PlaceValue } from '../../shared/places/AddressField';
 import { EMPTY_CAR, carIsEmpty, carErrors } from '../../shared/vehicles/VehicleBits';
 import { readAddress, barChoice, openDayOf } from './address';
-import { reduce, initialDraft, plannedCars, workOf, workCount, NO_CAR, EMPTY_PLACE, type Draft } from './draft';
+import { reduce, initialDraft, plannedCars, workOf, workCount, museFill, NO_CAR, EMPTY_PLACE, type Draft } from './draft';
+import { proposalArgs, isRefusal } from '../../shared/muse/api';
+import { toast } from '../../ui';
 import { missing, callerOk, carBad, routeDefault, type CallCarCheck } from './check';
 import { myRoute, refreshMyRoute } from '../../services/position';
 import { carMinutes } from './visit';
@@ -98,6 +100,23 @@ export function useBooking(query: URLSearchParams) {
     act({ t: 'presetChoice', choice: { day: openDay, block: 'day', win_start: want, win_end: want + winLen() } });
   }, [copyOf?.id, wm, openDay]);
 
+  /* ---------- « Modifier » of Muse's booking card (#/book?muse=ID, contract §8.4): the proposal's own arguments, once;
+     the moment wished is read as the address bar's (a block that has started is not chosen) ---------- */
+  const fromMuse = useRef(false);
+  useEffect(() => {
+    if (!a.museId || fromMuse.current) return;
+    fromMuse.current = true;
+    void proposalArgs(a.museId).then((r) => {
+      if (isRefusal(r) || (r.kind !== 'booking' && r.kind !== 'chat_booking')) { toast(t('museCards.bookFill.failed')); return; }
+      // ERRATA 103: the moment as the card showed it (a block card in window mode: its window), else the one asked
+      const fill = museFill(r.moment ? { ...r.args, moment: r.moment } : r.args, (id) => serviceRow(id), l);
+      act({ t: 'muse', fill, mint: uuid(), carId: uuid() });
+      const m = fill.moment;
+      const c = m ? barChoice({ ...a, ...m, copyId: null }, { windows: wm, len: winLen(), today: todayOf(), started: (day, b) => blockLoad(day, b).started }) : null;
+      if (c) act({ t: 'presetChoice', choice: c });
+    }, () => toast(t('museCards.bookFill.failed')));
+  }, [a.museId]);
+
   /* ---------- #/book?customer=ID: the row may arrive after the first drawing (first start, slow network) ---------- */
   const qRow = customerRow(a.customerId);
   useEffect(() => { if (qRow) act({ t: 'queryCustomer', id: qRow.id }); }, [qRow?.id]);
@@ -127,7 +146,8 @@ export function useBooking(query: URLSearchParams) {
   const mayPickTruck = !a.walkIn && !mechanicOnly && (isOwner() || hasRole('office')) && active.length > 1;
 
   /* ---------- the cars, their work, the time and the price ---------- */
-  const needNew = a.call && !d.customerId;
+  // a new caller (« Appel entrant »), or Muse's proposal for a new customer (its name, number and car filled in)
+  const needNew = (a.call || (!!a.museId && d.callCars.length > 0)) && !d.customerId;
   const belongs = (k: string) => (needNew ? d.callCars.some((c) => c.id === k) : !!d.customerId && vehicleRow(k)?.customer_id === d.customerId);
   const planned = plannedCars(d, belongs);
   const others = planned.filter((c) => c.key !== d.car);

@@ -10,6 +10,7 @@ import { loadDemo, accessOf, sealDemo, extraFiles } from './demo';
 import { ME } from './demo-data';
 import { SUPABASE_URL } from '../lib/config';
 import { sb } from '../data/auth';
+import { sseReader, type Event } from '../features/muse/stream';
 
 const SRC = join(__dirname, '..');
 function files(dir: string): string[] {
@@ -50,9 +51,9 @@ describe('demo-01: the demo knows every operation the app calls', () => {
     expect(names.length).toBeGreaterThan(30);
     const known = new Set(registeredRpcs());
     expect(names.filter((n) => !known.has(n))).toEqual([]);
-    // Hermes needs the garage's own server: the demo says « pas disponible » in words (not a silent « ok »)
     const fns = new Set(registeredFns());
-    expect(fn.filter((n) => !fns.has(n) && n !== 'hermes')).toEqual([]);
+    expect(fn).toContain('muse');
+    expect(fn.filter((n) => !fns.has(n))).toEqual([]);
   });
   it('an operation it does not know is answered like a database without that function, never « ok »', async () => {
     const r = await rpc('no_such_operation', { p_x: 1 });
@@ -265,6 +266,69 @@ describe('demo-03: nothing leaves for the live project', () => {
       socket.mockRestore();
       void sb.removeAllChannels();
     }
+  });
+});
+
+describe('✨ Muse in the demo: streamed like the function `muse`, one card of each kind, never a request out (contract §15.5)', () => {
+  beforeEach(() => as(ME.owner));
+  const ask = async (question: string, extra: Record<string, unknown> = {}) => {
+    const r = await handle(url('/functions/v1/muse'), { method: 'POST', body: JSON.stringify({ action: 'ask', session: 's-demo', question, lang: 'fr', base: 'http://localhost/', stream: true, ...extra }) });
+    const sse = sseReader();
+    const events: Event[] = [];
+    const reader = r.body!.getReader();
+    const words = new TextDecoder();
+    for (;;) { const { value, done } = await reader.read(); if (done) break; events.push(...sse.push(words.decode(value, { stream: true }))); }
+    events.push(...sse.end());
+    return { r, events };
+  };
+  it('Muse is on for the team in the pretend settings, Hassan is the admin', () => {
+    expect(find('settings', '1')!.muse).toMatchObject({ on: true, admin_staff: ME.owner });
+  });
+  it('an answer comes as a stream: start, the status line, the words in pieces, a card, done; nothing asked of the network', async () => {
+    const out = vi.spyOn(globalThis, 'fetch');
+    try {
+      const { r, events } = await ask('Qu’est-ce qui est important aujourd’hui ?');
+      expect(r.headers.get('content-type')).toMatch(/text\/event-stream/);
+      const kinds = events.map((e) => e.event);
+      expect(kinds[0]).toBe('start');
+      expect(kinds[1]).toBe('status');
+      expect(kinds.filter((k) => k === 'delta').length).toBeGreaterThan(3);
+      expect(kinds.slice(-2)).toEqual(['card', 'done']);
+      expect(out).not.toHaveBeenCalled();
+    } finally { out.mockRestore(); }
+  });
+  it('« montre-moi les cartes »: one card of each kind of §3.4, §21, §22', async () => {
+    const { events } = await ask('montre-moi les cartes');
+    const types = events.filter((e) => e.event === 'card').map((e) => (e.data as { card: { type: string } }).card.type);
+    expect(new Set(types)).toEqual(new Set(['action', 'booking', 'moments', 'order', 'who', 'setting', 'request', 'stop', 'job', 'customer', 'invoice', 'day_map']));
+  });
+  it('« montre-moi demain »: Muse opens tomorrow’s agenda with an address the app checks again', async () => {
+    const { events } = await ask('montre-moi demain');
+    const open = events.find((e) => e.event === 'open');
+    expect((open?.data as { href: string }).href).toMatch(/^#\/agenda\/\d{4}-\d{2}-\d{2}\?view=day$/);
+  });
+  it('the thread comes back after a reload; a card confirmed answers « done »; a place tapped gives the booking card', async () => {
+    const { events } = await ask('une place jeudi à Laval');
+    const call = async (b: Record<string, unknown>) => (await (await handle(url('/functions/v1/muse'), { method: 'POST', body: JSON.stringify(b) })).json()) as Record<string, any>;
+    const th = await call({ action: 'thread', session: 's-demo' });
+    expect(th.turns.at(-1)).toMatchObject({ question: 'une place jeudi à Laval', finish: 'stop' });
+    const moments = (events.find((e) => e.event === 'card')!.data as { card: { id: string; type: string } }).card;
+    expect(moments.type).toBe('moments');
+    const picked = await call({ action: 'pick', id: moments.id, offer: 1 });
+    expect(picked.card).toMatchObject({ type: 'booking', id: moments.id });
+    const booked = await call({ action: 'confirm', id: moments.id });
+    expect(booked).toMatchObject({ ok: true, status: 'done', card: { status: 'done' }, text: { status: 'sent' } });
+  });
+  it('« Arrêter »: the stream ends `stopped` once the flag is set', async () => {
+    const r = await handle(url('/functions/v1/muse'), { method: 'POST', body: JSON.stringify({ action: 'ask', session: 's-demo', question: 'Bonjour', lang: 'fr', base: 'x', stream: true }) });
+    const reader = r.body!.getReader();
+    const first = sseReader().push(new TextDecoder().decode((await reader.read()).value));
+    const qid = (first[0].data as { qid: string }).qid;
+    await handle(url('/functions/v1/muse'), { method: 'POST', body: JSON.stringify({ action: 'stop', qid }) });
+    const rest = sseReader();
+    const got: Event[] = [];
+    for (;;) { const { value, done } = await reader.read(); if (done) break; got.push(...rest.push(new TextDecoder().decode(value))); }
+    expect(got.at(-1)).toEqual({ event: 'done', data: { qid, finish: 'stopped' } });
   });
 });
 

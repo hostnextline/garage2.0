@@ -64,8 +64,24 @@ export const sb: SupabaseClient = createClient(SUPABASE_URL, SUPABASE_KEY, {
 });
 
 type Answer = { data: unknown; error: unknown; status?: number };
+/** ERRATA 105: PostgreSQL stopped the write (a deadlock with another write on the same block, or a conflict): nothing of
+    it was kept, so it is sent again — at most twice, after 100 to 300 ms; the third time the error goes on as before
+    (« try again », and the outbox keeps it). Every request goes through `ask`: the outbox's writes and the direct calls */
+const STOPPED = /^(40P01|40001)$/;
+const AGAIN = 2;
 /** one request with a time limit that cancels it; throws a classified AppError (with the HTTP status) */
 export async function ask<T>(build: (signal: AbortSignal) => PromiseLike<Answer>, ms: number, outer?: AbortSignal): Promise<T> {
+  for (let n = 0; ; n++) {
+    try {
+      return await askOnce<T>(build, ms, outer);
+    } catch (e) {
+      if (n >= AGAIN || !(e instanceof AppError) || !STOPPED.test(e.code ?? '') || outer?.aborted) throw e;
+      await new Promise((r) => setTimeout(r, 100 + Math.random() * 200));
+      if (outer?.aborted) throw e;
+    }
+  }
+}
+async function askOnce<T>(build: (signal: AbortSignal) => PromiseLike<Answer>, ms: number, outer?: AbortSignal): Promise<T> {
   const ctl = new AbortController();
   let late = false;
   const tm = setTimeout(() => { late = true; ctl.abort('timeout'); }, ms);

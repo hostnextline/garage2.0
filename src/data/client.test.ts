@@ -48,3 +48,31 @@ describe('a time limit that really cancels the request (core-data-26)', () => {
     await expect(ask(async () => ({ data: null, error: { code: 'P0001', hint: 'past', message: 'Ce jour est passé.' }, status: 400 }), 1000)).rejects.toMatchObject({ kind: 'refusal', hint: 'past' });
   });
 });
+
+describe('ERRATA 105: a write PostgreSQL stopped is sent again by itself', () => {
+  const stopped = (code: string) => ({ data: null, error: { code, message: code === '40P01' ? 'deadlock detected' : 'could not serialize access' }, status: 500 });
+  it('a deadlock (40P01) or a conflict (40001) is sent again, after a short wait: the answer of the next try', async () => {
+    for (const code of ['40P01', '40001']) {
+      let n = 0;
+      const t0 = Date.now();
+      const data = await ask<string>(async () => (++n === 1 ? stopped(code) : { data: 'fait', error: null, status: 200 }), 1000);
+      expect([data, n]).toEqual(['fait', 2]);
+      expect(Date.now() - t0).toBeGreaterThanOrEqual(90);
+    }
+  });
+  it('at most twice: the third time stopped, the usual « try again » (network, server), nothing more sent', async () => {
+    let n = 0;
+    await expect(ask(async () => { n++; return stopped('40P01'); }, 1000)).rejects.toMatchObject({ kind: 'network', sub: 'server', code: '40P01' });
+    expect(n).toBe(3);
+  });
+  it('anything else is never sent again here: a refusal, a server down, a time limit, a request cancelled', async () => {
+    let n = 0;
+    await expect(ask(async () => { n++; return { data: null, error: { code: 'P0001', hint: 'changed', message: 'Déplacé.' }, status: 400 }; }, 1000)).rejects.toMatchObject({ kind: 'refusal', hint: 'changed' });
+    await expect(ask(async () => { n++; return { data: null, error: { message: 'Bad gateway' }, status: 502 }; }, 1000)).rejects.toMatchObject({ status: 502 });
+    expect(n).toBe(2);
+    const outer = new AbortController();
+    let m = 0;
+    await expect(ask(async () => { m++; outer.abort('stop'); return stopped('40P01'); }, 1000, outer.signal)).rejects.toMatchObject({ kind: 'network' });
+    expect(m).toBe(1);
+  });
+});

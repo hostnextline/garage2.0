@@ -1,11 +1,16 @@
 /* « Conversation » with a customer: the texts both ways (what the garage sent, what the customer answered), read from
    the garage's GoHighLevel number, and an answer written here, sent from that number. No GoHighLevel app is needed on
    the phone. Opened from the job (next to « Appeler ») and from the customer's file. Refreshes every 20 s while open and
-   shown; a refresh that fails never takes the reply box away (the send says itself whether it went). */
+   shown; a refresh that fails never takes the reply box away (the send says itself whether it went).
+   `extra` (Part 31, contract §21.1): what a caller draws between the messages and the reply box — ✨ Muse's strip, from
+   the job's head and the customer's file (a shared concept of this rank cannot import it). It gets the conversation, the
+   box (`setText` goes through `edit`: changed words get a new op) and two hooks around this sheet's own send: `guardSend`
+   (asked first: false = nothing sent, the box kept; a string = the op the text leaves with) and `onSent` (after it went). */
 import { useEffect, useRef, useState } from 'preact/hooks';
+import type { ComponentChildren } from 'preact';
 import { RefreshCw, Send } from 'lucide-preact';
 import { t, lang } from '../../lib/i18n';
-import { stamp } from '../../lib/dates';
+import { talkStamp } from '../../lib/dates';
 import { customer as customerRow, customerName } from '../../data/select';
 import { conversation, sendChat, errorMessage, type ChatMessage } from '../../data/api';
 import { net } from '../../data/sync';
@@ -16,12 +21,28 @@ import './conversation.css';
 
 const REFRESH_MS = 20000;
 
-export function ConversationSheet(p: { customerId: string | null | undefined; open: boolean; onClose: () => void }) {
-  if (!p.open || !p.customerId) return null;
-  return <Open customerId={p.customerId} onClose={p.onClose} />;
+/** asked before each send with the words: false = nothing sent (the box kept), true = sent as usual, a string = the op the
+    text leaves with */
+export type SendGuard = (words: string) => Promise<boolean | string>;
+/** what the `extra` slot gets (contract §21.1) */
+export interface SlotApi {
+  /** the conversation as read (oldest first); null until the first read */
+  messages: ChatMessage[] | null;
+  /** the words in the reply box, and how to put words there */
+  text: string;
+  setText: (v: string) => void;
+  /** the guard of the next sends (null: none) */
+  guardSend: (fn: SendGuard | null) => void;
+  /** told after a text went (null: nobody) */
+  onSent: (fn: ((words: string, status: string) => void) | null) => void;
 }
 
-function Open(p: { customerId: string; onClose: () => void }) {
+export function ConversationSheet(p: { customerId: string | null | undefined; open: boolean; onClose: () => void; extra?: (api: SlotApi) => ComponentChildren }) {
+  if (!p.open || !p.customerId) return null;
+  return <Open customerId={p.customerId} onClose={p.onClose} extra={p.extra} />;
+}
+
+function Open(p: { customerId: string; onClose: () => void; extra?: (api: SlotApi) => ComponentChildren }) {
   const l = lang.value;
   const c = customerRow(p.customerId);
   const [msgs, setMsgs] = useState<ChatMessage[] | null>(null);
@@ -36,6 +57,9 @@ function Open(p: { customerId: string; onClose: () => void }) {
   // signal) carries the same id and the server sends the text once (a text for another customer never reuses it)
   const op = useRef<{ text: string; to: string; id: string } | null>(null);
   const edit = (v: string) => { setText(v); if (op.current && op.current.text !== v.trim()) op.current = null; };
+  // the slot's hooks around the send (kept as they are when the slot draws again)
+  const guard = useRef<SendGuard | null>(null);
+  const sentTo = useRef<((words: string, status: string) => void) | null>(null);
   const end = useRef<HTMLDivElement>(null);
   // only the answer of the latest read is used (a slow one that comes back after a newer one is dropped), never after closing
   const asked = useRef(0);
@@ -66,10 +90,13 @@ function Open(p: { customerId: string; onClose: () => void }) {
     const m = text.trim();
     if (!m || busy) return;
     setBusy(true);
-    if (!op.current || op.current.text !== m || op.current.to !== p.customerId) op.current = { text: m, to: p.customerId, id: uuid() };
     try {
+      const g = guard.current ? await guard.current(m) : true;
+      if (g === false) return;
+      if (typeof g === 'string') op.current = { text: m, to: p.customerId, id: g };
+      else if (!op.current || op.current.text !== m || op.current.to !== p.customerId) op.current = { text: m, to: p.customerId, id: uuid() };
       const r = await sendChat(p.customerId, m, op.current.id);
-      if (r.status === 'sent') { op.current = null; setText(''); toast(t('conversation.sent'), { kind: 'ok' }); await load(); }
+      if (r.status === 'sent') { op.current = null; setText(''); toast(t('conversation.sent'), { kind: 'ok' }); sentTo.current?.(m, r.status); await load(); }
       // « pending »: the same op is still leaving (said in the app's language, the server's sentence is French only);
       // the text and its op stay for a later tap
       else if (r.status === 'pending') toast(t('customers.texting.pending'), { kind: 'bad' });
@@ -77,6 +104,7 @@ function Open(p: { customerId: string; onClose: () => void }) {
     } catch (e) { toast(errorMessage(e), { kind: 'bad' }); } finally { if (alive.current) setBusy(false); }
   };
   const smsOff = c?.sms_ok === false;
+  const slot: SlotApi = { messages: msgs, text, setText: edit, guardSend: (fn) => { guard.current = fn; }, onSent: (fn) => { sentTo.current = fn; } };
   return (
     <Sheet open onClose={p.onClose} title={t('conversation.title')} sub={customerName(c)} wide data-testid="conversation-sheet"
       footer={state === 'ok' && !smsOff ? (
@@ -100,12 +128,13 @@ function Open(p: { customerId: string; onClose: () => void }) {
             <div key={m.id} class={`conv-msg is-${m.dir}`} data-testid={`conversation-${m.dir}`}>
               <Attachments files={m.files} />
               {m.body.trim() && <p>{m.body}</p>}
-              <span class="conv-meta">{m.dir === 'in' ? t('conversation.them') : t('conversation.us')}{m.at ? `, ${stamp(m.at, l)}` : ''}</span>
+              <span class="conv-meta">{m.dir === 'in' ? t('conversation.them') : t('conversation.us')}{m.at ? `, ${talkStamp(m.at, l)}` : ''}</span>
             </div>
           ))}
           <div ref={end} />
         </div>
       )}
+      {p.extra && state === 'ok' && !smsOff && msgs != null && p.extra(slot)}
     </Sheet>
   );
 }

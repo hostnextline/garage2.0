@@ -1,6 +1,8 @@
 /* The hooks the two moment pickers share: the server's best moments (`suggest_blocks`), the clock, and the map
    window that follows the mouse on a computer. */
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { effect } from '@preact/signals';
+import { route } from '../../platform/router';
 import { today as todayOf, nowMinute, type Day } from '../../lib/dates';
 import { suggestBlocks, type Suggestion } from '../../data/api';
 import { roadsTick } from '../../data/roads';
@@ -118,6 +120,19 @@ export function useFinePointer(unknown = false): boolean {
   return useMemo(() => (typeof window !== 'undefined' && typeof window.matchMedia === 'function'
     ? window.matchMedia('(hover: hover) and (pointer: fine)').matches : unknown), [unknown]);
 }
+
+/* ERRATA 90 (round 15): a screen that opens under a mouse at rest (« Modifier » of a Muse card puts the booking screen
+   where « Modifier » was) never opens a time's words and the big map by itself — the browser says « mouseover » when the
+   page changes under a pointer that never moved (it sends no « mousemove » for that). A time is pointed only by a mouse
+   that moved since the screen changed. */
+let movedSinceScreen = true;
+if (typeof window !== 'undefined') {
+  let shown = route.peek();
+  effect(() => { const r = route.value; if (r !== shown) { shown = r; movedSinceScreen = false; } });
+  window.addEventListener('mousemove', () => { movedSinceScreen = true; }, { capture: true, passive: true });
+}
+/** the mouse moved since the screen last changed (ERRATA 90) */
+export const pointerMoved = (): boolean => movedSinceScreen;
 
 /** the mouse rests that long on a moment: the map window opens */
 export const HOVER_MS = 250;

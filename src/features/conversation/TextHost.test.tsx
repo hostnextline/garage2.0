@@ -38,6 +38,7 @@ import { TextHost } from './TextHost';
 import { chats, setChats } from './store';
 import { access } from '../../data/auth';
 import { phoneId } from '../../shared/customers/texts';
+import { route, parseHash } from '../../platform/router';
 
 const owner = (prefs: Record<string, boolean>, id = 'owner-1') => ({ id, roles: ['owner'], owner: true, prefs, rights: {}, trucks: [] }) as unknown as Access;
 const box = document.createElement('div');
@@ -88,5 +89,48 @@ describe('the alert repaired by itself', () => {
     access.value = owner({}, 'owner-none');
     await draw();
     expect(h.repaired).toEqual(['owner-texts']);
+  });
+});
+
+describe('ERRATA 90: the booking screen of a Muse card (« Modifier ») — nothing covers « Marc a déjà un rendez-vous … » nor « Réserver »', () => {
+  const at = (hash: string) => act(() => { route.value = parseHash(hash); });
+  afterEach(() => { route.value = parseHash('#/'); });
+  it('the window folds into its head while that screen is on (no peek), and comes back as it was when the person leaves it', async () => {
+    access.value = owner({ texts: true });
+    h.texts = [{ id: 't9', phone: '+15145550802', name: 'Marc', body: 'Jeudi ?', at: new Date().toISOString() }];
+    setChats([{ phone: '+15145550802', name: 'Marc', state: 'open', seenAt: '2026-11-16T10:00:00Z' }]);
+    await draw();
+    await flush();
+    const input = q('text-window-input') as HTMLTextAreaElement;
+    await act(() => { input.value = 'Bonjour Marc, jeudi 8 h ?'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+    const before = q('text-window');
+    expect(before?.classList.contains('is-held')).toBe(false);
+    await at('#/book?muse=11111111-1111-4111-8111-111111111111');
+    // kept, hidden (the same element: its words, its strip, its scroll), out of reach; a round head for it, at the top right
+    expect(q('text-window')).toBe(before);
+    expect(q('text-window')!.classList.contains('is-held')).toBe(true);
+    expect(q('text-window')!.getAttribute('aria-hidden')).toBe('true');
+    expect(q('text-heads')!.classList.contains('is-held')).toBe(true);
+    expect(box.querySelectorAll('[data-testid="text-head"]')).toHaveLength(1);
+    expect(q('text-peek')).toBeNull();
+    expect(chatOf('+15145550802')?.state).toBe('open');
+    // back: the window as it was
+    await at('#/');
+    expect(q('text-window')).toBe(before);
+    expect(q('text-window')!.classList.contains('is-held')).toBe(false);
+    expect((q('text-window-input') as HTMLTextAreaElement).value).toBe('Bonjour Marc, jeudi 8 h ?');
+    expect(q('text-heads')).toBeNull();
+  });
+  it('a tap on the head opens it anyway on that screen; the app\'s own booking screen (no card) never folds it', async () => {
+    access.value = owner({ texts: true });
+    setChats([{ phone: '+15145550802', name: 'Marc', state: 'open', seenAt: '2026-11-16T10:00:00Z' }]);
+    await at('#/book?muse=11111111-1111-4111-8111-111111111111');
+    await draw();
+    await flush();
+    expect(q('text-window')!.classList.contains('is-held')).toBe(true);
+    await act(() => { q('text-head')!.click(); });
+    expect(q('text-window')!.classList.contains('is-held')).toBe(false);
+    await at('#/book');
+    expect(q('text-window')!.classList.contains('is-held')).toBe(false);
   });
 });

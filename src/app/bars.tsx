@@ -10,12 +10,17 @@ import { NAV, QUICK, navLabel, tabItems } from './nav';
 import { currentNav, type NavKey } from './routes';
 import { openQuick } from './QuickSheet';
 import { SyncChip } from './sync';
+import { museSlot } from '../services/bubbles';
 
+/** the garage's name in a few words, for a narrow phone's top bar (ERRATA 77: at 320 px « Mécanique Mobile … »): its last
+    word when the name has several (« H.I.S »), else the name */
+export const shortName = (name: string): string => { const w = name.trim().split(/\s+/); return w.length > 1 ? w[w.length - 1] : name.trim(); };
 function Logo() {
   return (
     <a href="#/" class="brand" aria-label={garageName.value}>
       <img src="./logo-his.png" alt="" width="40" height="40" />
-      <span class="brand-name">{garageName.value}</span>
+      <span class="brand-name brand-long">{garageName.value}</span>
+      <span class="brand-name brand-short" aria-hidden="true">{shortName(garageName.value)}</span>
     </a>
   );
 }
@@ -64,12 +69,15 @@ export function Sidebar() {
   );
 }
 
+/** the phone's top bar: the logo, the sync state, and ✨ at its right end (ERRATA 62: Muse's host draws its button in
+    `museSlot`; empty for someone without Muse) */
 export function TopBar() {
   return (
-    <header class="topbar glass glass-thin">
+    <header class="topbar glass-read glass-thin">
       <Logo />
       <span class="grow" />
       <SyncChip />
+      <span class="topbar-muse" ref={(el) => { if (museSlot.peek() !== el) museSlot.value = el; }} />
     </header>
   );
 }
@@ -86,5 +94,5 @@ export function TabBar() {
     <button key="add" type="button" class="tab tab-add" onClick={openQuick} aria-label={t('shell.quick.title')} data-tour="quick-add" data-testid="quick-add"><span class="tab-add-ring"><Plus size={28} /></span></button>
   ));
   list.push(tab('more', t('shell.nav.more'), Menu, '#/more'));
-  return <nav class="tabbar glass-strong glass-thin" aria-label={t('shell.menu')}>{list}</nav>;
+  return <nav class="tabbar glass-read glass-thin" aria-label={t('shell.menu')}>{list}</nav>;
 }

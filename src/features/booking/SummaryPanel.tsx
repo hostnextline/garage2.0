@@ -5,7 +5,9 @@ import { t } from '../../lib/i18n';
 import { duration, today as todayOf } from '../../lib/dates';
 import { money } from '../../lib/money';
 import { customerName, vehicle as vehicleRow, vehicleLabel, truckLabel } from '../../data/select';
-import { Panel, Kv, Money, BigStep } from '../../ui';
+import { Panel, Kv, Money, BigStep, Banner } from '../../ui';
+import { appointmentWhen, oneDot, screenWords } from '../../shared/muse/cards/words';
+import { comingAppointment } from './coming';
 import { carDraftLabel } from '../../domain/moment/logic';
 import { choiceWords } from '../../domain/moment/choice';
 import { blockPhrase } from '../../domain/moment/words';
@@ -29,9 +31,23 @@ function stepSub(b: Booking): string {
 export function BookStep(p: { b: Booking; onClick: () => Promise<void> }) {
   const { b } = p;
   const walkIn = b.a.walkIn;
-  return (
+  const step = (
     <BigStep icon={walkIn ? <Wrench /> : <CalendarCheck />} label={walkIn ? t('booking.confirmWalkIn') : t('booking.confirm')} sub={stepSub(b)}
       disabled={!!b.miss && !showsFix(b.miss)} onClick={p.onClick} data-tour="book-confirm" data-testid="book-confirm" />
+  );
+  // ERRATA 85: opened by « Modifier » of a Muse booking card — the customer's coming appointment, above « Réserver »
+  const coming = b.a.museId && !walkIn ? comingAppointment(b.d.customerId, b.d.car || null) : null;
+  if (!coming) return step;
+  const first = (b.cust?.first_name || '').trim() || t('museCards.booking.someone');
+  const words = screenWords(oneDot(t(coming.blocks || !coming.car ? 'museCards.booking.hasAppt' : 'museCards.booking.hasApptCar',
+    { name: first, when: appointmentWhen(coming, b.l), car: coming.car ? [coming.car.year, coming.car.make, coming.car.model].filter(Boolean).join(' ') : '' })), b.l);
+  return (
+    <div class="stack book-step-coming">
+      {coming.blocks
+        ? <div data-testid="book-coming" data-blocks="true"><Banner kind="warn">{words}</Banner></div>
+        : <p class="small muted book-coming-other" data-testid="book-coming" data-blocks="false">{words}</p>}
+      {step}
+    </div>
   );
 }
 

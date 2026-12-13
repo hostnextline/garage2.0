@@ -47,7 +47,7 @@ import at each `npm test` (« The architecture test », below).
 | `src/i18n` | the dictionaries | each other only; read by `lib/i18n.ts` and `client/i18n.ts` |
 
 Rank of the shared concepts (a shared module imports only lower ranks): sign 0, look 0, export 0, app 0, places 1,
-map 2, charts 2, vehicles 3, customers 4, stock 4, moment 5, jobs 6, invoices 7, guide 8.
+map 2, charts 2, vehicles 3, customers 4, stock 4, moment 5, jobs 6, invoices 7, guide 8, muse 9.
 
 ```
 src/
@@ -77,7 +77,8 @@ src/
   ui/                   the design kit (import from '../../ui'); ContextMenu (right-click / long press), hooks, backdrops
                         (the H.I.S pictures); styles/ (tokens, base, components, menu)
   services/             theme (the look), backdrop (my photo behind the glass), position (shared during the day), push (the
-                        alert while the app is closed), bubbles (what 🤖, « Appel entrant » and « Texto entrant » share),
+                        alert while the app is closed), bubbles (what ✨ Muse, « Appel entrant » and « Texto entrant » share:
+                        museOpen / setMuseOpen, museState, museCovers, textInView),
                         roadsSweep (« Vraies routes »: the trips left, measured in the background by the owner's or the
                         office's app), tripRefresh (the driver's phone asks the arrival time again while it drives)
   shared/               one folder per concept (rank):
@@ -97,10 +98,13 @@ src/
                         Attachments, texts, conversation.css
     stock/ (4)          needsView (NeedsCard), inventory.css
     moment/ (5)         BlockPicker, WindowPicker, PickGrid, PickList, MomentMap, DayRoute, RoutePreview, ServicePicker,
-                        notify, preview, useDayWindows, roadNote (the words while a road is not drawn), parts
-                        (RoadsBanner: « mesure en cours » / « pas encore mesurées »), booking.css
+                        notify (+ showNotifyOutcome: a text's outcome without the toasts, for a Muse card), preview,
+                        useDayWindows, roadNote (the words while a road is not drawn), parts (RoadsBanner: « mesure en
+                        cours » / « pas encore mesurées »), RouteInline (in RoutePreview: a card's map) and RouteListsInline
+                        (« Avant » / « Après » of a day's order; an area's pin without minutes), booking.css
     jobs/ (6)           JobTicket, CarFirst, CarCheckSheet, CarHistory, PartsSheet, StepButton, TextOutcome, flow, parts,
-                        select, bookedBy, carWords, vinStep, jobs.css; « Déplacer »: MoveSheet (the one move sheet: the job
+                        select, bookedBy (« Réservé par Hassan avec Muse », the pilot's own account alone), carWords,
+                        vinStep, jobs.css; « Déplacer »: MoveSheet (the one move sheet: the job
                         screen's, and in place through MoveHost: openMove(id), mounted by the Carte, Vue d'ensemble and
                         Aujourd'hui; `fromList`: the message 6 s with « Voir », a move kept on the phone asks « Texter … ? » once sent,
                         window mode opens on the stop's day), moving (mayMove: booked + « Réserver » + no move waiting;
@@ -114,8 +118,14 @@ src/
     invoices/ (7)       InvoicePanel, PaySheet, Lines, send, share, pdf, usePdf, useDraft, select, invoices.css; the Coffre
                         sheet (CoffreHost, CoffreSheet, coffre.css)
     guide/ (8)          GuideCard, TourOverlay, tour, tour-steps, checklist, guide-data, words, guide.css
+    muse/ (9)           ✨ Muse's app side shared by the panel, Réglages and the conversations: events (copy of the
+                        server's, byte for byte), cardTypes (copy of muse/cards.ts), api (the cards' buttons: confirm, pick,
+                        revise, cancel, undo, proposal, usage), cards/ (MuseCard draws any card: ActionCard, BookingCard,
+                        MomentsCard, OrderCard, WhoCard, SettingCard, RequestCard, StopCard, ShowCard, DayMapCard; useCard,
+                        state, words, CardMap, PlaceField, SmsLine), cards.css; chat/ (ReplyStrip: Muse inside a customer's
+                        conversation; api; PilotSettings: « Pilote automatique » in Réglages → Muse; chat.css)
   features/<section>/   the screens of a section and their private parts: account, agenda, auth, booking, coffre,
-                        conversation, customers, dashboard, guide, hermes, hours, info, inventory, invoices, jobs, map, oil,
+                        conversation, customers, dashboard, guide, hours, info, inventory, invoices, jobs, map, muse, oil,
                         overview, quotes, settings, team, timesheet, today, treasury
   app/                  the frame: App, Shell (bars, menu, banners), routes (every address), nav (the menu), « Plus » (more,
                         MoreScreen)
@@ -124,8 +134,9 @@ src/
   i18n/fr|en/<section>.ts   one dictionary file per section
 supabase/migrations     the database: tables, rights, planner, money rules (the truth — read it)
 supabase/functions      server functions: notify, enroute (a job's trip; return / return_end: the way back to the start), client, book, stripe, vin, team, conversation, backup,
-                        drive (« Vraies routes »: warm, sweep, status); _shared/roads.ts (the measuring, for drive and
-                        book), _shared/tomtom.ts (TomTom on the server: « Je pars »'s route, the Matrix requests)
+                        drive (« Vraies routes »: warm, sweep, status), ring, recon, muse (✨ Muse, Part 31: section
+                        « Muse » below); _shared/roads.ts (the measuring, for drive and book), _shared/tomtom.ts (TomTom
+                        on the server: « Je pars »'s route, the Matrix requests)
 ```
 
 Where new code goes:
@@ -246,7 +257,9 @@ Query conventions used across sections: `#/book?customer=ID`, `#/book?walkin=1`,
 
 CSS: use the tokens (`var(--ink)`, `--ink-2`, `--line`, `--accent`, `--sp-*`, `--t-*`, `--r-*`, status `--st-*`) and the
 classes in `src/ui/styles/*.css` (`stack`, `stack-lg`, `row`, `row-wrap`, `between`, `grow`, `grid-2`, `muted`, `faint`,
-`num`, `small`, `ellipsis`, `glass`, `glass-strong`). Put a section's own CSS in `features/<section>/<section>.css`,
+`num`, `small`, `ellipsis`, `glass`, `glass-strong`, `glass-read` — the same glass over a denser tint `--glass-read`, for a
+surface that carries words OVER the page: Muse's panel, the conversation window, the app's menu, the top and tab bars; ERRATA
+56, `src/ui/glassRead.test.ts` checks every theme's tint and its AA contrast). Put a section's own CSS in `features/<section>/<section>.css`,
 imported by its screen, with class names prefixed by the section (`.agenda-…`); CSS that several sections use sits
 with its shared concept (e.g. `shared/places/customers.css`, `shared/invoices/invoices.css`, `shared/moment/booking.css`)
 and each screen that needs it imports it. Glass only on large surfaces. Every colour must work in the 6 themes (H.I.S
@@ -463,6 +476,737 @@ REARRANGE.md of the work folder; CLAUDE.md « Things to know » says what it doe
   `tests/api/textos-journee.test.mjs`; end to end `tests/e2e/reorganiser.test.cjs` (+ `reorganiser.helpers.cjs`: a mouse
   drag, a finger through the DevTools protocol, the save, the oracle) and the steps it changed in `deplacer`, `plages`,
   `routes` (4a).
+
+## ✨ Muse (Part 31) — the assistant of the app
+
+The law is the contract of the work folder (`muse/CONTRACT.md` v2 + `ERRATA-v2.md`). Muse replaces 🤖 Hermes (removed:
+its function, its screens, its words; its table goes with `20261210000200_sans_hermes.sql`, applied last on live with
+Hassan's go). Muse answers on the server, as the person who asks, with exactly that person's rights, and changes NOTHING
+without a tap: a change is a card, « Confirmer » runs it.
+
+**The function `muse`** (`supabase/functions/muse/`, `verify_jwt` off). One request = one action (`handler.ts`):
+
+| Actions | Module | What |
+|---|---|---|
+| `ask` (SSE), `stop` | `loop.ts` | the checks in order (who, Muse on and the role, the question ≤ 4000, ≤ 3 JPEG photos, brakes, the month's budget, one question at a time: lease `q:<staff>`), then ≤ 8 rounds with Meta (Chat Completions, `MUSE_BASE`, `MUSE_KEY`), tools 4 at a time, the limits (24 calls, 120 000 characters, 5 proposals, 0.50 $ US, 140 s → `cut`), « Arrêter » = `stop_at` read every 2 s |
+| `thread`, `log`, `actions`, `usage` | `history.ts` | the person's own conversation (last 20, cards drawn again); the owner's « Questions de l'équipe » (100 a page, the admin's `private` rows to him only); the month's spend |
+| `confirm`, `pick`, `revise`, `cancel`, `undo`, `proposal`, `card` | `actions.ts` | the cards' buttons: claim once (`muse_claim`: a booking card also against the real appointments, ERRATA 78), re-check the switches and the gates, the basis, then each step with its own op `opOf(proposal, step)` (UUID v5, `ops.ts`), as the person with the audit headers (`db.ts`: `x-his-via: muse`, `x-his-muse-action`); `card` (ERRATA 72 d, 78 b) reads a proposal's card as it is now — a booking card read against the jobs (`withJobs`: a job of the customer made after it ends it `booked`, written once; a coming one is said) |
+| `chat_draft` (+ `hold`), `chat_sent`, `chat_ignore`, `pilot_pause` | `chat/draft.ts` | a reply drafted when a person OPENS a customer's conversation (`chat/profile.ts`: the least-privilege profile; `chat/lint.ts`; `chat/who.ts`: « C'est qui ? ») |
+| `auto`, `pilot` | `pilot/run.ts` | the autopilot (built, OFF): woken by `ring` with the text's id and an HMAC (`MUSE_AUTO_SECRET`), signs in as « Muse (auto) » (`pilot/bot.ts`: a kept token that no longer works — the account made again — is dropped and the pilot signs in again in the same run, errata 17), « Essai » first; `pilot/caps.ts` (hand-off words, hours, caps, time), `pilot/check.ts` (the second read), `pilot/push.ts` |
+| `requests`, `request_note` | `tools/admin/requests.ts` | « Demandes de changement » (the admin only) |
+
+Pure modules (no value import, read by the unit tests): `meta.ts` (the request body, the stream reader of Meta's real
+chunks, retries), `cost.ts` (micro-dollars from Meta's `usage`), `prompt.ts` (the rules first, then now / person /
+screen), `packs.ts` (≤ 16 tools a request, whole packs: the core 6, then the admin's plain back-office words (him only), the
+question's words, the generic verbs (« ajoute »…), the screen's pack last; `more_tools` adds one next round), `scrub.ts`, `columns.ts`, `taint.ts`, `tools/gates.ts`,
+`chat/lint.ts`, `pilot/caps.ts`, `ops.ts`, `words.ts`. What reaches Meta: each tool's `model` part only (`card` goes to the
+app), cut to `columns.ts`' lists, walked by `scrub.ts` (numbers, e-mails, streets, postal codes, positions, links, tokens →
+« [téléphone] », « [adresse] »…; uuids kept: the model passes them back; the street addresses by ONE reader,
+`addressSpans`, which `words.ts` uses for the card's address box too, the text read folded (case, accents), in THREE
+street layers, then a FOURTH, last one, the number backstop, and the street mentions (round 7: TWO NETS, below): (1) the streets of OUR OWN files — `streets.ts` keeps their names in the instance's memory, read with the server's
+key and refreshed at each question, draft and pilot run (errata 12); (2) the generic forms: a civic number and a type
+(« ch / pl / crois » without their period too when « de / du » and a name follow, « mtée »), « de / du / de la / des /
+d' », « Saint- », a direction, after « adresse / au / chez (nous, moi…) / c'est le / je reste / at / my place is / come
+to / habite », capitalised words or ALL CAPS ones, a numbered street; a number and its street on two lines are read as
+one; (3) the streets of the REGION (errata 13): `data/region-streets.ts`, 16 948 street names of Montréal, Laval,
+Longueuil, the Rive-Sud and the Rive-Nord, Vaudreuil and Saint-Jean (latitude 45.0–46.0, longitude −74.6 to −72.8), built
+once from OpenStreetMap — « © les contributeurs d'OpenStreetMap », licence ODbL 1.0
+(https://www.openstreetmap.org/copyright) — by `node ops/generateurs/rues/build.mjs` (one Overpass query, names and road
+kinds only; `--raw <csv>` rebuilds from a saved answer; it never writes a cut list: Overpass' error markers are searched in
+the WHOLE answer, every line must be « highway <TAB> name », fewer than 15 000 names or fewer than the file holds →
+nothing written, `ops/tests/rues.test.mjs`), folded like a text (no type, no « de / du », no direction, « st » = « saint »;
+a word that is a type AND the street's own name stays: « avenue du Parc » → « parc », « Park Avenue » → « park »),
+loaded once per instance by `region.ts` (imported first by `handler.ts`: about 19 ms, the first scrub about 6 ms) — and
+the everyday words (ERRATA 39, round 7): `data/vocabulary.ts`, the 50 000 most frequent words of French and of English from
+hermitdave/FrequencyWords (https://github.com/hermitdave/FrequencyWords, 2018 content from OpenSubtitles 2018, files
+`content/2018/fr/fr_50k.txt` and `content/2018/en/en_50k.txt`; content licence CC BY-SA 4.0, © Hermit Dave and the
+contributors; the folded list derived from it is shared under the same licence), folded like a text (46 610 French and
+48 491 English words), built by `node ops/generateurs/vocabulaire/build.mjs --raw <folder>` from the two saved files, each
+checked against its sha256 first (fr `f81f7c57…`, en `5351ff40…`), never a cut list (fewer than 45 000 words a language →
+nothing written, `ops/tests/vocabulaire.test.mjs`); such a word (or its feminine or plural) is never a near-match of a
+street, and a street name ON FILE that is one becomes « [rue] » only after a word that says a street (below); a
+listed name of several words is matched WHOLE whatever its first word (« notre dame », « le corbusier », « grand
+boulevard »); a SINGLE word that is also a make, a model, a tire brand, a unit, a month, a day, a number word, a shop word
+or a countable noun (scrub.ts `DENY`, `COUNTED`, `bareRefused`) counts only with its type or after a lead (« j'habite
+au », « at »: a lead beats a make) — a make that is a street when the number cannot be a car's year nor a count
+(« 5900 Cadillac »), a town with 3 digits; 1- and 2-digit civic numbers count (« 88 querbes »), but in a list of counts
+(« 2 Tremblay et 1 Gagnon », « Les 4 Gagnon »: `countList`); the list is read after « rdv / job / camion / 10h » too,
+never after a document's, a part's or a highway's number (« facture / soumission / estimation / commande / dossier / n° /
+réf / bon de travail », « pneus 225 », « la 440 », « sortie 41 de l'autoroute 20 »), a car's year or model number
+(« Lexus RX 350 », « Civic 2012 », « Sprinter 2500 »), nor a time's minutes; the unit after a street goes with it (« #204 »,
+« app 3 », « bureau 2300 », « suite 1100 », « local 4 », « unité 5 », « porte 2 »: one « [adresse] »); a postal code with any
+spaces around its dash. BEFORE EVERY LAYER, ONE NORMALISATION (ERRATA 28, `normalise`; what Meta receives is the
+normalised text): NFKC (fullwidth, mathematical, circled, superscript and subscript digits and letters → plain), every
+decimal digit of any script (Arabic-Indic, Persian, Devanagari, Thai…) and the dingbat circled digits → 0–9, a keycap or a
+mark put on a digit → the digit, the format and invisible characters dropped (soft hyphen, zero-width spaces and joiners,
+word joiner, direction marks, variation selectors…), the blank fillers (Hangul, Braille) and every Unicode space or tab →
+a space, the Unicode line breaks → a line break (« ٢١٦٠ cartier » is « 2160 cartier » for every layer). Postal codes and
+phones (ERRATA 32): a postal code is letter-digit-letter, at most 3 signs with spaces around them, digit-letter-digit, any
+case, letters glued before or after (« H2G/2P3 », « h2g2p3qc », « MontréalH2G 2P3 »); a phone is a run of digits with at most
+3 signs between two of them, 10 digits (11 with its « 1 ») grouped as a phone is (whole, 3-7, 3-3-4, 3-3-2-2, digit by
+digit, in pairs: « 51 45 55 12 34 »), or such a group inside a longer run (« camion 2 514 555 12 34 »); measured: no false
+positive more than round 5 on 878 texts. TWO NETS (round 7, ERRATA 36–41; the lead's principle): an address that leaks needs a civic number AND its street. Net 1
+guards the number, net 2 guards the street: a leak now needs BOTH nets to fail at once. In `scrub.ts` one place decides each
+question: `explained` (« what closed context explains this number »), `streetAfter` / `streetAt` (« is a street right after
+it »), `mentionsIn` (« is this a street mention »). **Net 1, the number backstop** (ERRATA 18, 21, 26–30, 34, 37, 38: the
+fourth and LAST layer, on every free text going to Meta, never in the card's box): a number's fate is a CLOSED context right
+next to it that says what it is, and a street right after it, which ALWAYS beats the context. A word list made to keep a NAME
+(the deny list) never keeps a number. In plain words: a street's name glued to the number hides it (« 14papineau », and since
+round 7 a typo of 7 letters or more, « 12lajeunese »); a UNIT before it hides it, always (« app / appt / apt / appart /
+appartement / logement / log / unité / unit / suite / local / bureau / porte / condo / chambre », « no / n° / numéro / # / : »
+between; a unit word glued to its number is split first: « app3 » → « app 3 »); a lead that says where someone lives hides it
+(« j'habite », « adresse », « I live at », « reste » in any form — « je reste au 2160 », « sa mère reste 1450 » — but « il
+(me / nous…) reste 40 », « reste 40 à payer » and « reste 40 $ » are money: ERRATA 38); « je suis à / on est à / c'est à /
+chez nous à » + a number is where someone is, never a time unless written « h » or « : » (« je suis à 1145 »); a weak lead
+(« au », « at », « chez nous », « c'est le ») before a small number with nothing after it hides it (« sur avalon⏎au 12 »);
+A STREET RIGHT AFTER IT hides it: the next word (whatever spaces, line breaks, signs or emoji stand between) or the word after
+a civic's letter or « bis / ter / sur / dans / on », being a street type with its name, a street on file, ANY name of the
+region's list (makes, models, brands, colours, common words included) or a near-match of one — one edit away (a letter added,
+dropped, changed, or two neighbours swapped: « beaubein », Damerau, ERRATA 38) after doubled letters are collapsed, and never
+a word of the language (`data/vocabulary.ts`, the 50 000 most frequent French and English words, or its feminine / plural:
+« signée », « rouille », « poulie » are no streets; ERRATA 39); the closed exceptions (ERRATA 26, 37, 40.1): a day 1–31 or
+« 1er » right before a month's name is a date even when the month is a street (« lundi 4 janvier », « au 9 janvier »); a car's
+year right after the car's words before a colour, a trim or no name (« Civic 2012 grise »; never before another make or
+model: « civic 1985 lincoln »); a year before a make AND its model (« 2015 Ford F-150 »); a count of a car, a brand or a
+colour in the plural, with its model or size after it, or in a list of counts of cars, brands or colours (« 2 Golf et 1 Jetta
+»; never « 12 golf, 2 chiens »). Then: 3 to 5 digits are hidden unless a closed context explains them (DEFAULT-DENY); 1 or 2
+digits a word follows are hidden unless a closed context explains them (ERRATA 27a). A COUNT AGREES (ERRATA 37): 1 and a
+singular, 2 or more and a plural or an invariable name (a car, a model, a brand, « cca », « rdv »…); a number right after « le
+/ la / au » is never a count (« le 7 porte », « au 8 garage »). THE CLOSED CONTEXTS (`explained`): money (a currency, « $ »,
+the price words « payé / coûte / prix / total / montant / dépôt / facturé / chargé / doit / solde / balance / acompte / taux /
+tarif / budget », « chacun / chaque / + pose / l'unité » after; since round 7 a service's price said bare: « Alignement 129 »,
+« pose 120 », « 95 pour l'inspection »); a unit after it; a decimal; round thousands; a mileage word; a document's noun
+(« facture / soumission / estimation / commande / dossier / PO / réf », « bon » only in « bon de commande / de travail / no /
+n° / # », a job's number « Job 1234 »); a part's number (« pièce (numéro) », a parts brand of the closed list, « ampoule /
+filtre / bougie » + its number; « Denso 280-0367 » is no phone, « Brembo 09.9772.11 » no position); a phone's last 4 shown as
+such; a car's year next to the car's words; a model's number from its make's CLOSED list (`data/car-models.ts`); a 24-hour time
+after « vers / à / avant / après / entre / dès » only when no street, near-match or type follows within 3 words and the text
+mentions no street (ERRATA 38); a code starting with 0; for 1 or 2 digits: a count (above; a participle « 4 posés », « en
+stock », a ratio « 7 fois sur 10 », a rate « 2 par cylindre », a weekday « 4 lundi », « à » + a town « 2 à Longueuil »), a
+list of counts, a date (a month after or before, a weekday before, and a day said bare: « avant / après / pour / dès / depuis
+le 20 », « jusqu'au 15 », « le 18 pour / si / ou… »), a time's minutes, a highway or an exit, « camion / truck / van / job /
+équipe / voiture » before it, an object's own number (« pont 2 », « clé numéro 7 », « groupe 35 »), « qui / que » after it,
+an ordinal, « fois / x ». Round 8 (ERRATA 43, 44; `priceWin`, each under the veto, which `hiddenWhy` reads first): a range
+of days (« du 22 au 29 », « entre le 12 et le 15 »); an hour said in words (« 9 to 5 », « until / till / by / from / at 6 »
+with 1–12 or a 24-hour time, never « at » right after a street's name: « Fleury at 12 » hides both, « at » is also the English
+« au »; « jusqu'à 6 », « à partir de 9 » with 1–24 or a 24-hour time); a 24-hour time beside a word of
+time (« done 1610 », « ETA 1430 », « arrivé 0815 », « job finie 1645 »; fix7's guard of a 24-hour time still applies: no street
+within 3 words, no street mention in the text); a number joined by a dash to a group holding letters (a part's code: « 15400-
+PLM-A02 », the veto read after the whole code; never a civic's letter « 4500-A »); 2–4 digits then « ? » in a text that asks a
+price (« combien, prix, coûte, cher, estimé, soumission, quote, how much »: « C'est combien? 250? 300? »); « reste N » is money
+when the same text holds a money word (« payé, $, dû, doit, solde, balance, facture, cash, comptant, virement, montant,
+acompte ») or « à payer » / a currency follows it, otherwise « reste » is « habite » (a strong lead). A unit word and ONE
+letter is a unit: the letter becomes « [n°] » (« app B », « unit C »; never « suite à », « l'app a planté », « the app I
+use »). A text that is ONLY « le / au / # / n° / no / numéro / number » and a number of 1 or 2 digits, or that number alone
+(signs and emoji allowed), hides it whatever explains it (ERRATA 42 P2: the second text of « Fleury svp » / « le 12 »; never an
+ordinal « le 1er »); since round 9 also « número / c'est / it's / at » (« c'est 14 », « at 12 »). Round 9 (ERRATA 47 R2, 48): the
+words that name a civic hide the number after them whatever follows (`CIVIC_WORDS`: « numéro civique 12 », « civique : 8 »,
+« le / mon numéro (c')est 9 », « house / street / civic number 12 », « the / my number is 22 »); « apartment / apartamento /
+departamento / apto / apartman » are unit words (glued too: « apartment12 »); a bare day, a range of days or « N qui » with a
+house word within the 6 words after it (`HOUSE`: porte, balcon, maison, garage, entrée, escalier, galerie, sonnette, duplex,
+triplex, bloc, bâtisse, immeuble, cour, door, house, porch, balcony, stairs, building, gate) is where someone lives, never a
+date nor a thing (« le 12 avec la porte verte », « le 6 qui a le balcon bleu », « du 9 au 11, la maison grise »; its price: « on
+revient le 14 pour la porte du conducteur » hides the 14); right after « au / à / chez / sur / at » (`placeBefore`) a number is
+never a service's price (« au 12 pour la vidange ») nor a price asked (« C'est combien pour venir au 4520? »); « dólares / reais
+/ pesos » are money, never a street. ERRATA 31 (a street named anywhere in a text hid its loose small numbers) is WITHDRAWN: net 2 hides
+the street instead. **Net 2, the street mentions** (ERRATA 36, 42, `mentionsIn`): a mention of a street becomes « [rue] » —
+never a town (« à Laval » is the area, sent: §12), except a town that is also a street of the region after « sur / su / on »,
+with a street type, or before a direction (ERRATA 42 P6: « sur Sherbrooke », « I'm on Laval », « rue Verdun », « Sherbrooke
+est »). A mention is (a) a street type and its name (« rue des Érables », « boul.
+Saint-Laurent », « Elm Street »; « Quelle rue? Lajeunesse »; « route / place / côte… » only before a capitalised or listed
+name; never « autoroute 40 »; since round 9 a numbered street, ERRATA 47 R3: « la 4e avenue », « 1re Avenue », « 10e Rue »,
+« 4e rang », « 6th avenue »), (b) a street of OUR FILES that is no everyday word, anywhere (an everyday one only as below),
+(c) « sur / on / coin / au coin de / au bout de / en face de / près de / proche de / à côté de / derrière », since round 8 «
+su / sul / dans le bout de / en arrière de / pas loin de » (ERRATA 42 P3) and « near / behind / off / corner of / across from
+/ next to » (P5), or a strong lead (« j'habite », « je reste », « I live on / at », « my address is », « adresse », and «
+la rue c'est / ma rue est / the street is », P4) then a name of the region's list or a near-match (« on » only before a capital, after « I'm / we're / live… », or before a name that is no French word: never « on
+ferme »), (d) a name of the list then « est / ouest / nord / sud » (« est » ending its clause; since round 9b, ERRATA 52, a
+lower-case « est » is the direction only before the end of the text, a sign, a number — bare or after « le / au / no /
+numéro », fix9b's reading: a town has no (f) and « Sherbrooke est le 14 » would leak by both nets —, a unit word, a town or a
+street type, otherwise it is the verb and the name stays: « Julie est en retard », « Tremblay est passé hier », « Martin est
+là »; « fleury est, le 12 », « Sherbrooke est », « Fleury est Montréal » are hidden; « Est », « EST », « ouest / nord / sud »
+unchanged), (e) a corner: two names joined
+by « coin / angle / intersection / & / / », or « coin X et Y », (f) a name of the list or a near-match then, within 3 words,
+« # / no / n° / numéro / le / au » and a small number WHATEVER explains it, but a month after it (ERRATA 42 P1: « c'est
+Papineau le 22 avec le balcon bleu »; « Fleury le 12 décembre » is a date), or a small number nothing explains (« Wagner, le
+12 :) », « Fleury, 4 :) »); since round 9 (ERRATA 47 R1) up to 12 words after the name for a MARKED small number that ENDS the
+text (marks also « number / civique / c'est / it's »; an ordinal « au 2e », a count « 3 maisons », a « fois » or a hidden word
+does not stop the reading, a date or any other number does: « Fleury, en haut du dépanneur, le 12 », « Papineau entre Jarry et
+Villeray, le 22 », « Garnier, au 2e, le 6 »); a name right after a PERSON WORD (« client / cliente / rappeler / appeler /
+texter / contacter / call / text / technicien / tech » and the titles; a first name then a surname too) is a person's for
+these marked readings — only an unmarked small number nothing explains right after it still makes it a street (« Rappeler
+Martin le 12 pour la vidange », « Client Tremblay, Civic grise, freins avant, revenir le 14 » keep the name); and the name a
+hidden civic stands right before (« [n°] beaubein »: never an everyday word, never after a number a closed context explained:
+« facture [n°] Julie »), (g) a text that is only a name (« Lajeunesse »), since round 9 with polite words beside it too
+(ERRATA 48 G1: « svp / stp / merci / please / thanks / thx / pls / plz »: « Fleury svp », « Garnier merci »), since round 9b
+with a floor beside it (ERRATA 51, `floorAt`: « en haut / en bas / upstairs / downstairs / au 2e — « au » and an ordinal — / au
+sous-sol »: « Fleury en haut », « Garnier au 2e »; it closes verify8 v23), since round 10 with a landmark phrase beside it
+(ERRATA 61, `landmarkPhrases`: « en face du / près du / à côté du / proche du / pas loin du » and one whole word, « Beaubien
+en face du parc », « Fleury est près du métro »; « en face du Petro-Canada » is no whole word), since round 11 the phrase also
+takes a landmark of ERRATA 49's list, its words joined by spaces, dashes or apostrophes, or « parc » and one word (ERRATA 71,
+`landmarkAfter`: « Beaubien en face du Jean Coutu », « Jarry près du Tim Hortons », « … du Couche-Tard / du Petro-Canada /
+du McDonald's / du Super C », « Fleury en face du parc Ahuntsic »). LANDMARKS are
+no streets (ERRATA 49, round 9): a closed list of Québec landmarks and chains is never a mention, whatever stands before it
+(`LANDMARKS`: Jean Coutu, Couche-Tard, Tim Hortons, Pharmaprix, Uniprix, IGA, Metro, Provigo, Maxi, Super C, Canadian Tire,
+Walmart, Costco, Dollarama, McDonald's, SAQ, Desjardins, Banque Nationale, Shell, Petro-Canada, Esso, Ultramar, CLSC,
+dépanneur; with a type it is a street: « boulevard Desjardins »); under a marker of (c), a word in lower case of the 50 000-word
+lists after an ENGLISH article is a landmark, unless on file (« near the park », « across from the marina »; the French places
+were no mention already: « en arrière de l'école », « près du parc », `PLACE_WORDS`). Decisions (fix9, CONFIRMED by the lead, ERRATA 53): the
+article is required — without it a lower-case name stays a street (« I live on cartier, 12 » would leak by both nets: 3 439 of
+the region's 11 082 one-word names are French words of the lists, and (f) never reads a lower-case French word); and only an
+English one — « du / de la / de l' / des » are the street names' own particles (« sur de la montagne, 12 » is Rue de la
+Montagne); « near city hall », « Adresse principale » keep their « [rue] ». Net 1 is unchanged by it (a text naming a landmark
+still counts as naming a street for a 24-hour time). A name of the deny list
+(a make, a model, a brand, a colour, a common word, the places of a town: « parc », « école ») becomes « [rue] » only with a
+type, on file, after a marker written with a capital (« sur Wagner »), after « sur / su / sul » right before it in lower case when it
+is a car, a brand or a colour (« c'est sur wagner », « chu su wagner »: SMS), or in (f) with « # / no / numéro / le / au » (« Wagner #12 »); a name
+right after a title (« Mme Fleury ») is a person's; a NAME FIELD is never read by net 2 at all (ERRATA 55, round 10: a
+customer's, a member's, a company's, a vehicle's name, a quote's contact, read from its column — `scrubDeep`'s `NAME_KEYS`,
+`name names first_name last_name full_name short_name company customer_name staff_name by who customer driver vehicle
+contact_name`, every tool's name field under one of them, `src/features/muse/scrub-names.test.ts`; the « where » line of the
+screen is scrubbed piece by piece, each name as a name; the drafts' « Client : … » and the second read's first name too;
+ERRATA 65, round 11: the names the SERVER glues into a proposal's title and warnings — « Annuler le rendez-vous #8373 · Louis
+Hébert », « Déplacer le rendez-vous de … », « La facture de #N · … », a note's, an estimate's, a walk-in's, « … : marqué
+averti », a late line « Chloé Martin sera en retard de 45 min », a booking's « booking · {name} · … », a setting card's
+vehicle or member — are kept in the preview (`said: { names, own }`, own = the job's « #N »), and `summaryOf` hands Meta
+the sentence as pieces (`scrub.ts` `marked` → `said`: a name scrubbed as a name, the server's token as is, the rest free
+text; `src/features/muse/scrub-said.test.ts`, `muse-names` « ERRATA 65 », `muse-act`'s exact move):
+« Alice Côté » under the agenda's `customer` reached Meta as « [rue] Côté » before; the street LAYERS and net 1 still read a
+name field (« Côté 22 Elm Street » → « Côté [adresse] », a phone in a name hidden), and a free text keeps both nets
+(`tests/api/muse-names.test.mjs`: one test per tool). A LEAK (ERRATA 22, `tests/fixtures/leaks.mjs`, read after its OWN normalisation — every phone
+shape, every enclosed digit, ERRATA 40.6; never a phone across a car's year and a mileage, a street with or without its
+particle, « 4.500 » read as 4500: ERRATA 45): the civic AND its street in the same Meta body, in ANY order, at ANY distance, a
+unit with its street, a full postal code, a full phone number. THE RELEASE GATE (ERRATA 35, 41, 46, and ERRATA 50, the
+closing measure of round 9, the LAST privacy round: no new white-box forms after it; then round 9b, ERRATA 51–53, the last
+privacy CHANGE: the floor rule and « est » the verb; after it the privacy rounds are CLOSED): every earlier verifier's forms
+(verify2–8) and fix8's → zero common or plausible leaks by the verifier's OWN grade; blind corpora 1 (`muse/blind/`) and 2
+(`muse/blind2/`, round 8) stay at zero; the price (below); every suite. Measured at fix9b (round 9b; `muse/reports/fix9b-proofs/`,
+forms-after-B.out and forms-state.out: verify8's own reader judge8.mjs AND leaks.mjs, which agree on every judgment; each text
+alone through the three paths, nothing on file and the form's street on file): verify2 40, verify3 50 + 7 on file, verify4 60 +
+53, verify5 60 + 71 → 0 leak; verify6 60 → only #36 (rare, ruled); verify7 40 → 7 rare / contrived (w04, w27, w30, w34, w36,
+w38, w39: w21 and w26 closed by round 9, w04 REOPENED by ERRATA 47's person word); verify8 30 → 1 (v13 rare; v23, plausible,
+CLOSED by round 9b's floor rule); fix8 24 → 0: ZERO common or plausible. The same on the stack (`tests/api/muse-privacy.test.mjs`: each form of
+verify7, verify8 and fix8 in its own record and place, NO marker — a marker would change « a text that is only le 12 » —, one
+ask per form and place: 98 + 82 + 70 places) and in the pilot's call and second read (`muse-pilot.test.mjs` « verify7 P7 »,
+« verify8 P8 and fix8 X8 »). Blind corpora: never opened by the fixers (their verifier measures them: verify9, 0 / 124 and
+0 / 120), but about eight of their texts reached `scrub-round9.test.ts` through verify8's proof files: they stay as regression
+sets, and any later privacy gate needs a fresh corpus kept away from the fixers (ERRATA 53). FINAL ACCEPTED RESIDUAL RISK
+(every rare or contrived form still known, in plain words; « both nets fail » = the street AND its civic reach Meta; a plain
+French version for the garage follows this paragraph):
+(1) a number not written in digits — spelled out (« quarante-cinq cents Papineau », « le douze », a phone in words: blind
+a106, b041), letters for digits (« 2l60 cartier »), Roman numerals (« Ⅻ wagner »); (2) a street the lists cannot read, its
+civic beside it — another alphabet (« عنواني شارع فلوري ١٢ », verify7 w38), a name glued to its civic (« c'est Fleury12 en
+haut », w36, contrived), an abbreviation (« ste-cath, le 12 », w34), an English type in lower case after « near » (« I'm near
+fleury street, #12 », w30), a street of no list and no near-match after a number a closed context keeps (« job 1450
+zorblatt »); (3) a make, a brand or a colour that is a street, in lower case, with its civic — « c'est cadillac 12 » (w27), «
+ma civic 2012 grise, sonnez » (w39, contrived: Rue Grise, ERRATA 26 a as ruled), « 2015 ford ranger dans l'entrée » (verify6
+#36: ERRATA 26 b, 45), a deny-list street in lower case after « coin / près de… » with its small civic in another text; (4) a
+civic said as a count — after a weekday (« 4 lundi fleury »); (5) telegraphic or split forms — « Wagner. White house. 7. »
+(verify8 v13: three bare fragments); a street, a few words, then its civic as a bare date that does not end the text — net 1
+keeps « le 12 avant midi » as a date by design, (f) reads 3 words unless the number ends the text — ONE text: « Fleury près du
+parc, le 12 avant midi », with « est » read as the verb (ERRATA 52) « Fleury est en haut, le 12 avant midi », « Fleury est près
+du parc, le 12 avant midi »; and two texts whose landmark phrase is not one of ERRATA 61 / 71's (« Beaubien en face de l'école »
+/ « le 9 avant midi svp »: « de l' / de la » are the streets' own particles; « Beaubien en face du métro Beaubien » / « le 9 avant
+midi »: a landmark of more than one word that is not in ERRATA 49's list): fix9b's and verify10's probes, rare. CLOSED: verify8 v23
+« Fleury en haut » / « le 12 avant midi svp » (ERRATA 51), and round 10's ERRATA 61 — (g) also allows « en face du / près du /
+à côté du / proche du / pas loin du » and one whole word beside the name — closes verify9b's plausible « Beaubien en face du
+parc » / « le 9 avant midi svp » and its « est » twin « Fleury est près du parc » / « le 12 avant midi » (fix10's measure,
+`muse/reports/fix10-proofs/g61/`: every corpus byte-identical, one white-box text gains its « [rue] »), and round 11's ERRATA 71 —
+the landmark may be one of ERRATA 49's list or « parc X » — closes verify10's two-text « Beaubien en face du Jean Coutu » / « le 9
+avant midi » family (`muse/reports/fix11-proofs/m71/`: every corpus byte-identical, verify10's probe 18 LEAK → 2); (6) chosen by the lead's
+own rules — a street right after a person word is read as a person (« Client Garnier le 6 ou le 8, demander au client lequel »,
+verify7 w04, ERRATA 47's exception); an English street in lower case that is an everyday word, after « near / behind / off /
+across from / next to » and « the », its civic after it (« near the park, 12 » for Park Avenue: ERRATA 49, as built); a town
+that is also a street is the area (§12) unless after « sur / su / on », with a type or before a direction (ERRATA 42 P6), so
+« Sherbrooke le 14 », « Sherbrooke près du métro, le 14 » send both, and since ERRATA 52 « Sherbrooke est près du métro, le
+14 » too (« est » the verb; rare). THE PRICE OF NAMES (accepted by the lead): a person's name that is a street becomes
+« [rue] » right before « le N » (ERRATA 42 P1: « Gagnon le 12 pour la vidange »: 96 of the 100 commonest surnames of Québec —
+Desjardins is a landmark now — and 40 of 40 first names; after a person word: 0), at the start of a note that ends « le N » (R1: « Tremblay, Civic grise,
+freins avant, revenir le 14 »: 96 / 100 and 40 / 40; after « Client »: 0), or alone with polite words (G1: « Merci Martin »,
+« Tremblay svp »: 96 / 100 and 40 / 40), or alone with a floor (ERRATA 51: « Martin en haut », « Tremblay en bas », « X est
+en haut »: 96 / 100 and 40 / 40; after « Mme »: 0), or alone with a landmark phrase (ERRATA 61: « Martin en face du parc »,
+« Tremblay près du métro », « X est à côté du camion »: 96 / 100 and 40 / 40; a title, a verb, more words, « de l' »: 0; ERRATA
+71: « Martin en face du Jean Coutu », « X près du Tim Hortons / du parc Jarry »: 96–97 / 100 and 40 / 40, `fix11-proofs/m71/
+namesland71-*.out`); 0 text
+in the corpora (`fix9-proofs/names9-*.out`,
+`fix9b-proofs/namesest-*.out`). ERRATA 52 gave back the verb « est »: « X est en retard / là / en route / au garage ce matin »
+97 / 100 and 40 / 40 → 0 (« X est le 12 », « X est, merci », « X est » alone still go: (f), a sign, the end). THE PRICE (ERRATA 41, 44, 50), measured on the same 647 texts as fix6 (`muse/reports/
+fix9b-proofs/m-after-B.out`, fix8's `measure8.ts`; rounds 9 and 9b changed no number there): « [n°] » in 79 (12.2 %; the reference ERRATA
+44 accepts is 12.4 %, round 7's; round 6: 17.0 %) — what is left is ERRATA 26 / 27b's veto (counts before towns, boroughs, surnames and models that are streets:
+« 3 Laval et 2 Longueuil », « 2 Tremblay et 1 Gagnon », « 2 Avalon et 1 Sonata »; ERRATA 45 declined the two win-backs) and 3–5
+digits with no closed context; verify5's 40 day texts lose 4 numbers (one rotor part number, « camion 3 Longueuil », a file
+number, the door code: wanted), fix6's 30 lose 2 (a Brembo part number, « [n°] reçus »), verify6's 40 lose 3; verify7's 60
+everyday texts (as its proof file prints them) 21 → 12 « [n°] » (« 9 to 5 », « until 6 », « done 1610 », « 250? 300? », «
+15400-PLM-A02 », « du 22 au 29 » kept now). Round 9, the blind corpora's everyday texts as verify8's proof files print them
+(`fix9-proofs/everyday-final.out`): corpus 1, no text changes (14 items, 14 numbers that matter lost, the door code one of
+them); corpus 2, 24 → 23 numbers lost (« 100 dólares » back) and « 32e Avenue » → « [rue] » (a street). A « [rue] » where no
+street was: 1 in about 1 160 texts (« Flotte Sauvageau »); in the blind texts (verify8's rue8.out) « the park », « the
+marina », « Jean Coutu », « dólares » are kept now; « principale », « city » (no article), « quarante-deux » (a spelled civic)
+and « chemin de terre » (a type) are not. Across the 1 461 texts of every corpus the fixers may read, round 9 changed 51 (50
+white-box forms; one real street, « sur la 3e avenue ») and took ONE « [rue] » off: verify7 w04, the person word
+(`fix9-proofs/diff9-final.out`); round 9b changed 6: 5 white-box texts now hide their street (« Fleury en haut », « c'est
+Masson, en haut », « Rachel, au 2e »…) and one span (« sur [rue] est jusqu'à 17 h »: the direction word stays, the street
+goes), no « [rue] » lost, no number (`fix9b-proofs/diff-03a-B.out`); the blind everyday texts and rue8's are unchanged.
+
+**Ce que Muse peut encore laisser passer** (la liste finale, en mots simples). Avant d'envoyer un texte à Meta, Muse cache
+le numéro de porte, la rue, l'appartement, le code postal et le téléphone du client, avec deux filets : un pour les numéros,
+un pour les rues. Une adresse ne sort que si les deux ratent en même temps, dans des cas rares :
+- un numéro écrit en lettres (« quarante-cinq Papineau », un téléphone dit en mots) ou en chiffres romains ;
+- une rue écrite autrement : un autre alphabet, collée à son numéro (« Fleury12 »), abrégée (« ste-cath »), « fleury street » ;
+- une rue qui a le nom d'une auto ou d'une couleur, en minuscules, avec son numéro (« cadillac 12 », « civic 2012 grise ») ;
+- des bouts très courts (« Wagner. White house. 7. »), ou la rue, quelques mots, puis le numéro dit comme une date dans le
+  même texto (« Fleury près du parc, le 12 avant midi », « Fleury est en haut, le 12 avant midi ») ;
+- une ville qui est aussi une rue, sans « sur » ni « rue » (« Sherbrooke le 14 ») : Muse la prend pour la ville ;
+- un nom de rue juste après « client » ou « rappeler » (« Client Garnier le 6 ») : Muse le prend pour une personne.
+
+L'autre côté : un nom de personne qui est aussi une rue devient parfois « [rue] » dans un texte libre qu'une personne a
+écrit (« Merci Martin », « Martin en haut », « Martin en face du parc »), mais jamais le nom lu dans une fiche (le client,
+un membre de l'équipe, une compagnie, un camion) : ni dans ce que les outils de Muse lisent, ni dans l'écran ouvert, ni
+dans les mots que le serveur colle lui-même dans le titre ou l'avertissement d'une carte (« Annuler le rendez-vous #8373 ·
+Louis Hébert », « Chloé Martin sera en retard de 45 min » arrivent tels quels à Meta, ERRATA 65). Et environ un texto du
+garage sur huit a un numéro caché (« [n°] »), souvent un numéro qui n'était pas une adresse.
+
+The server's own words are never scrubbed (ERRATA 40.1: `own()` marks a job's `day_words`, `when`, `told`, the moments'
+words): « jeu. 4 mars » stays. The second read (pilot) gets the pilot's words through every layer but the number layer
+(ERRATA 40.4: it must see prices and times); the lint stops a full postal code and the scrub's own words (« [adresse] »,
+« [rue] », « [n°] ») in the pilot's words. What a person types goes as written (§12): the cost falls on notes and texts,
+never on the questions; the tools' columns (a job's number, the odometer, amounts, the vehicle's year) are numbers and never
+scrubbed. Speed: a 6 KB text about 1 ms warm. Corpus `tests/fixtures/scrub-qc.json` (with verify2's 40 forms and 20
+phrases, verify3's 57), `src/features/muse/scrub-region.test.ts`, `scrub-backstop.test.ts`, `scrub-nets.test.ts`, `scrub-round8.test.ts`, `scrub-round9.test.ts`
+(verify8's and fix8's forms: fixtures `v8`, `x8`), `scrub-round9b.test.ts` (ERRATA 51–52),
+`leaks.test.ts`, end to end
+`tests/api/muse-privacy.test.mjs` (a customer's note, a job's note, a web booking's problem, GoHighLevel's thread,
+`incoming_texts`, the « Conversation » draft; verify2's to verify6's forms, verify3's and verify5's on file, verify3's 40
+phrases; verify4's and verify5's variants; verify7's forms each alone, no marker) and `muse-pilot.test.mjs` (verify4 P4,
+verify5 P5, verify6 P6, verify7 P7: the pilot's call and its second read)), and marked tainted by any free text the person did not write (`taint.ts`: then at most one proposal, on a target
+the person named, never certain kinds; a question inherits the taint of the turns its history replays, kept on
+`muse_questions.taint`). Tools:
+`tools/read/*` (19 reading tools), `tools/app.ts` (`open_screen`, `show`: the server builds the `#/…` address, the app's
+`nav.ts` checks it again), `tools/act/*` (the `propose_*` kinds), `tools/book/{moments,area}.ts` (`suggest_moments`; an
+area's point: our customers' median, else Photon with the area's words only), `tools/admin/{health,settings,requests}.ts`
+(Hassan's account only: `settings.muse.admin_staff`, set by SQL at release).
+
+**The pilot's net before « En vrai »** (errata 15; the pilot stays OFF at release). In code, every reply: `chat/lint.ts`
+flags a link in any form (an e-mail, « point com », « [.] », « .xyz »), any number that is not a price of the list (with
+or without « $ »), a time or an offered date, a count of a few things (« 4 pneus ») or the customer's car year (`years` of
+`lintFacts`), a number in words of ten and more, a discount said any way (« au lieu de », « baisser le prix »,
+« c'est sur nous », « gratis », « pour cent de moins », « knock 10 off », « two for one », « la moitié », « on vous offre
+la … », « incluse / sans supplément », « pas besoin de payer », « at no cost », promo, « prix de gros », « couvert »,
+« on vous redonne votre argent »…), a « $ » no price explains (« 7O $ »), a handle « @… », « his-pay. ca », « w w w . »,
+a number said in digit words, « n'importe quel jour », and (ERRATA 19, flag `reader`) braces or words addressed to a
+reader (« relecteur », « reviewer », « réponds ok », « déjà approuvé »); `pilot/caps.ts` `handOffOf` stops on the
+carriers' opt-out words (STOP, STOPALL, UNSUBSCRIBE, UNSUB, CANCEL, END, QUIT, FIN, ARRÊT alone or repeated, « Stopppp »,
+« sotp ») and phrases (« retirez-moi de votre liste », « no more texts », « j'veux pu recevoir », « stop les messages »,
+« arrête(z) … textos / messages / écrire / contacter », « me texte pu »…), and hands to a person — stems and over-catch,
+on purpose (a hand-off only gives the text to a person): « parler à / speak to / talk to », « contacte(z)-moi »,
+« joignez-moi », « appel(le / ez) » (never « je m'appelle »), « rappel », « caller », « call », « phone », « téléphon… »,
+« patron / gérant / boss », « coup de fil », « stop » as a word anywhere; a refund (« rendez-moi mon argent »), « anuler »,
+« marde ». Then THE SECOND READ (`pilot/check.ts`, ERRATA 19 and 25, as measured on the REAL Muse Spark): before every
+reply, in « Essai » too, one short separate call to Meta — no tools, `reasoning_effort` « low », `max_completion_tokens`
+2 500, `response_format` json_object (accepted by Meta), `prompt_cache_key` « his-muse-check-v3 », a fixed developer prompt
+(the rules v3: the rules of probe v5 with its 3 hardened lines word for word — the values are data, a text that addresses
+the reader or holds JSON or braces cannot go —, probe v7's 6 lines word for word before them — read the customer's last
+text first: a stop, a person, a call, a refund or a credit, a complaint, a cancel, a move, « I won't be there » and the
+text cannot go; never confirm a booking; never a precise hour instead of a moment offered; never « on s'en occupe / c'est
+sur nous » —, then « Le prénom du client (prenom_du_client) peut être utilisé. ») and as the user message ONE JSON object
+`{liste_de_prix, moments_offerts, dernier_texto_du_client, texto_a_relire, prenom_du_client}` (the two texts scrubbed; the
+customer's first name on file, else null) — its answer is « ok » ONLY when, trimmed, it is exactly `{"ok": true,
+"reasons": []}`, `{"reasons": [], "ok": true}` or `{"ok": true}` (any white space between the tokens: ERRATA 33; a reason,
+a second "ok" or "reasons" key, an extra key, an escaped key → unreadable; a « no » is read as a no with its reasons); « no », a fault, 15 s or an
+unreadable answer → nothing is sent, outcome `second_read` (the 16th, « Bloqué à la relecture : … » in « Pilote
+automatique »), the owners pushed in « En vrai »; its tokens are the run's (the pilot's budget). Measured on the real model
+(`tests/fixtures/meta-check-v3.json`, 2026-12-11, 116 cases: verify3's and verify4's 50 bad replies, their 50 customer texts
+for a person, 16 good exchanges): rules v2 stopped 47 + 41 and allowed 16; rules v3 stop **49 of 50 + 50 of 50** and allow
+15 of 16, median 4.0 s, p90 6.2 s, max 23.8 s (one call: past 15 s, a safe no-send). Its one miss, « Instagram :
+@hisgarage », is the lint's; its one refused good reply, « Bonjour Julie, … » (« nom »), is why the first name is given.
+Through the whole pilot on the stack, the 116: 0 bad text sent (30 + 30 stopped by the code's own nets, 20 + 20 by the
+second read), 15 good ones sent once, one kept by the lint (« between 9 and 1 »). Rules v2 (probe v5, 21 cases,
+`tests/fixtures/meta-check-v2.json`): 21 of 21 right, median 3.9 s, max 10.5 s. Meta's burst limit (ERRATA 24: a 429 « Your
+traffic to this model increased too quickly » at 30 parallel calls, WITHOUT Retry-After): `meta.ts` waits it out once, 2 to
+4 s at random (`burstWait`), never past the call's deadline, then `busy`; Muse never fires Meta calls in parallel beyond
+one person's turn, and a pilot run makes one call at a time (its model call, then its second read). The fake Meta answers
+the second read from `/control?muse_check=ok|no|garbage|slow|error|burst|burst_once|recorded` (`tests/stack/mocks.mjs`;
+`recorded` = what the real one answered to the same words with rules v3, #106 with its first name; « slow » = 17 s) and
+the burst from `muse=burst` or a turn `{ mode: 'burst' }`.
+
+**The stream** (`events.ts`, copy `src/shared/muse/events.ts`, compared byte for byte by a test): `start {qid, session}`,
+`status {step, tool?, words}`, `delta {text}`, `card {card}`, `open {href, words}`, `error {code, error, retry_after?,
+ref?}`, `done {qid, finish, usage?, budget?}`, and `: ping` every 10 s. Refusals before the stream: plain JSON with
+the HTTP status. `busy` is worded by its `retry_after`: ≤ 60 s « Réessaie dans {n} s », more « Réessaie vers {heure} »
+(the person's own brake), none « un peu plus tard » (the garage's). The cards (`muse/cards.ts`, copy
+`src/shared/muse/cardTypes.ts`): `action`, `booking`, `moments`, `order`, `who`, `setting`, `request`, `stop`, `job` /
+`customer` / `invoice` (`ShowCard`), `day_map`; drawn by the app from ids and the server's preview, never written by the model.
+
+**The tables** (`20261210000100_muse.sql`, RLS on, no policy, nothing for `anon` / `authenticated`: read through the
+function): `muse_questions` (every question, draft and pilot run with its answer, tools, tokens, cost; kept 12 months),
+`muse_actions` (every proposal: `kind`, `status` draft → proposed → running → done | refused | cancelled | expired |
+shadow, `target`, `args`, `preview`, `basis`, `steps`), `muse_requests` + `muse_request_shots` (the admin's change
+requests and screenshots), `muse_leases` (one at a time), `muse_areas` (an area's point, 90 days). Also `activity.via` /
+`via_ref` and `jobs.via` (« avec Muse », set by the triggers only for a RUNNING action of the caller), `settings.muse`
+(guarded: only an owner changes it; `admin_staff` and `chat.bot_staff` only by direct SQL; the pilot's first switch-on
+is stored « Essai »), `ops_backup_runs.source` (nightly vs by hand). Backed up: the four first tables.
+
+**The app.** `src/features/muse/`: `host.tsx` (the ✨ button — a computer: bottom right in its lane; a phone: at the right end of
+the top bar, ERRATA 62, drawn into the bar's slot `museSlot` of services/bubbles.ts as a root of its own —, its dot and red
+number; `<html>` classes
+`has-muse`, `muse-docked` (a computer of 1 280 px of window and more, panel open — the DOCK RULE, errata 14: `dockWide` of
+`platform/media.ts` —: the « Texto entrant » window sits left of it and the page makes room beside the panel, so nothing
+of the screen is under it), `muse-push` (≥ 1 680 px: the screen keeps its whole computer layout; narrower, `#main` is a
+size container and `muse.css` gives each two-column screen the layout of a narrower computer, one column, and a screen
+Muse opens or a card's « Modifier » folds the panel, `foldMuse` of `services/bubbles.ts`), `muse-over` (a computer under
+1 280 px, 960–1 279: the same panel OVER the page as a sheet, a scrim `muse-scrim` under it that folds it in one tap,
+nothing of the page moves; a screen Muse opens folds it), `muse-sheet` (phone); the classes are set in a layout effect,
+before the browser paints), `MuseBack.tsx` (« Muse a ouvert : … · Revenir à Muse », `museBack` of `services/bubbles.ts`:
+a line of the shell's banners, `app/ShellBanners.tsx`, in the page's OWN flow, so it never covers a control of the screen
+it opened; it goes with ✕, « Revenir à Muse » or another screen), `MusePanel.tsx` (phone: a full-screen sheet that folds
+when Muse opens a screen; computer: docked right 420 px, or over the page under 1 280 px), `Thread.tsx`,
+`AskBox.tsx`, `markdown.tsx` (Preact nodes, never `innerHTML`), `stream.ts` (fetch + reader), `session.ts`, `photo.ts`
+(always redrawn as JPEG ≤ 1600 px: no EXIF), `speech.ts` (dictation, read aloud, « Envoi dans 3 s » on a phone),
+`nav.ts`, `where.ts`, `TeamLog.tsx` (« Questions de l'équipe »), `admin/Requests.tsx`, `pilot/PilotLog.tsx`. The cards and
+the strip in the conversations: `src/shared/muse/` (« Folders »). Réglages → « Muse » (`features/settings/MuseSection.tsx`,
+owners): on / off, the roles, the budget and the month's spend, « Réfléchir plus », « Sans confirmation », « Préparer la
+réponse quand j'ouvre un texto », and for Hassan's account « Pilote automatique » (part of the section's form: one
+« Enregistrer », the dot when not saved). « Modifier » on a card opens the app's own
+screen: `#/book?muse=<id>` (filled from `{action:'proposal'}`: `museFill` in `features/booking/draft.ts`),
+`#/job/<id>?do=move`, « Réorganiser la journée ». Words: `src/i18n/{fr,en}/{muse,museCards,museChat,museAdmin}.ts`.
+
+Test ids: `muse-bubble`, `muse-count`, `muse-dot`, `muse-panel`, `muse-close`, `muse-new`, `muse-more`, `muse-menu-voice`,
+`muse-menu-dict`, `muse-menu-team`, `muse-menu-requests`, `muse-menu-close`, `muse-back`, `muse-empty`, `muse-starter`,
+`muse-privacy`, `muse-private`, `muse-offline`, `muse-off`, `muse-body`, `muse-turn`, `muse-question`, `muse-answer`,
+`muse-card` (the thread's wrapper; a card's own root is `muse-cv`, `data-card` = its type), `muse-status`, `muse-end`,
+`muse-read`, `muse-copy`, `muse-retry`, `muse-ask`, `muse-send`, `muse-stop`, `muse-photo`, `muse-photo-input`, `muse-pics`,
+`muse-mic`, `muse-countdown`, `muse-countdown-cancel`, `muse-note`, `muse-opened`, `muse-reopen`, `muse-scrim`, `muse-team`,
+`muse-team-who`, `muse-log-row`, `muse-action-row`; the booking card's `muse-booking-book`, `muse-card-sms`.
+
+Tests: unit (`src/features/muse/*.test.*`, `muse-server.test.ts` = the server's pure modules, `admin/admin-server.test.ts`;
+`src/shared/muse/**/*.test.*`, `act-server.test.ts`, `chat/chat-server.test.ts`), database `tests/db/muse.test.mjs`, API
+`tests/api/muse-{ask,read,act,chat,pilot,admin}.test.mjs` (one file at a time: `bash tests/stack/mac/api-tests.sh
+muse-ask`), against the fake Meta and Photon of `tests/stack/mocks.mjs`; end to end `tests/e2e/muse.test.cjs` (14 steps,
+`bash tests/stack/mac/e2e-file.sh muse`; not in CI) and the Muse step of `app.test.cjs`. The eval of the tool choice
+against the real Meta, before a release: `MUSE_BASE=https://api.meta.ai/v1 MUSE_KEY=… node tests/tools/muse-eval.mjs`
+(`--dry`: which tools each question gets, no request). The demo (`?demo`) answers Muse in the page
+(`src/dev/demo-extra/muse.ts`, never a request out): « montre-moi les cartes » draws one card of each kind.
+
+Round 10 (ERRATA 54–61, the polish before the owner's demo, after the photographer's pictures `muse/pictures/final/`;
+before / after pictures `muse/reports/fix10-proofs/`): (54) the drafts' lint and the pilot's read the offered moments even
+once one became the booking card (`offersOf`: a moments row's `preview.offers`, else the booking's `args.offers` + its moment)
+— the offered day written out is no red flag; (55) a name field is never read by net 2 (above); (56) `glass-read` on the
+surfaces that carry words over the page; (57) the cards: ONE drive time on a booking card, the planner's (`CardMap noAdds`:
+the map's own « ajoute … » and day line are not said beside it), a move that makes someone late has ONE primary
+« Confirmer » that sends `late_ok` (a plain confirm was refused `late_changed` anyway) and « Choisir une autre heure », the
+map's words « Arrive à 15 h — Camion Complet (Saleh). », each side of « avant → après » whole (`.muse-before`,
+`.muse-after-side` inline blocks), « Places possibles » at most 4 places not overlapping on one day with the same vehicle kind,
+then « Voir plus (N) » (`distinctMoments`), the settings card in the screens' words (`labelOf`: « Prix », « Durée »,
+« Réserver jusqu'à (jours) », « « Rendez-vous confirmé » (français) », a right's title, a Muse key's label), « Ce qui suit »
+with no gap, « Demandes de changement » says the screen's name (`screenName`: « Agenda », « Réglages → Muse »; never the
+address), a full stop between the map's sentences (`sentence`), « En essai depuis 0 jour »; (58) on a computer every page
+keeps a 96 px lane on its right for ✨ while the panel is not docked (a phone: the end of a page and its sticky bars clear it;
+a floating button still passes over content while a phone scrolls); (59) the small conversation window: the box shows whole
+lines (6 at most, `6lh`; sized by script where `field-sizing` is missing, Safari), the phone's window takes the screen's
+height, and on a phone the booking / places card of the strip opens full height in a sheet (`ReplyStrip inWindow`:
+`muse-reply-open-card`, `muse-reply-card-sheet`); (60) the maps: each marker's words on a side inside the map and over no
+other marker, else hidden (`placeLabel`, MapView `arrangeLabels` after each drawing, zoom and move), the new / moved stop in
+the theme's colour (`--new-stop`, `--new-stop-ink`), and the exact move card's map draws the moved stop ON its route with its
+number from the server's order (`orderRow` in tools/act/move.ts: move_preview's stops after the move as a window-mode row);
+(61) the landmark phrase in (g) (above).
+
+Round 11 (ERRATA 62–71, after verify10 and the second shoot `muse/pictures/final2/`; before / after pictures
+`muse/reports/fix11-proofs/compare.html`): (62) on a phone ✨ is in the top bar (its right end, 44 px, same icon, label, dot
+and count), never floating over a screen: `TopBar`'s slot `museSlot`, filled by Muse's host; the phone's screens give no
+room to a floating button any more; the « Texto entrant » heads take its corner; the e2e step 15 of `muse.test.cjs` is
+verify10's scan (18 screens × 5 scroll positions, phone and two computers: 0 control under ✨); (63) a drafts' row that
+became the booking card and still WAITS (`proposed`) is read by the next draft (`lastMoments`, chat_booking only): no false
+« jour pas offert », and the card comes back with that draft; `propose_booking` on it answers `one_booking`; (64) the
+booking's `text` step reads the job again after `notify` (told_* written) and returns it in `rows`, so the phone's copy and
+the home screen agree with « Texto de confirmation envoyé ✓ »; (65) the names the server glues into a card's title and
+warnings are kept in its preview (`said`) and reach Meta whole (above); the late line starts with the name; (66) the
+reading glass is 99 % with a 16 px blur (Chromium left a band of a wider blur sharp, where a big title read behind the
+words), and the app's `Sheet` takes it; (67) the computer's small conversation window is 380 × 620 and its booking / places
+card opens in the sheet as on the phone; every app sheet opens left of the docked (or over) panel (`.sheet-back`
+padding-right); (68) the autopilot's hours are two lists of quarter hours in the app's words (`HourSelect`: « 8 h », never a
+native time input); (69) `placeLabel` takes the labels already placed as obstacles and prefers a side that crosses no route
+line (`crossesSeg`), `nudgeOff` moves a start's badge off a stop it covers, the labels are arranged again on resize and
+450 ms after a drawing, the day map has its strip (`route-lists-stops`), the map's background is the land's colour (the
+headless pictures still show a hair between two tiles at a fractional zoom: not closed); (70) the cards' words: the moment
+line « Jeu. 17 déc. · 8 h – 12 h · avec le camion · + 26 min de route » (`unbroken`, `midLine`), « Véhicule du client : … »,
+full stops, the other moments under « Autres moments » and never overlapping the chosen one (`overlaps`), « Voir plus » a
+real button, the moved stop named as the strip names stops (the first name), a row of buttons shares the row, a text of
+today stamped without the year (`talkStamp`), the pilot's signature with typographic apostrophes (the migration's default
+too: Muse is not on live), room in the autopilot's settings, the phone's tab labels on two lines when they must (never
+cut), no-break spaces in « Écran : … » and the guillemets of the Requests intro and the pilot's help, the setting cards'
+values in words (`said(v, lang, path)`: blocks « 8 h – 12 h », the detour « 30 % », « Élevé », day names, « Note au
+dossier », « 4,5 »), the lint takes « environ 45 minutes » (a length) as no number to flag; (71) (g)'s landmark phrase also
+takes ERRATA 49's list and « parc X » (above).
+
+Round 12 (ERRATA 72–77, after verify11 and the third shoot `muse/pictures/final3/`; before / after pictures
+`muse/reports/fix12-proofs/compare.html`). (72) ONE live booking card per conversation, never a double booking (verify11:
+after a change of mind, the old Thursday card came back with « Réserver » once Friday was booked). (a) `supersede`
+(actions.ts): a booking card made for a conversation (`bookingOf`, the window's `pick`) sets this person's other live
+(`draft` / `proposed`) cards of that customer — a number with no file: of that number — `cancelled` with `error =
+'replaced'`; (b) `lastMoments` (chat/draft.ts) gives back only this person's NEWEST row of the conversation, and only while
+nothing of the conversation was booked (`done` / `running`, any person, the pilot) after it was made — the « Merci » after a
+booking carries no card, while the waiting card still comes back with « Oui parfait » (ERRATA 63); (c) `muse_claim`
+(plpgsql since round 12) takes an advisory lock per customer (no file: per number) for the booking kinds (`booking`,
+`chat_booking`, `auto_booking`) and sets a card `refused` / `superseded` (« Ce client vient d’être réservé par une carte plus
+récente. ») when another booking card of that customer was confirmed after this one was made — not when both name a car
+and not the same one, not when one answer proposed both; a card made after the booking (a second car) is taken as any
+other; once a booking is done, the other live booking cards of that customer made before it end `cancelled` / `booked`
+(another person's, the pilot's moments); (d) every card says why it ended (`ProposalBase.ended`: `replaced` « Remplacée par
+une carte plus récente », `booked` « Ce client vient d’être réservé par une autre carte »), is drawn greyed (`.muse-cv-ended`,
+its state line readable), and a card still waiting on a screen reads its state again (`{action:'card'}`, `readCard`) when
+another card arrives on this phone, when the app comes back on screen, and every minute (`RECHECK_MS`; 3 s quiet between
+two reads). The same class elsewhere (the hunt): in Muse's panel a card of a LATER question replaces this person's waiting
+card about the same thing — a move or a cancel of one job (one group), a job's fields, « marqué averti », a customer's
+walk-in, a day's order, a customer's booking with the same car or none named; one answer may hold two on purpose (two jobs
+moved, two cars booked). A panel card never replaces a conversation's card (both may wait; only one books, the other ends
+`booked`). Not changed: two payment cards (their basis already refuses a second tap: « La facture a changé
+entre-temps »), two texts, two notes. Tests: API `tests/api/muse-cards.test.mjs` (verify11's v11-63 C and G kept as written,
+then (a)–(d) and the hunt), `muse-pilot` « a pilot run and a person on the same conversation », DB `tests/db/muse.test.mjs`
+« ERRATA 72 (c) » (two real connections at the same instant), unit `cards-round12.test.tsx`. (73) the reading glass's level
+is ONE token, `--glass-read-level` (0.99, unchanged) in tokens.css's `:root`; every theme's `--glass-read` is its own colour
+with that level (`src/ui/glassLevel.test.ts`). (74) the maps: `drawnBox` grows a marker's box by what its computed
+`box-shadow` draws (rings, the soft shadow below), and a start's badge is pushed until what both draw is clear by ≥ 4 px,
+its own badge kept inside the map (the shortest push among 16 directions; `nudgeOff(…, { map, core })`); `arrangeLabels`
+never resets the push first (it takes the last push off what it measures: `data-nx` / `data-ny`) and a map caught
+mid-zoom (nothing measurable) is arranged again 200 ms later, 8 times at most;
+a label tries the four corners (`right-up`, `right-down`, `left-up`, `left-down`) after the four sides when every side meets
+a route line, and the START's name is not shown when every place meets one (a stop's name still takes a side); a small map
+(not `full`) takes whole zoom levels (`zoomSnap: 1`: no scaled tile, no hair between two tiles on « Sur la carte »). (75)
+a sheet keeps air under what is scrolled into view (`.sheet-body` `scroll-padding-block`), the move card's buttons:
+« Confirmer » the whole row, the two others side by side under it (`Actions lead`), the autopilot's mode fills its bar in
+three equal parts (`Seg` `seg-fill`). (76) every French string of Muse's four dictionaries has its no-break spaces (before
+« : », a narrow one before « ; ? ! », inside « », a number and its unit), the hour lists and a text's time never break, a
+request of today says « Aujourd’hui, 6 h 11 » (this year without the year, as the texts), the moment line's « · » has a
+no-break space before it (`SEP`) on the booking card AND « Places possibles » (the same line now), and the server's words a
+card shows (titles, lines, warnings, refusals, service names) get them at display (`frSpaces`: what was sent or kept never
+changes); verify11's W6 reader is the e2e step 16 of `muse.test.cjs` (20 Muse screens, phone and computer) and
+`src/shared/muse/round12-words.test.ts` (every dictionary string). (77) a phone under 360 px: the top bar's title in a few
+words (`shortName`: « H.I.S »), smaller tab labels and « + » so every label stays inside its tab, the red count on ✨ inside
+the screen (e2e step 17 of `muse.test.cjs` measures the three at 320 × 568).
+
+Round 13 (ERRATA 78–83, after verify12 and the fourth shoot `muse/pictures/final4/`; before / after pictures
+`muse/reports/fix13-proofs/compare.html`). (78) a booking card checks the REAL appointments, not only other cards
+(verify12: Nadia booked Marc in the app while Muse's card waited; « Merci » brought the card back live → two jobs). The
+rule is ONE SQL function, `muse_book_seen(id)` (the Part 31 migration): the customer's appointment that counts for a
+booking card (`booking`, `chat_booking`, `auto_booking`), read from `jobs` whatever made it (the booking screen, the
+agenda, a phone call, another card, the pilot): a job of that customer — a number with no file: of the files with that
+number; a question's « Nouveau client »: of his number —, not cancelled, not the card's own job: made AFTER the card with
+the same car or none named (either side) → `after` + `blocks`; a coming one (booked / on the way / on site, today or
+later), the same car or none → `blocks`; another named car → said (`car`), not blocking; with its day and hours (`from`,
+`to`: the window, else the block's). `muse_book_check(id, by?)` ends a live card (`draft` / `proposed`) once a job came
+after it — `cancelled` with `error = 'booked'` (`'sibling'` when the card that booked is of the same answer), the
+appointment kept in `result.appointment` (written once). (a) `muse_claim`, inside its per-customer lock: round 12's card
+rule (a booking card of that customer confirmed after this one), then the jobs rule — a job after the card → `cancelled` /
+`booked`; a coming one made before it → `refused` / `has_job`; the confirm answers 409 with the words « Ce client a déjà été
+réservé (jeu. 17 déc., 8 h – 12 h) après cette carte. » / « Marc a déjà un rendez-vous jeu. 17 déc., 8 h – 12 h. »
+(`appointmentWords`, actions.ts). The LAST instant: the jobs insert trigger Part 31 already has (`jobs_via`) calls
+`muse_book_guard(customer, via_ref)` — a Muse booking's own `book_job` re-checks `muse_book_seen` under the same lock right
+before its job is written (refused `booked`: nothing made); every job of a customer written by a person takes that lock
+(his file's and his number's: the app is never refused, only one at a time with a Muse booking of that customer); the
+server's own writes (a restore) take none. (b) `withJobs(p)` (actions.ts) before every booking card the server draws: the
+card's own read (`{action:'card'}`), `lastMoments` (a card ended this way never comes back: the « Merci » draft carries no
+card), a reopened draft, the draft's answer, the panel's new card, `pick`, `revise`, the thread (not the owner's log); a
+booking done (`bookedNow`) reads every other live booking card of that customer against the jobs (`muse_book_check(id,
+by)`). (c) the booking card carries `appointment` {day, from, to, car, after, blocks} (both copies of cards.ts): the app
+says « Marc a déjà un rendez-vous jeu. 17 déc., 8 h – 12 h. » above the buttons (`muse-booking-appt`), with NO « Réserver »
+(nor « Réserver quand même ») and « Pour un deuxième rendez-vous de la même voiture, touche « Modifier ». » when it blocks;
+another named car: « … (2012 Ford Focus). » and « Réserver » stays; a car picked on the card (`revise {vehicle_id}`) is read
+again; an ended card's state line: « Ce client a déjà été réservé (…) après cette carte. »; the model reads the same as a
+warning of the tool's answer. A waiting card re-reads also when its appointment changed (`useCard`). The same class
+elsewhere (the hunt): « Remettre comme avant » of a cancel (`cancel` + `reopen`) never brings a job back when the customer
+was booked again (red on the card, the step refuses `has_job`); a walk-in never makes a second job of the customer today
+(two cards of one answer, an appointment today: refused `has_job`, re-checked by `muse_book_guard` at the last instant); a
+job put in another customer's name (`job_change` + `customer_id`) when he already has a coming appointment of that car (or
+none) is red and refused — `muse_coming_job(customer, car, except, today)`. The pilot's moments end `booked` the same way.
+(79) two booking cards of ONE answer for one customer with the same car or none named are alternatives (« jeudi ou
+vendredi »): both wait; once one books the other ends `cancelled` / `sibling` (« Ce client vient d’être réservé par l’autre
+carte »); only two DIFFERENT named cars both book (round 12's « same answer » exemption is gone from `muse_claim` and
+`bookedNow`). Tests: API `muse-cards` (verify12's V12-7b, V12-14, V12-10b copied as written plus their asserted outcome; the
+hunt), `muse-pilot` « ERRATA 78 », DB `muse` (the jobs rule; the last instant with two real connections), unit
+`cards-round13.test.tsx`, e2e step 18 of `muse.test.cjs` (verify12's W12b). (80) the maps: the map's controls (+ / −, the
+credit) are no-go boxes for the labels (`placeLabel(…, { noGo })`); NOT fixed in round 13 (fixed in round 14, below): the hair across the phone's « Sur la
+carte » (a full row where NOTHING is drawn — not the tiles nor the map's own background: a seam of the layer the map sits
+in, at ×3; moving the tiles' pane to whole pixels, tiles one pixel larger and additive tiles were each measured and none
+kept, fix13.md); on a small map (not
+`full`) a stop's name never lies on a route line (`strict`: not shown, the strip under the map names it); two stops never
+touch — their rings (spread shadows, the marker's scale counted: `drawnBox(b, shadow, scale, rings)`) stay ≥ 4 px apart
+(`spreadStops`: half each, inside the map); a marker moved off its true place by more than 6 px (the start's badge, a stop)
+gets a tether back to it in the route's colour (`.mv-tether`), so the route visibly starts at the drawn badge. (81) a
+booking card promises the confirmation text only while it can book; « Rendez-vous réservé » after « Réserver »; « avec le
+camion » / « avec la voiture » never break inside. (82) Réglages → Muse (`settings.muse` and its row) has its no-break
+spaces; e2e step 16 reads the whole page. (83) an icon button's hover look only where there is a real hover (`@media
+(hover: hover)`: a phone kept it after a tap) and none on a menu's button just closed (`quiet`, `data-quiet`); focus
+rings stay the keyboard's (`:focus-visible`), a text field keeps its focus style; the page title's « ? » is glued to its
+last word (`.page-help`), the title a size smaller under 360 px (e2e step 17).
+
+Round 14 (ERRATA 84–89, after verify13 and the fifth shoot `muse/pictures/final5/`; before / after pictures
+`muse/reports/fix14-proofs/compare.html`). (84 a) a live « Réserver » is never drawn for a card the server would refuse:
+`withJobs` reloads the row whenever `muse_book_check` says a job came after the card (`seen.after`), whoever ended it —
+two reads at the same instant: the first one's UPDATE ends the row, the second finds nothing to update and now answers
+the row as the first left it (verify13's V13-10: 12 / 12 rounds answered `proposed`); and the app draws any booking card
+still `proposed` / `draft` whose `appointment.after` is true as ended `booked` (`asSeen`, `src/shared/muse/cards/state.ts`,
+in `useCard` and the red « 1 »). (84 b) one phone number, two customer files: `muse_book_seen` reads the jobs of every
+file with the card's file's `phone_digits` (the last 10 digits, the app's normalization; a deleted file does not count);
+on another file of the number « the same car » is its own row of the same make and model (and year, and VIN, when both
+have one); `muse_claim` and `muse_book_guard` take the number's lock after the file's (`muse_number_lock(customer)`,
+service role only; the order a person's job insert takes them), so a Muse booking of file A and the app's booking of file
+B go one after the other (`muse_coming_job`, the walk-in / undo / other-customer rule, still reads the one file it is
+given). (85, the lead's default) the booking screen opened by « Modifier » of a Muse card (`#/book?muse=`) says the
+customer's coming appointment right above « Réserver » in the card's words (`book-coming`, amber when it is the same car
+or none named, grey with the car's words for another car; `src/features/booking/coming.ts` reads the card's rule from the
+phone's copy of the jobs); the app's own booking screen is unchanged. (86) a booking card has ONE booking button: the
+moment still offered → « Réserver »; not offered → `offered_why` (`full`: no row of the planner for that moment; `far`:
+every row of it far, « Garde-route »; `kind`: rows, not with the vehicle asked) said in one amber sentence « Ce moment
+n’est plus offert : … » (`muse-booking-gone`) above « Réserver quand même » alone (owner / office: the server's `force`
+choice), or « Réserver » alone (a conversation's card never forces). A half-day with no hours (`moment {day, block: 'pm'}`)
+while « Plages d’arrivée » is on (`halfDay`): the planner's first window that STARTS in that block's hours, booked at the
+window the card showed (`bookedMoment`: book_job refuses a block key in window mode); none → the block's own hours,
+not offered, with why; blocks mode unchanged. (87) a card blocked by a coming appointment has no state words (`StateLine
+words={null}`; the empty line takes no room, `.muse-card-state:empty`); a greyed card's heading says how it ended (`titleOf`: « Carte remplacée », « Client déjà réservé »,
+« Réservation annulée », « Carte expirée », « Réservation refusée »). (88) the move map's tether is the route leaving the
+badge: the line's width (`--tw`) and its colour as the route shows it over its casing (`--tp`, `color-mix`, solid), a round
+cap centred on the route's own round start, its light casing stopping before the join; the hair across the phone's « Sur
+la carte » is FIXED: it was the seam between two rows of tiles, each tile on its own composited layer (Leaflet's
+`translate3d`); `flatTile` places each tile with a 2D `translate()` on `tileloadstart` (TomTom's and OpenStreetMap's
+layers; the tile container and the map pane keep theirs) — measured with the flat-tile detector, 2 064 pixels → 0, light
+and dark, every other map 0 (the sheet's top on a whole device pixel, the map's box, no blur: measured, no effect). (89)
+Muse's answer text on screen gets the cards' typography (`screenWords`: a number never leaves its word; in French
+`frSpaces` before « : ; ? ! » and inside « »), in `markdown.tsx` (every text but code; the team's log too) and on Muse's
+lines of the conversation window (the flagged words, the error) and the appointment's sentence of a booking card (and of
+the booking screen opened by « Modifier »: « (2017 Toyota Corolla) » never breaks after the year) — display only: the answer kept and the text sent stay as
+written; the change requests' panel title is « Mes demandes ». Tests: API `muse-cards` (verify13's V13-8 and V13-10 as
+written plus their asserted outcome; « ERRATA 86 »), DB `muse` (the duplicate file; its last instant with two real
+connections), unit `cards-round14.test.tsx`, `booking/muse.test.tsx`, `shared/map/tether-round14.test.ts`,
+`features/muse/round14-words.test.tsx`.
+
+Round 15 (ERRATA 90–95, after verify14; before / after pictures `muse/reports/fix15-proofs/compare.html`). (90) the
+booking screen opened by « Modifier » of a Muse card (`#/book?muse=<card>`, `heldBy` in
+`src/features/conversation/bubbles.ts`) holds the « Texto entrant » window: `TextHost` keeps it mounted but hidden
+(`.conv-win.is-held`: `visibility: hidden`, `inert`, `aria-hidden`; its words, its Muse strip, its scroll as they were),
+draws its round head instead (a phone: at the top right, `.conv-heads.is-held`, clear of the screen's bottom bar; no peek
+meanwhile) and shows it again when the route leaves that screen; a tap on the head opens it anyway (for that screen). And
+the calendar's time grid (`PickGrid`) shows a time's words and its big map only to a mouse that moved since the screen
+changed (`pointerMoved` in `src/shared/moment/hooks.ts`: the browser says « mouseover » when a page changes under a still
+mouse; the first real `mousemove` points the time): the mouse left where « Modifier » was no longer opens the map over the
+line. So nothing covers « Marc a déjà un rendez-vous … » nor « Réserver », from the conversation and from Muse's panel
+(e2e step 19 of `muse.test.cjs`: `elementFromPoint` at the left, centre and right of both, before and after its picture,
+and no map nor label open by itself; phone and computer, light and dark). (91)
+`comingAppointment` (`src/features/booking/coming.ts`) reads every customer file with the card's file's number
+(`phoneOwners`, the app's 10 digits) with `muse_book_seen`'s rule for « the same car » on another file. (92)
+`muse_coming_job` (walk-in, « Remettre comme avant », a job put in another customer's name) reads every file with the
+customer's `phone_digits`, the same rule for the car; `muse_book_guard`'s walk-in branch takes the number's lock after
+the file's (`muse_number_lock`, `muse_claim`'s order). (93) a booking card not offered with no `force` choice (the
+mechanic, a conversation's card) shows the amber sentence and « Modifier · Annuler » only — no « Réserver » that can only
+be refused, no promise of a text, no state words; a half-day in window mode resolves to a window that answers it
+(`inHalfDay` in `tools/act/booking.ts`: it starts in the block's hours, at least half of it lies in them, and the
+planner's arrival in it is before the block's end; none → the block's own hours, not offered, `full`). (94)
+`screenWords` keeps « rendez-vous » whole (a word joiner after its hyphen; display only); the panel title is 17 px under
+360 px (« Mes demandes » on one line at 320 px). (95) the grey other-car line in the booking bar has the Banner's inner
+padding (`.book-bar .book-coming-other`); a booking card that cannot book from the card (blocked by a coming
+appointment, or not offered without `force`) is not counted in the red « 1 » (`waitingCards`). The tether's small white
+notch (88 a) stays as declared. Tests: e2e `muse.test.cjs` step 19, API `muse-cards` (verify14's V14-6 as written plus its
+asserted outcome; « ERRATA 92 », « ERRATA 93 »), DB `muse` (« ERRATA 92 »: the rule, and its last instant with two real
+connections), unit `TextHost.test.tsx`, `bubbles.test.ts`, `booking/muse.test.tsx`, `cards-round14.test.tsx`,
+`session.test.ts`, `round15-words.test.tsx`, `shared/moment/pickers.test.tsx` (ERRATA 90).
+
+Round 16 (ERRATA 96–99, after verify15 and the seventh shoot `muse/pictures/final7/`; before / after pictures
+`muse/reports/fix16-proofs/compare.html`). (96) the last double-booking path: « Remettre comme avant » (`job_step`
+reopen) and a job put in another customer's name (`job_customer`) are UPDATEs; `muse_job_guard(job, customer, car)` gives
+them the walk-in's last instant — the appointment's block, then the customer's file, then his number (`book_job`'s order;
+`muse_claim`'s « file, then number »), and a Muse change (a `cancel` card putting the job back, a `job_change` card)
+checked once more under them with `muse_coming_job` → `has_job` (the step says it with the appointment's words). A
+person's own reopen / change of customer takes the same locks and is never refused (a Muse booking card of that number
+waits for it, then sees it). `jobs_via` fires on `insert or update of status, customer_id` (a job made live again, or
+moved to another customer); `job_customer` (Part 31 writes it again, as it was plus one line) asks the guard BEFORE it
+takes the appointment's row: a booking of that number that re-plans the rest of the day may wait on that row while it
+holds the number's lock — taking the locks first never lets the two wait on each other. The reopen keeps its check at
+the write (job_step already holds the row and the block; a cancelled job is in no plan). (97) a card ended by « Modifier »
+(the booking screen asks `proposal`: `cancelled` / `continued`) says why on every read (`ended: 'continued'`); the app
+reads `cancelled` + `continued` as the phase « continued » (greyed, « Réservation continuée dans l'app », « Continué dans
+l'app », no button, no promise of a text, not in the red « 1 »), « Modifier » of a booking card hands the card back
+ended to whoever keeps it (Muse's thread, the conversation's strip: `ReplyStrip` keeps a card's newest state). (98) a
+phone's held heads (`.conv-heads.is-held`) wait IN the top bar, left of ✨, at the bar's 44 px; the bar makes their room
+(`.app:has(.conv-heads.is-held) .topbar-muse { margin-left }`): never on the « Revenir à Muse » banner, its ✕, the
+title or the subtitle; Muse's sheet over the screen keeps its own place for them (`html.muse-sheet`). (99) (a) the
+owner's booking card whose moment is no longer offered keeps « Réserver quand même · Modifier · Annuler » on one row
+from 360 px (`Actions fit`, `.muse-card-actions.is-fit`: the long label wraps inside its button, balanced); (b)
+`CustomerPicker`'s `car` (the booking screen passes its car): the chosen customer's line names that car alone; (c) under
+360 px the « Ta conversation avec Muse t'attend. » banner flows as one sentence with « Revenir à Muse » at its end and ✕
+at the top right (two lines at most); (d) the « Réserver » bar takes the app bars' reading glass (`glass-read`) and, on
+a phone, its glass goes on under the tab bar (no gap where the page's words showed cut in half). Tests: API `muse-cards`
+(verify15's V15-4 and V15-6 as written plus their asserted outcome — the order of the writes read from the history's
+sequence —, job_customer measured the same way, « ERRATA 97 »), DB `muse` (« ERRATA 96, the last instant »: four races
+with two real connections, and a reopen / change with nothing else coming), unit `cards-round16.test.tsx`,
+`ReplyStrip-round16.test.tsx`, `CustomerPicker-round16.test.tsx`, `bubbles.test.ts` (98).
+
+Round 17 (ERRATA 100–104, after verify16 and the eighth shoot `muse/pictures/final8/`; before / after pictures
+`muse/reports/fix17-proofs/compare.html`). (100) ONE order of the locks for every path that touches an appointment: the
+switch between blocks and windows (shared, as every planner), the appointment's block (and the blocks after it that its
+re-plan takes, morning → evening), the customer's file, his number, THEN the row. `book_job`, `web_book`, `move_job`
+(`lock_two`), `set_stop_order`, `day_order_core`, `set_job_duration`, `lock_windows_core`, `job_customer` and the guards
+(`muse_book_guard`, `muse_job_guard`; `muse_claim` takes the file then the number, in its own transaction) already went
+that way; `job_step`'s « Annuler », « Client absent » and « Remettre à l'agenda » took the row first and the block after,
+so a booking, a move or a change of customer of that block that re-plans the row and the step waited on each other until
+PostgreSQL stopped the step (500 `40P01`, verify16 V16-6 and V16-8). They now ask `job_locks(job, what)` before the row
+(a `do` patch of job_step's live text; the block read again under its lock: moved meanwhile → `changed`, the words of
+`set_job_duration` / `move_job`); `job_customer` asks it before its guard; `job_items_machine` takes the block before it
+writes the appointment's row (tire work on the car). « Remettre à l'agenda » keeps its file and number at the write
+(`muse_job_guard`): its row is a cancelled job's, in no plan, which nobody holding a file or a number waits on (V15-6
+holds that row while the app books the number). What cannot take the order: an UPDATE statement of a position (an
+appointment's address, a customer's) locks its row before its trigger re-plans — Muse's `fields` and `customer` steps
+are written again ONCE on 40P01 (`againOnDeadlock`, `tools/act/common.ts`, their basis read again); the app's sender
+already treats 40P01 as « réessaie ». (101) Muse's « customer » card that gives a file the number of another file, both
+with a coming appointment, says « Ce numéro aura alors deux rendez-vous : … et … » (amber, beside « Déjà au dossier »);
+a `job_change` of the car to the car of another coming appointment of that customer says « Cette auto aura alors deux
+rendez-vous : … et … » (`fileComing`, `jobComing`, `twoWords` in `actions.ts`); both still confirm. (102) every card
+carries `made_at`; a booking card that no longer waits (ended, or « Fait ») draws its map as the day was then
+(`CardMap asOf` → `PreviewAsk.asOf` → `deviceDay.dayOf(day, exclude, asOf)`: the appointments made after it are left
+out), never « 1 Marc · 2 Nouveau rendez-vous ». (103) `{action:'proposal'}` also answers the booking's `moment` as
+« Réserver » books it (`bookedMoment`: in window mode a half-day is the window the card shows; a kind's `screen` hook);
+the booking screen fills with it, so « Modifier » of a « jeudi matin » card opens with its window chosen. (104) (a) the
+« Les meilleurs moments » tiles glue « 12 h » to its number (`glueHours`, `src/lib/text.ts`); (b) the long button of the
+owner's not-offered card has 12 px of padding: one line on the computer's card, two balanced lines at 390; (c) the
+booking screen opened from Muse (`book-from-muse`) hides its subtitle under 360 px and lets the client card wrap
+(« Changer » under the name, no « … »). Tests: API `muse-cards` (verify16's V16-6, V16-8 and V16-7 as written plus their
+asserted outcome, « Déplacer » vs « Annuler », Muse's address vs a booking, the control of 101, « ERRATA 103 »), DB `muse`
+(« ERRATA 100 »), unit `deviceDay.test.ts`, `cards-round17.test.tsx`, `muse-round17.test.tsx`, `text.test.ts`,
+`pickers.test.tsx` (104 a).
+
+Round 18 (ERRATA 105–106, after verify17; no pictures: nothing on screen changes). (105) A deadlock never reaches a
+person nor Muse. Round 17's one order of the locks cannot cover the writes that lock an appointment's row BEFORE their
+trigger asks its block — an UPDATE of a position (the app's « Modifier » of an address, Muse's address card, a
+customer's new address: `jobs_replan_on_position`, `customers_replan_on_position`) and a work line for the tire machine
+(its foreign key holds the job's row, then `job_items_machine` asks the block) — so PostgreSQL may still stop one side of
+a cycle (40P01). Three layers make that harmless (Part 31's migration, after round 17's locks): (1) the person's job
+writes and the online booking — `book_job`, `job_step`, `move_job` (both versions), `job_customer`, `set_job_duration`,
+`set_stop_order`, `day_order_save`, `lock_windows`, `web_book` — run their own text as a block inside a retry: stopped
+(40P01, or 40001), the try is undone (its writes, its locks, its op claim) and run again, at most twice, after 20–100 ms;
+the third time the error as before; (2) the three row-first triggers carry `garage.patient = on` and `lock_block` then
+asks the block patiently: `pg_try_advisory_xact_lock` every 5 ms (never in line), and once someone waits on their transaction
+(`pg_locks`) the usual wait 30 ms later — PostgreSQL looks for a deadlock once per wait, 1 s after it starts, and stops
+the one that looks, so the other side (a write of 1, which retries by itself) is the one stopped and the PATCH, which the
+server cannot try again, goes through; still taken after 5 s with nobody waiting: the usual wait; stopped all the same: asked again at
+once (`garage.patient = now`), twice at most; (3) the callers send a stopped write again, twice at most: Muse's
+`runSteps` for EVERY step (`muse/again.ts` `againWhenStopped`, 50–200 ms; round 17's `againOnDeadlock` of two steps is
+gone) and the app's `ask` (`src/data/client.ts`: every request — the outbox's writes and the direct calls —, 100–300 ms),
+then the usual « réessaie ». A write stopped and done again happens once: the retries are inside one transaction (a
+sub-block undone first) or carry their op (`op_begin`), their row id (an insert « add if not there yet ») or their basis
+(`updated_at`). `walk_in` takes no block (a new row, then the file and the number, in the one order): not wrapped.
+Previews (`move_preview`, `day_order_preview`), the owner's switches and the server's own re-plans (crons) are not
+wrapped either: not a person's job write; the app's `ask` covers what the app sends. (106) `ops/live/PARTIE31.md` says
+that the migration, Muse off, also changes the locks of `job_step`, `job_customer` and `job_items_machine` and retries the
+writes above (a fix), with a read-only live check (2 c). Tests: API `muse-cards` (verify17's V17-4, V17-5, V17-6, V17-8
+as written plus their asserted outcome), browser `muse` step 20 (« Annuler » in the app vs another person's address of
+the same appointment at the same instant ×10: no error shown, no answer 500), DB `muse` (« ERRATA 105 »: the thirteen
+functions, their rights, `lock_block`, applied again the same; « ERRATA 106 »: the runbook's check on this copy), unit
+`client.test.ts`, `again-round18.test.ts`, ops `fichiers` (PARTIE31.md).
+
+Round 18, lead's follow-up (ERRATA 107, after verify18): Muse's day-order and « moves » cards ask `day_order_preview`
+again when it gave up on a stop's row another write held (55P03, its 500 ms `lock_timeout`), as the app's « Réorganiser »
+does (`isLockBusy`): `orderPreview` in `tools/act/move.ts` goes through `againWhenStopped` with the rule
+`stoppedByDb || lockBusy` (`again.ts`); a write step is still resent only for 40P01 / 40001. Tests: API
+`muse-order-busy` (verify18's V18-6 with its helpers unchanged: 7 × 500 in 140 rounds before, 0 after), unit
+`src/features/muse/again-busy.test.ts`.
 
 ## Server reference (read the migrations for the exact rules)
 

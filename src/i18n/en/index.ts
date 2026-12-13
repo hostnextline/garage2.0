@@ -26,10 +26,13 @@ import { dashboard } from './dashboard';
 import { client } from './client';
 import { guide } from './guide';
 import { info } from './info';
-import { hermes } from './hermes';
 import { oil } from './oil';
 import { timesheet } from './timesheet';
 import { reorg } from './reorg';
 import { tell } from './tell';
+import { muse } from './muse';
+import { museCards } from './museCards';
+import { museChat } from './museChat';
+import { museAdmin } from './museAdmin';
 
-export const en: typeof fr = { common, errors, log, auth, shell, today, agenda, booking, hours, customers, vehicles, jobs, invoices, quotes, team, map, overview, coffre, conversation, settings, account, treasury, inventory, dashboard, client, guide, info, hermes, oil, timesheet, reorg, tell };
+export const en: typeof fr = { common, errors, log, auth, shell, today, agenda, booking, hours, customers, vehicles, jobs, invoices, quotes, team, map, overview, coffre, conversation, settings, account, treasury, inventory, dashboard, client, guide, info, oil, timesheet, reorg, tell, muse, museCards, museChat, museAdmin };

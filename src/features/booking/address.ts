@@ -1,7 +1,8 @@
 /* The address bar of the booking screen, read once (address.test.ts):
    #/book?customer=ID[&vehicle=ID] · ?day=YYYY-MM-DD&block=am|pm|eve (« Réserver dans ce bloc ») · ?quote=ID (an
    estimate becomes a job) · ?walkin=1 (the job starts now) · ?copy=JOB (« Coller » in the agenda)
-   · ?call=1&start=address|car|job&phone=…&name=… (« Appel entrant », somebody new).
+   · ?call=1&start=address|car|job&phone=…&name=… (« Appel entrant », somebody new)
+   · ?muse=ID (« Modifier » of Muse's booking card, contract §8.4: the form filled from that proposal).
    « Plages d'arrivée »: ?day=…&block=day opens that day in the picker (&win=840 or &flex=1: already chosen). */
 import { parseChoice } from '../../domain/moment/logic';
 import type { BlockChoice } from '../../domain/moment/choice';
@@ -12,13 +13,17 @@ export interface BookAddress {
   walkIn: boolean; quoteId: string | null; customerId: string | null; vehicleId: string | null; copyId: string | null;
   call: boolean; start: CallStart; caller: Caller;
   day: string | null; block: string | null; win: string | null; flex: string | null;
+  /** Muse's booking proposal to fill the form from (a uuid; anything else is ignored) */
+  museId: string | null;
 }
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function readAddress(q: URLSearchParams): BookAddress {
   const start = q.get('start');
   return {
     walkIn: q.get('walkin') === '1', quoteId: q.get('quote'), customerId: q.get('customer'), vehicleId: q.get('vehicle'), copyId: q.get('copy'),
     call: q.get('call') === '1', start: start === 'car' || start === 'job' ? start : 'address', caller: callerOf(q.get('name'), q.get('phone')),
-    day: q.get('day'), block: q.get('block'), win: q.get('win'), flex: q.get('flex')
+    day: q.get('day'), block: q.get('block'), win: q.get('win'), flex: q.get('flex'),
+    museId: UUID.test(q.get('muse') || '') ? q.get('muse') : null
   };
 }
 /** the name GoHighLevel knows for this number (the « Appel entrant » banner): the first word is the first name */

@@ -29,4 +29,17 @@ describe('a day of the team from the phone’s copy', () => {
     expect(d.trucks.map((x) => x.id)).toEqual(['OFF']);
     expect(d.jobs.map((j) => j.id)).toEqual(['J1']);
   });
+  // ERRATA 102: an ended card's map is the day as it was when the card was made — the appointment booked after it (on the
+  // app's screen after « Modifier ») is not drawn (verify16 / eighth shoot: « 1 Marc · 2 Nouveau rendez-vous », « Arrêt 2 sur 2 »)
+  it('as of an instant (an ended card’s map): the appointments made after it are left out, the ones made before stay', () => {
+    upsertLocal('trucks', [{ id: 'T1', name: 'Camion', active: true, sort: 0 }], { force: true });
+    upsertLocal('customers', [{ id: 'C1', first_name: 'Marc' }, { id: 'C2', first_name: 'Julie' }], { force: true });
+    upsertLocal('jobs', [
+      { id: 'OLD', customer_id: 'C2', day: '2026-12-17', block: 'am', status: 'booked', truck_id: 'T1', duration_min: 60, number: 1, created_at: '2026-12-13T10:00:00Z' },
+      { id: 'NEW', customer_id: 'C1', day: '2026-12-17', block: 'am', status: 'booked', truck_id: 'T1', duration_min: 60, number: 2, created_at: '2026-12-13T10:05:00Z' }
+    ], { force: true });
+    expect(dayOf('2026-12-17').jobs.map((j) => j.id).sort()).toEqual(['NEW', 'OLD']);
+    expect(dayOf('2026-12-17', null, '2026-12-13T10:01:00Z').jobs.map((j) => j.id)).toEqual(['OLD']);
+    expect(dayOf('2026-12-17', null, null).jobs.map((j) => j.id).sort()).toEqual(['NEW', 'OLD']);
+  });
 });

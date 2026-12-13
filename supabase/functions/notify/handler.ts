@@ -348,11 +348,8 @@ async function sendOne(x: Take, cu: Row, k: { c: Caller; s: Row; cardOn: boolean
 
 /* ---------- one text ---------- */
 
-export const handler = serve(async (req) => {
-  const until = Date.now() + ANSWER_MS;
-  const b = await body(req);
-  // the day's button: its own rights and answer (a request without `kind` is still refused « kind » below)
-  if (b.action === 'day') return json(await sendDay(req, b as Row, until));
+/** the job of a single text and the person sending it, through the rules of the send (the preview asks the same) */
+async function textJob(req: Request, b: Row): Promise<{ c: Caller; kind: string; j: Row }> {
   const kind = String(b.kind || '');
   if (!KINDS.includes(kind)) fail('kind', 'Type de texto inconnu.');
   const c = await caller(req);
@@ -377,6 +374,40 @@ export const handler = serve(async (req) => {
   const mine = c.access.trucks.includes(j.truck_id) || j.created_by === c.id;
   if (['booking', 'moved', 'extras', 'reminder', 'window'].includes(kind) && !(r.book || mine || c.access.owner)) fail('not_allowed', 'Tu ne peux pas texter ce client.', 403);
   if (MONEY_KINDS.includes(kind) && !(r.edit_invoices || r.invoices || mine || c.access.owner)) fail('not_allowed', 'Tu ne peux pas envoyer cette facture.', 403);
+  return { c, kind, j };
+}
+
+/** `{ action: 'preview', kind, job_id }` (Muse's text card, Part 31): the words this single text would say now, its link
+    shown as « [lien] », and who gets it (name, last 4 digits, takes texts or not) — nothing sent, no link made, nothing
+    written; the same rights as the send. « arrived » is never previewed (it makes the invoice). */
+async function previewText(req: Request, b: Row): Promise<Row> {
+  if (b.kind === 'arrived') fail('kind', 'Type de texto inconnu.');
+  const { c, kind, j } = await textJob(req, b);
+  const s = await settings();
+  const { data: cust, error } = await adminDb().from('customers').select('*').eq('id', j.customer_id).maybeSingle();
+  if (error) throw error;
+  const cu = (cust || {}) as Row;
+  const lang: Lang = cu.lang === 'en' ? 'en' : 'fr';
+  const cardOn = !!(await secret('stripe_key'));
+  const tpl = templateOf(kind, s, lang, cardOn);
+  if (!tpl) fail('template', 'Ce texto n’a pas de modèle dans les réglages.');
+  const t = await textVars(kind, tpl, j, cu, s, lang, cardOn, { as: c.db, me: c.access });
+  const digits = String(cu.phone || '').replace(/\D/g, '');
+  return { ok: true, status: 'preview', kind, message: fill(t.tpl, { ...t.vars, lien: '[lien]' }),
+    name: [cu.first_name, cu.last_name].filter(Boolean).join(' ') || cu.company || '', last4: digits.length >= 4 ? digits.slice(-4) : null,
+    sms_ok: cu.sms_ok !== false, kind_on: s.messages?.on?.[kind] !== false, phone: !!e164(cu.phone),
+    already: kind === 'booking' && !!j.confirm_sent_at };
+}
+
+export const handler = serve(async (req) => {
+  const until = Date.now() + ANSWER_MS;
+  const b = await body(req);
+  // the day's button: its own rights and answer (a request without `kind` is still refused « kind » below)
+  if (b.action === 'day') return json(await sendDay(req, b as Row, until));
+  // Muse's text card: the words, nothing sent
+  if (b.action === 'preview') return json(await previewText(req, b as Row));
+  const { c, kind, j } = await textJob(req, b as Row);
+  const db = adminDb();
 
   const s = await settings();
   // a read that fails is a server problem, never « this customer has no number » nor an empty estimate

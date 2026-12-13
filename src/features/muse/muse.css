@@ -1,0 +1,199 @@
+/* ✨ Muse: the round button, the panel (a phone: full-screen sheet of glass; a computer: docked on the right, 420 px), the
+   conversation and the box. Glass for the big panel only (docs/DESIGN.md); 48 px touch targets on a phone. */
+
+/* the round button: a computer, bottom right in its lane (ERRATA 58); a phone, at the right end of the top bar (ERRATA 62,
+   `.in-bar`: a floating button over a 390 px screen sat on a pill, a switch or a field at every scroll) */
+.muse-bubble { position: fixed; z-index: 50; right: max(16px, env(safe-area-inset-right)); bottom: calc(92px + env(safe-area-inset-bottom));
+  width: 52px; height: 52px; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: pointer; color: var(--on-accent);
+  background: radial-gradient(120% 140% at 30% 0%, rgba(255,255,255,0.24), transparent 55%), linear-gradient(180deg, var(--accent), color-mix(in srgb, var(--accent) 78%, #000));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--chrome, #c4c8cd) 55%, transparent), 0 10px 26px -8px rgba(0,0,0,0.45); }
+.muse-bubble:active { transform: scale(0.96); }
+.muse-bubble.is-working { animation: muse-pulse 1.6s ease-in-out infinite; }
+@keyframes muse-pulse { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 28%, transparent), 0 10px 26px -8px rgba(0,0,0,0.45); } }
+@media (prefers-reduced-motion: reduce) { .muse-bubble.is-working { animation: none; } }
+.muse-dot { position: absolute; top: 3px; right: 3px; width: 12px; height: 12px; border-radius: 50%; background: var(--warn, #e0a100); box-shadow: 0 0 0 2px var(--solid); }
+.muse-count { position: absolute; top: -4px; right: -4px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; display: grid; place-items: center;
+  background: var(--bad, #d3000e); color: #fff; font-size: 13px; font-weight: 560; font-variant-numeric: tabular-nums; box-shadow: 0 0 0 2px var(--solid); }
+.app-wide .muse-bubble { right: 24px; bottom: 24px; }
+.topbar-muse { display: flex; flex: none; }
+.topbar-muse:empty { display: none; }
+.muse-bubble.in-bar { position: relative; z-index: auto; right: auto; bottom: auto; width: 44px; height: 44px; margin: -4px 0;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--chrome, #c4c8cd) 55%, transparent), 0 6px 16px -8px rgba(0,0,0,0.45); }
+/* its red count stays inside the screen (ERRATA 77: it sat 2 px above the top) */
+.muse-bubble.in-bar .muse-count { top: -3px; right: -6px; }
+
+/* the panel */
+.muse-panel { position: fixed; z-index: 50; display: flex; flex-direction: column; overflow: hidden; color: var(--ink); }
+.muse-panel.is-sheet { inset: 0; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.muse-panel.is-docked { top: 12px; right: 12px; bottom: 12px; width: 420px; border-radius: var(--r-lg, 18px); border: 1px solid var(--glass-line, var(--line));
+  box-shadow: 0 18px 50px rgba(0,0,0,0.32); }
+.muse-head { display: flex; align-items: center; gap: 2px; min-height: 56px; padding: 4px 4px 4px 12px; border-bottom: 1px solid var(--line); }
+.muse-mark { display: grid; place-items: center; width: 32px; height: 32px; margin-right: 4px; border-radius: 50%; color: var(--on-accent);
+  background: linear-gradient(180deg, var(--accent), color-mix(in srgb, var(--accent) 78%, #000)); }
+.muse-title { margin: 0; font-size: var(--t-lg, 20px); font-weight: 340; font-stretch: 125%; letter-spacing: 0.01em; }
+/* ERRATA 94: a 320 px phone — « Mes demandes » on one line beside ←, ⋯ and × (it took two at 20 px) */
+@media (max-width: 359px) { .muse-title { font-size: 17px; letter-spacing: 0; } }
+.muse-body { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 12px; display: flex; flex-direction: column; gap: 14px; overscroll-behavior: contain; }
+
+/* the first screen: what Muse does, three questions to start, the privacy lines */
+.muse-empty { display: flex; flex-direction: column; gap: 12px; }
+.muse-lead { margin: 0; font-size: 16px; line-height: 1.5; }
+.muse-starters { display: flex; flex-direction: column; gap: 8px; }
+.muse-starter { text-align: left; min-height: var(--tap, 48px); padding: 10px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--sunken);
+  color: var(--ink); font: inherit; font-size: 15px; cursor: pointer; }
+.muse-starter:disabled { opacity: 0.55; cursor: default; }
+.muse-empty p.faint { margin: 0; }
+
+/* the conversation: the person on the right, Muse on the left */
+.muse-turn { display: flex; flex-direction: column; gap: 8px; }
+.muse-q { align-self: flex-end; max-width: 88%; display: flex; flex-direction: column; gap: 6px; padding: 9px 12px; border-radius: 16px 16px 4px 16px;
+  background: color-mix(in srgb, var(--accent) 16%, var(--sunken)); font-size: 15px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.muse-q-photos { display: flex; gap: 6px; flex-wrap: wrap; }
+.muse-q-photos img { width: 72px; height: 72px; object-fit: cover; border-radius: 10px; }
+.muse-q-count { display: inline-flex; align-items: center; gap: 4px; font-size: var(--t-sm, 13px); color: var(--ink-2); }
+.muse-a { align-self: stretch; display: flex; flex-direction: column; gap: 10px; font-size: 15px; line-height: 1.55; user-select: text; -webkit-user-select: text; }
+.muse-status { margin: 0; font-style: italic; color: var(--ink-2); font-size: 14px; }
+.muse-end { margin: 0; font-size: 14px; color: var(--ink-2); }
+.muse-end.is-bad { color: var(--bad-ink, var(--bad)); }
+.muse-tools { display: flex; flex-wrap: wrap; gap: 4px; }
+.muse-card { min-width: 0; }
+.muse-end-mark { height: 1px; flex: none; }
+
+/* an answer's markdown, drawn as nodes (markdown.tsx) */
+.muse-md { display: flex; flex-direction: column; gap: 8px; overflow-wrap: anywhere; }
+.muse-md p, .muse-md ul, .muse-md ol, .muse-md blockquote, .muse-md pre { margin: 0; }
+.muse-md ul, .muse-md ol { padding-left: 1.3em; display: flex; flex-direction: column; gap: 3px; }
+.muse-md li > ul { margin-top: 3px; }
+.muse-md strong { font-weight: 560; }
+.muse-md-h { margin: 4px 0 0; font-size: 16px; font-weight: 520; font-stretch: 108%; }
+.muse-md code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.92em; padding: 1px 4px; border-radius: 5px; background: var(--sunken); }
+.muse-md pre { padding: 8px 10px; border-radius: 10px; background: var(--sunken); overflow-x: auto; }
+.muse-md pre code { padding: 0; background: none; }
+.muse-md blockquote { padding-left: 10px; border-left: 3px solid var(--line); color: var(--ink-2); }
+.muse-md hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: 2px 0; }
+.muse-md-table { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+.muse-md table { border-collapse: collapse; width: 100%; font-size: 14px; }
+.muse-md th, .muse-md td { padding: 6px 9px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
+.muse-md th { font-weight: 520; font-stretch: 88%; background: var(--sunken); }
+.muse-md tr:last-child td { border-bottom: 0; }
+.muse-md td { font-variant-numeric: tabular-nums; }
+
+/* the box at the bottom */
+.muse-foot { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--line); background: var(--glass-strong, var(--solid)); }
+.muse-panel.is-sheet .muse-foot { padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+.muse-input.textarea { width: 100%; min-height: var(--tap, 48px); max-height: 160px; resize: none; font-size: 16px; field-sizing: content; }
+.muse-row { display: flex; gap: 6px; align-items: center; }
+.muse-row .btn { flex: none; min-height: var(--tap, 48px); min-width: 112px; }
+.muse-keys { min-width: 0; }
+.muse-listening { color: var(--accent-ink, var(--accent)); box-shadow: inset 0 0 0 2px var(--accent); border-radius: 50%; }
+.muse-pics { display: flex; gap: 8px; }
+.muse-pic { position: relative; width: 64px; height: 64px; }
+.muse-pic img { width: 100%; height: 100%; object-fit: cover; border-radius: 10px; }
+.muse-pic-x { position: absolute; top: -8px; right: -8px; width: 28px; height: 28px; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: pointer;
+  background: var(--solid); color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,0.3); }
+.muse-pic-x::after { content: ''; position: absolute; inset: -10px; }   /* a 48 px target */
+.muse-countdown { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 4px 4px 12px; border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent); font-weight: 520; font-variant-numeric: tabular-nums; }
+.muse-note { margin: 0; color: var(--bad-ink, var(--bad)); font-size: 14px; }
+
+/* « Questions de l'équipe » */
+.muse-log-row { display: flex; flex-direction: column; gap: 3px; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--sunken); color: var(--ink); font: inherit; }
+button.muse-log-row { cursor: pointer; }
+.muse-log-q { font-weight: 520; font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.muse-log-a { color: var(--ink-2); white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.muse-log-a.is-open { display: block; -webkit-line-clamp: unset; }
+.muse-log-kind { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* Muse opened a screen and folded: « Muse a ouvert : … · Revenir à Muse », in the page's OWN flow among the shell's
+   banners (MuseBack, errata 14): it never covers a control of the screen, on a phone or a computer */
+.muse-back { display: flex; align-items: center; gap: 6px; padding: 6px 4px 6px 14px; border-radius: var(--r-lg, 18px);
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line)); background: color-mix(in srgb, var(--accent) 10%, var(--solid)); color: var(--ink);
+  font-size: 14px; }
+/* ERRATA 99 (c): a 320 px phone — beside « Revenir à Muse » and ✕ the words took three lines; they flow as one sentence
+   with the button at its end and ✕ at the top right: two lines at most */
+@media (max-width: 359px) {
+  .muse-back { display: block; position: relative; padding: 6px 44px 6px 14px; line-height: 1.4; }
+  .muse-back > .grow { display: inline; margin-right: 6px; }
+  .muse-back > .btn { display: inline-flex; vertical-align: middle; margin: 2px 0; }
+  .muse-back > .iconbtn { position: absolute; top: 2px; right: 2px; width: 40px; height: 40px; }
+}
+
+/* a computer under 1 280 px (errata 14): the panel over the page as a sheet; the scrim under it folds it in one tap and
+   keeps the screen from being touched meanwhile; nothing of the page moves (no room is made: no muse-docked) */
+.muse-scrim { position: fixed; inset: 0; z-index: 49; background: rgba(10, 12, 16, 0.32); cursor: pointer; }
+@media (prefers-reduced-transparency: no-preference) { .muse-scrim { backdrop-filter: blur(1px); } }
+
+/* a computer: the end of each screen stays clear of the round button (a phone's ✨ is in the top bar, ERRATA 62: its
+   screens keep their own end, above the tab bar) */
+@media (min-width: 960px) { html.has-muse .page { padding-bottom: 96px; } }
+/* a computer: every screen keeps a lane on its right for the round button, so it never sits on a control, a switch, a
+   pill or the settings' « Enregistrer » whatever the scroll (ERRATA 58); docked, the panel is the button and #main makes
+   room for it (below) */
+@media (min-width: 960px) { html.has-muse:not(.muse-docked) .app-wide .page { padding-right: 96px; } }
+/* a computer, the panel docked or over the page: the app's windows (« Sur la carte », « Texter … ? », the card's sheet…)
+   open in the room left of it, never over it (ERRATA 67: they cut its words by about 30 px) */
+@media (min-width: 960px) { html.muse-docked .sheet-back, html.muse-over .sheet-back { padding-right: calc(432px + var(--sp-6)); } }
+/* ———— a computer from 1 280 px: the page makes room beside the docked panel (fix2 B, §3.3 « the screen beside it
+   usable »; errata 14: under 1 280 px the panel goes OVER the page instead, `.muse-scrim`) ————
+   Nothing of the screen sits under the panel, its sticky bars (« Réserver », « Enregistrer ») included. From 1 680 px
+   (html.muse-push) the screen keeps its whole computer layout there. Narrower, #main is a size container and each screen
+   takes the layout the app gives a narrower computer: every rule below is the twin of a screen's own
+   « @media (min-width: W) », undone under W − 248 px of page (the menu's width) — one column instead of two squeezed
+   ones (review-app F3: squeezed to 600 px, two columns overlapped). The phone's own layouts (< 960 px) are untouched. */
+html.muse-docked .app-wide #main { padding-right: 432px; }
+html.muse-docked:not(.muse-push) .app-wide #main { container: main / inline-size; }
+/* (W = 900) the treasury's entry form, the services' two lists */
+@container main (max-width: 651.98px) {
+  html.muse-docked .tre-form { grid-template-columns: minmax(0, 1fr); }
+  html.muse-docked .tre-photo { position: static; }
+  html.muse-docked .settings-svc-grid { grid-template-columns: minmax(0, 1fr); }
+}
+/* (W = 960) the page's margins and head, the day's three blocks, the figures; the week's table keeps its room and slides
+   sideways */
+@container main (max-width: 711.98px) {
+  html.muse-docked .page { padding-left: var(--sp-4); padding-right: var(--sp-4); padding-top: var(--sp-4); gap: var(--sp-4); }
+  html.muse-docked .shell-banners { padding: 0 var(--sp-4); }
+  html.muse-docked .page-head { flex-wrap: wrap; }
+  html.muse-docked .page-titles { flex: 1 1 14rem; }
+  html.muse-docked .agenda-blocks { display: flex; flex-direction: column; }
+  html.muse-docked .agenda-weekwrap { overflow-x: auto; }
+  html.muse-docked .agenda-week { min-width: 640px; }
+  html.muse-docked .dash-hero, html.muse-docked .dash-cols { grid-template-columns: minmax(0, 1fr); }
+  html.muse-docked .dash-hero-side { border-left: 0; padding-left: 0; }
+}
+/* the screens whose side column has a fixed width (the booking screen 380–460 px, an estimate 380, the customers' file and
+   search, Réglages' list 300, Vue d'ensemble's list 340, Horaires 340): two columns only with 900 px of page — narrower,
+   the main column would be squeezed under 360 px (at 1 440 px with the panel, the booking form had 216) */
+@container main (max-width: 899.98px) {
+  html.muse-docked .book-wide { grid-template-columns: minmax(0, 1fr); }
+  html.muse-docked .book-wide .book-side { position: static; max-height: none; }
+  html.muse-docked .quote-layout { display: flex; flex-direction: column; gap: var(--sp-4); }
+  html.muse-docked .customers-top, html.muse-docked .customers-file { display: flex; flex-direction: column; }
+  html.muse-docked .settings-layout { grid-template-columns: minmax(0, 1fr); }
+  html.muse-docked .settings-aside { position: static; }
+  html.muse-docked .overview-layout { grid-template-columns: minmax(0, 1fr); }
+  html.muse-docked .overview-side { position: static; }
+  html.muse-docked .hours-layout.is-wide { display: flex; flex-direction: column; }
+  html.muse-docked .hours-layout.is-wide .hours-side { position: static; }
+}
+/* (W = 1100) Aujourd'hui, Mon compte, an invoice, « Départ des camions » */
+@container main (max-width: 851.98px) {
+  html.muse-docked .today-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: var(--sp-4); }
+  html.muse-docked .today-main, html.muse-docked .today-side { grid-column: auto; grid-row: auto; }
+  html.muse-docked .account-grid { grid-template-columns: minmax(0, 1fr); }
+  html.muse-docked .inv-doc-layout { display: flex; flex-direction: column; }
+  html.muse-docked .settings-centrale { grid-template-columns: minmax(0, 1fr); }
+}
+/* (W = 1180) Équipe, Trésorerie */
+@container main (max-width: 931.98px) {
+  html.muse-docked .team-layout { grid-template-columns: minmax(0, 1fr); }
+  html.muse-docked .tre-grid { display: flex; flex-direction: column; }
+}
+/* (W = 1200) an appointment */
+@container main (max-width: 951.98px) {
+  html.muse-docked .jobs-layout { grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); }
+}
+/* the phone's sheet covers the screen: what is under it is not drawn (its glass shows the scene behind, never a screen's
+   words through it; a screen reader stays in the sheet); the page keeps its place for when the sheet folds */
+html.muse-sheet #main, html.muse-sheet .topbar, html.muse-sheet .tabbar { visibility: hidden; }

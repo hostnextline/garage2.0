@@ -108,6 +108,14 @@ const COMING = [
   // the scan above does not read (the exact move's codes the same)
   'day_changed', 'outcome_changed', 'truck_off', 'truck_ends'
 ];
+/** codes of ✨ Muse (Part 31, contract §3.5, §5.1, errata 11): the function `muse` is built beside this app by several
+    engineers at once; its words are ready before every refusal of it is written. Once raised, this list only says where
+    they came from. */
+const MUSE = [
+  'owner_only', 'muse_off', 'muse_role_off', 'muse_key', 'muse_billing', 'muse_budget', 'muse_down', 'busy_other', 'pending',
+  'photo_type', 'photo_too_big', 'photos_many', 'photo_refused', 'not_yours', 'not_admin', 'bad_sig', 'chat_off', 'area_unknown',
+  'bad_args', 'tainted_target', 'cancelled', 'taken', 'one_booking', 'no_place'
+];
 
 describe('server refusals: every code has words in French and in English', () => {
   it('the sources are read (the migrations and the functions are found)', () => {
@@ -139,7 +147,7 @@ describe('server refusals: every code has words in French and in English', () =>
   });
 
   it('no dead entry: every errors.<code> is raised by the server or made by the app', () => {
-    const known = new Set([...sqlCodes, ...fnCodes, ...APP_CODES, ...COMING]);
+    const known = new Set([...sqlCodes, ...fnCodes, ...APP_CODES, ...COMING, ...MUSE]);
     expect(flat(frE).map(([k]) => k).filter((k) => !known.has(k))).toEqual([]);
   });
 
@@ -147,10 +155,20 @@ describe('server refusals: every code has words in French and in English', () =>
     const reported = ['already', 'bad_amount', 'bad_from', 'bad_job', 'bad_list', 'bad_qty', 'bad_vehicle', 'bad_window',
       'below_paid', 'changed', 'closed', 'coffre_job', 'has_payment', 'invoice_done', 'needs_truck', 'no_job', 'no_position',
       'no_truck', 'past', 'pool_fixed', 'same', 'started', 'too_many', 'no_home', 'no_window', 'not_on_site', 'owner_only',
-      'sms_off', 'too_long', 'hermes_off', 'hermes_down', 'hermes_error', 'hermes_empty', 'busy', 'timeout', 'no_phone',
-      'far', 'no_service', 'web_off', 'signed', 'bad_key', 'bad_pair', 'no_pair', 'pair_expired', 'bad_url', 'github', 'table'];
+      'sms_off', 'too_long', 'busy', 'timeout', 'no_phone', 'far', 'no_service', 'web_off', 'signed', 'bad_key', 'github', 'table'];
     expect(reported.filter((c) => !has(enE, c))).toEqual([]);
     expect(reported.filter((c) => !has(frE, c))).toEqual([]);
+  });
+
+  it('✨ Muse: every code of §5.1 and errata 11 has words, Hermes has none left (contract §19)', () => {
+    expect(MUSE.filter((c) => !has(enE, c) || !has(frE, c))).toEqual([]);
+    for (const gone of ['hermes_off', 'hermes_down', 'hermes_error', 'hermes_empty', 'bad_url', 'bad_pair', 'no_pair', 'pair_expired']) {
+      expect(has(frE, gone), gone).toBe(false);
+      expect(has(enE, gone), gone).toBe(false);
+    }
+    expect(JSON.stringify([fr.errors, en.errors])).not.toMatch(/hermes/i);
+    expect(fr.errors.not_admin).toBe('Seul le compte de Hassan change les réglages avec Muse. Ouvre Réglages.');
+    expect(fr.errors.at.muse.too_long).toBe('Ta question est trop longue (4000 caractères au plus).');
   });
 
   it('the new codes of tonight\'s server work have words (srv-argent, srv-acces, srv-planif, fn-paiement, fn-terrain)', () => {
@@ -188,9 +206,10 @@ describe('server refusals: one code, several meanings (i18n-04)', () => {
   });
 
   it('the English words of a code raised in two places are no longer the other place\'s sentence', () => {
-    // before: « Add at least one line before finishing the invoice. » for an empty text message or Hermes question
+    // before: « Add at least one line before finishing the invoice. » for an empty text message or a question to Muse
     expect(en.errors.at.conversation.empty).toBe('Write the message.');
-    expect(en.errors.at.hermes.empty).toBe('Write your question.');
+    expect(en.errors.at.muse.empty).toBe('Write your question.');
+    expect(en.errors.at.muse.too_long).toBe('Your question is too long (4000 characters at most).');
     expect(en.errors.at.notify.not_booked).not.toBe(en.errors.not_booked);
     expect(en.errors.at.windows_switch.bad_mode).toBe('Pick: arrival windows, or blocks.');
     expect(en.errors.at.extra_answer.signature).toBe('The signature doesn’t match this job.');

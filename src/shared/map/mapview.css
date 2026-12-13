@@ -5,6 +5,10 @@
 .mv.leaflet-container { background: color-mix(in srgb, var(--ink) 7%, var(--solid)); font-family: var(--font); font-size: var(--t-xs); color: var(--ink); outline: none; }
 .mv.leaflet-container a { color: inherit; }
 /* the city at night: light tiles turned dark in the dark themes */
+/* between two tiles, at a zoom between two levels, the browser can leave a hair of the map's own background: it is the
+   colour of the land, so no seam line shows (ERRATA 69; a tile drawn a pixel larger blurred its edge into a brighter line) */
+.mv.leaflet-container { background-color: #ebe8e1; }
+[data-mode='dark'] .mv.leaflet-container { background-color: #1f2024; }
 [data-mode='dark'] .mv.leaflet-container .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9) saturate(0.5); }
 .mv.leaflet-container .leaflet-control-attribution { background: color-mix(in srgb, var(--solid) 82%, transparent); color: var(--ink-2); font-size: 13px; line-height: 1.4; padding: 1px 8px; border-radius: 8px 0 0 0; }
 .mv.leaflet-container .leaflet-control-attribution a { color: var(--ink-2); text-decoration: underline; }
@@ -22,7 +26,7 @@
 .mv-mk.is-dim { opacity: 0.32; filter: grayscale(0.5); }
 
 /* a stop: a numbered disc in its truck's colour; a check when done */
-.mv-num { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--c); color: #fff;
+.mv-num { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--c); color: var(--ci, #fff);
   font-weight: 620; font-stretch: 108%; font-size: 15px; line-height: 1; font-variant-numeric: tabular-nums;
   box-shadow: 0 0 0 3px var(--solid), 0 5px 12px -5px rgba(0, 0, 0, 0.6); transition: transform var(--dur) var(--ease); }
 .mv-num.is-long { font-size: 13px; }
@@ -46,6 +50,20 @@
   box-shadow: 0 0 0 2px var(--solid), 0 5px 12px -4px rgba(0, 0, 0, 0.6); }
 .mv-pin span { position: absolute; inset: 7px; border-radius: 50%; background: var(--solid); }
 
+/* a marker moved off its true place (ERRATA 80 c, d): a short tether in the route's colour back to where the line starts;
+   the icon above it (both positioned: the later one paints on top). ERRATA 88: it is the route leaving the badge — the
+   line's width (--tw) and its colour as the route shows it (its opacity over its light casing, --tp, as one solid colour:
+   no darker dot where the two overlap), round at both ends, its far end's round cap centred on the true place (half a
+   width past the tether's end: the route's own round start, so the two meet with no elbow); its light casing (the
+   route's 2 px each side) stops half a width before the true place, so nothing light is drawn across the route there */
+.mv-num, .mv-badge { position: relative; }
+.mv-tether { position: absolute; left: 50%; top: 50%; height: calc(var(--tw, 4px) + 4px); margin-top: calc(var(--tw, 4px) / -2 - 2px);
+  transform-origin: 0 50%; pointer-events: none; }
+.mv-tether::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; right: calc(var(--tw, 4px) / 2); border-radius: 999px;
+  background: var(--solid); }
+.mv-tether::after { content: ''; position: absolute; left: 0; top: 2px; bottom: 2px; right: calc(var(--tw, 4px) / -2); border-radius: 999px;
+  background: color-mix(in srgb, var(--tc, var(--ink-2)) var(--tp, 100%), var(--solid)); }
+
 /* the words next to a marker */
 .mv-label { position: absolute; left: calc(100% + 6px); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; padding: 3px 9px 4px;
   border-radius: 9px; white-space: nowrap; pointer-events: none; color: var(--ink); line-height: 1.25; font-size: 13px;
@@ -54,6 +72,17 @@
 .mv-label b { font-weight: 600; }
 .mv-label small { font-size: 13px; color: var(--ink-2); font-weight: 470; }
 .mv-home .mv-label { left: 50%; top: calc(100% + 6px); transform: translateX(-50%); }
+/* the side the map chose for the words (MapView arrangeLabels, ERRATA 60): never past the edge, never over a number */
+.mv-label[data-side='right'] { left: calc(100% + 6px); right: auto; top: 50%; bottom: auto; transform: translateY(-50%); }
+.mv-label[data-side='left'] { left: auto; right: calc(100% + 6px); top: 50%; bottom: auto; transform: translateY(-50%); }
+.mv-label[data-side='below'] { left: 50%; right: auto; top: calc(100% + 6px); bottom: auto; transform: translateX(-50%); }
+.mv-label[data-side='above'] { left: 50%; right: auto; top: auto; bottom: calc(100% + 6px); transform: translateX(-50%); }
+/* the four corners (ERRATA 74), when the four sides all meet a route line */
+.mv-label[data-side='right-up'] { left: calc(100% + 6px); right: auto; top: auto; bottom: calc(50% + 3px); transform: none; }
+.mv-label[data-side='right-down'] { left: calc(100% + 6px); right: auto; top: calc(50% + 3px); bottom: auto; transform: none; }
+.mv-label[data-side='left-up'] { left: auto; right: calc(100% + 6px); top: auto; bottom: calc(50% + 3px); transform: none; }
+.mv-label[data-side='left-down'] { left: auto; right: calc(100% + 6px); top: calc(50% + 3px); bottom: auto; transform: none; }
+.mv-label[data-side='none'] { visibility: hidden; }
 .mv-mk.is-dim .mv-label { display: none; }
 
 /* before the map is ready, or when it can't load */

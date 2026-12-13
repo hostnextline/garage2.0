@@ -81,7 +81,7 @@ img, svg { display: block; max-width: 100%; }
 
 /* glass: on large surfaces (bars, sheets, sections). The pane blurs and brightens what is behind it, the light catches
    its top edge and slides across it (the sheen); the bottom edge is in the shade. */
-.glass, .glass-strong {
+.glass, .glass-strong, .glass-read {
   background: linear-gradient(158deg, var(--glass-sheen), transparent 42%), var(--glass);
   -webkit-backdrop-filter: blur(30px) saturate(165%);
   backdrop-filter: blur(30px) saturate(165%);
@@ -93,12 +93,22 @@ img, svg { display: block; max-width: 100%; }
   -webkit-backdrop-filter: blur(32px) saturate(170%);
   backdrop-filter: blur(32px) saturate(170%);
 }
+/* a pane that carries words over the page (Muse's panel, the conversation window, the menu, the bars, the sheets: ERRATA 56,
+   66): the same glass — blur, sheen, edge, shadow — over a dense tint (99 %), so the page's text never shows through behind
+   its words. The blur stays at 16 px: in Chromium a wider one leaves a band of the pane unblurred, where a big title of the
+   page read sharp behind « Marc Roy » (measured in the app: 40 and 20 px sharp, 12 and 16 px blurred) */
+.glass-read {
+  background: linear-gradient(158deg, var(--glass-sheen), transparent 42%), var(--glass-read);
+  /* less saturation than the strong glass: a red button behind no longer blushes through the words */
+  -webkit-backdrop-filter: blur(16px) saturate(120%);
+  backdrop-filter: blur(16px) saturate(120%);
+}
 /* A thin pane (a bar, a pill) blurs less: in Chrome (Android), a blur wider than about a fifth of the pane's height
    lets what passes behind it show sharp again (the blur folds back at the edges). Measured on the bars of the app. */
 .glass-thin { -webkit-backdrop-filter: blur(12px) saturate(180%); backdrop-filter: blur(12px) saturate(180%); }
-[data-glass='off'] .glass, [data-glass='off'] .glass-strong { -webkit-backdrop-filter: none; backdrop-filter: none; }
+[data-glass='off'] .glass, [data-glass='off'] .glass-strong, [data-glass='off'] .glass-read { -webkit-backdrop-filter: none; backdrop-filter: none; }
 @media (prefers-reduced-transparency: reduce) {
-  :root:not([data-glass='on']) .glass, :root:not([data-glass='on']) .glass-strong { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  :root:not([data-glass='on']) .glass, :root:not([data-glass='on']) .glass-strong, :root:not([data-glass='on']) .glass-read { -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 
 .stack { display: flex; flex-direction: column; gap: var(--sp-3); }

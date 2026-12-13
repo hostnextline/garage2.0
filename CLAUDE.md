@@ -38,6 +38,7 @@ and `docs/DESIGN.md` (the look and the writing rules) before changing anything. 
 | « Vraies routes » end to end (9 steps) | `bash tests/stack/mac/e2e-file.sh routes` (Mac) or `node --test tests/e2e/routes.test.cjs` (Linux) | its own production build WITH a fake browser TomTom key (`tt-browser-test`); every request to a host it does not fake fails the step; about 1 min |
 | « Déplacer à l'heure choisie » end to end (9 steps; the last: « Texter … ? » answered « Pas maintenant », then the day's button texts her once) | `bash tests/stack/mac/e2e-file.sh deplacer` (Mac) or `node --test tests/e2e/deplacer.test.cjs` (Linux) | window mode, the real server's `move_preview` / `move_job` with `p_exact`; « Vraies routes » on in its two last steps (the fake TomTom and OSRM); every request to a host it does not fake fails the step; about 30 s; then `FRESH=1` for the database tests |
 | « Réorganiser la journée » and « Envoyer les heures aux clients » end to end (Part 28, 9 steps) | `bash tests/stack/mac/e2e-file.sh reorganiser` (Mac) or `node --test tests/e2e/reorganiser.test.cjs` (Linux); NOT in `all.sh` nor CI | window mode, switch off; a real drag with the mouse (computer) and with a finger (a phone 390 × 844: the browser's own touch events through the DevTools protocol), the oracle = the server's `day_order_preview` asked as the same person, the proof = the rows and the fake GoHighLevel's log; about 2 min; then `FRESH=1` for the database tests |
+| ✨ Muse (Part 31) | unit: `npm test` (`src/features/muse`, `src/shared/muse`); database `bash tests/stack/mac/db-tests.sh muse`; server functions against the fake Meta and Photon, ONE file at a time: `bash tests/stack/mac/api-tests.sh muse-ask` (also `muse-read`, `muse-act`, `muse-chat`, `muse-cards`, `muse-pilot`, `muse-admin`); end to end (21 steps, phone and computer) `bash tests/stack/mac/e2e-file.sh muse`; the tool choice against the REAL Meta before a release (about 0.10 $ US): `MUSE_BASE=https://api.meta.ai/v1 MUSE_KEY=… node tests/tools/muse-eval.mjs` (`--dry`: no request) | the Mac stack (`tests/stack/mocks.mjs`: Meta's recorded stream shapes, `/control/muse` queues the answers); `muse` is in `all.sh`, not in CI; then `FRESH=1` for the database tests |
 | The other browser files | `bash tests/stack/mac/e2e-file.sh plages` (window mode, switch off), `… argent`, `… mise-a-jour` (yesterday's app with its data updated to this build) | the Mac stack; `tests/stack/mac/all.sh` runs these three, `routes` and `deplacer` after `app.test.cjs`; GitHub's `tests-complets.yml` runs `app`, `plages` and `argent` (not `mise-a-jour`, `routes`, `deplacer`) |
 
 On a Mac, the rows with `tests/stack/mac/…` run the database, API and end-to-end suites (`bash tests/stack/mac/e2e.sh`
@@ -111,16 +112,22 @@ end $do$;
   at `0b15944d`; the app `a34413e9` (`main`, published 10:17). Its runbook, the read-only checks before it
   (`ops/live/partie28/avant.sql`), its trial (`essai-partie28.sql`, always undone) and the way back (`a-avertir.sql`
   first): `ops/live/PARTIE28.md`, beside `ops/live/PARTIE27.md`; CUTOVER.md's top note points to it.
-- Part 29 « the stop dragged keeps the hour of its place » is NOT on live (branch `reorganiser`; Hassan's « yes » of
-  10:45: live as soon as it is green and the lead's gate is green): the migration `20261122000200_garder_ordre.sql` (needs
-  Part 28), NO server function to deploy, then the app with `[important]` right after (an app of before saves a push
-  inside its window in one tap). Its runbook, the read-only checks (`ops/live/partie29/avant.sql`), the trial
-  (`essai-partie29.sql`, always undone) and the way back (`retour-partie29.sql`: the five functions of before, byte for
-  byte; `plan_breaks` stays): `ops/live/PARTIE29.md`; CUTOVER.md's top note points to it.
+- Part 29 « the stop dragged keeps the hour of its place » IS LIVE since 2026-11-22 (Hassan's « yes » of 10:45): the
+  migration `20261122000200_garder_ordre.sql` (needs Part 28), no server function, the app `532b47c9` (`main`, 12:40,
+  `[important]`). Its runbook, the read-only checks (`ops/live/partie29/avant.sql`), the trial (`essai-partie29.sql`,
+  always undone) and the way back (`retour-partie29.sql`: the five functions of before, byte for byte; `plan_breaks`
+  stays): `ops/live/PARTIE29.md`.
+- Part 31 « Muse » (the assistant; Hermes removed) is NOT on live: branch `muse` only, nothing applied, deployed or
+  published; nothing without Hassan's « go » (and step 9, Hermes' table dropped, with its own go). Its runbook from
+  today's live (Part 29): `ops/live/PARTIE31.md` (step 0 read-only `ops/live/partie31/avant.sql`, the trial
+  `essai-partie31.sql` always undone, the migrations `20261210000100_muse.sql` then, last, `20261210000200_sans_hermes.sql`,
+  the secrets `MUSE_KEY` / `MUSE_SALT` / `MUSE_AUTO_SECRET` / `MUSE_BOT_EMAIL` / `MUSE_BOT_PASSWORD`, the functions `muse`,
+  `backup`, `notify`, `ring` in that order, Hassan's admin id looked up read-only at the release, the pilot's account, the
+  way back); CUTOVER.md's top note points to it. The contract: the work folder's `muse/CONTRACT.md` v2 + `ERRATA-v2.md`.
 - Server functions (`supabase/functions/`) are deployed from raw GitHub files pinned to a commit (`verify_jwt` off):
   since 2026-11-21 the twelve functions of the rebuild at `837c89d8`, except, since 2026-11-22 (Part 27), `drive` (new), `book`,
   `enroute` and `backup` at `5e23639e`. Before the
-  rebuild: `notify`, `book` at `408de6c`; `conversation`, `ring` at `5f6640b` (2026-11-13, pictures and documents; before: `4142fac`); `client` at `d8f87f6`; `enroute` at `a4f2da6`; `team` at `8f15959`; `backup` at `b87b956`; `hermes` at `8db1695`;
+  rebuild: `notify`, `book` at `408de6c`; `conversation`, `ring` at `5f6640b` (2026-11-13, pictures and documents; before: `4142fac`); `client` at `d8f87f6`; `enroute` at `a4f2da6`; `team` at `8f15959`; `backup` at `b87b956`; `hermes` at `8db1695` (removed in Part 31, not yet on live);
   the others (`conversation`, `stripe`, `vin`) at `2610bc8`.
   Shared code is in `supabase/functions/_shared/` (a pinned function also reads `_shared` at its own commit).
 - Live access: since 2026-11-09 through the Claude Code MCP server `supabase-garage` (scoped to this project; the claude.ai Supabase
@@ -197,18 +204,97 @@ end $do$;
   three Stripe secrets together and every database refusal is an error. The backup now includes `coffre`, `positions`,
   `position_log`, `op_log`, `stripe_events` (test: every table is backed up or listed in `never`). `ops/live/2026-11-08_versions_migrations.sql`
   fixes two misrecorded versions in live's `schema_migrations` (to run by hand, dry run first).
-- 🤖 Hermes (Part 24 octies, `20261110000100_hermes_questions.sql`; function `hermes`; `src/features/hermes/`): a round button at the
-  bottom right of every screen for everyone on the team (not while « Voir l'app comme… »). Each question goes with a picture of the
-  garage built by the app from what THAT person may see (`context.ts`: their jobs; prices only with « Argent »/« Factures »; unpaid
-  invoices with « Factures »; stock with « Inventaire »; the month's expenses with « Trésorerie »; never customer phones or addresses)
-  to the Hermes server (DigitalOcean 142.93.150.240, profile `garage` of the multiplexed gateway, `https://142-93-150-240.sslip.io/p/garage`,
-  its own `API_SERVER_KEY`; memory, user profile, session search and skills switched off so nothing passes from one person to another;
-  model through the owner's ChatGPT subscription). Brakes: 30 questions an hour per person, 200 for the garage (`rate_hit`).
-  Private: each person sees only their own conversation (the panel says the owner can read the questions); every question is kept
-  with its answer in `hermes_questions` (no access from the app; backed up) and only the owner reads them (« Questions de l'équipe »,
-  `{ action: 'log' }`). The key lives only in `secrets` (`hermes_url`, `hermes_key`); it was put there by the Hermes server itself
-  with `{ action: 'pair', code, url, key }` and a one-time code (`hermes_pair` = sha256|expiry, 10 minutes, then deleted): to change
-  the key, do the same pairing again, never copy the key by hand.
+- ✨ Muse (Part 31, `20261210000100_muse.sql`; function `muse`; `src/features/muse/`, `src/shared/muse/`; NOT on live, above;
+  replaces 🤖 Hermes of Part 24 octies, removed: its function, screens and words; its table `hermes_questions` goes with
+  `20261210000200_sans_hermes.sql`, last step of the release): a round button ✨ (a computer: bottom right; a phone: at the right
+end of the top bar, round 11) for everyone whose role
+  has Muse on (Réglages → « Muse », owner; off at release), never while « Voir l'app comme… ». Muse answers on the server
+  (Meta's Muse Spark, Chat Completions streamed; `MUSE_KEY` and the others are function secrets, never in `secrets`, the app or
+  a log) AS the person who asks, with exactly their rights: every read through the person's token, the same RPCs and
+  functions as the screens. It CHANGES nothing by itself: a `propose_*` tool makes a card with the server's own preview (and
+  the real map), « Confirmer » claims it once and runs each step with its own op (`opOf(proposal, step)`); a booking sends
+  its confirmation text at once, a move asks the app's own « Texter … ? »; the history says « avec Muse » (`activity.via`,
+  `jobs.via`; « Réservé par Hassan avec Muse »). Never to Meta: customers' full numbers, e-mails, street addresses, positions,
+  links (`scrub.ts`, `columns.ts`; the 3-character postal area and the last 4 digits go; streets in three layers: our
+  files' streets, the generic forms, and the region's 16 948 street names from OpenStreetMap, `muse/data/region-streets.ts`,
+  rebuilt by `ops/generateurs/rues/build.mjs`, © les contributeurs d'OpenStreetMap, ODbL; the text normalised first, Meta
+  gets it normalised (any script's digits, keycaps, invisible and double-circled characters, a unit glued to its number
+  split: ERRATA 28, 37); then TWO NETS, rounds 7–9b (ERRATA 36–53; round 9b the last privacy change, the privacy rounds CLOSED; round 10's two closed,
+measured changes: a NAME FIELD — a customer's, a member's, a company's, a vehicle's name — is never read by net 2, ERRATA 55, and
+(g) accepts a landmark phrase « en face du / près du … » + a word, ERRATA 61): net 1, the numbers (a CLOSED context next to a number
+  explains it, a street right after it — ANY name of the region's list, the deny list included, on file, or one edit off,
+  never a word of the 50 000-word vocabulary `muse/data/vocabulary.ts`, hermitdave/FrequencyWords, CC BY-SA 4.0, rebuilt by
+  `ops/generateurs/vocabulaire/build.mjs` — always wins; units always hidden, 3–5 digits hidden unless explained, 1–2
+  digits hidden when a word follows; a count agrees; « reste » = « habite » unless the text holds a money word; a day before a
+  month is a date; a text that is only « le 12 » / « numéro 9 » / « #12 » hides it; a unit letter « app B » hidden; round 8's
+  closed wins, each under the veto: « du 22 au 29 », « 9 to 5 », « until 6 », « jusqu'à 6 », « done 1610 », « 15400-PLM-A02 »,
+  « combien? 250? »; round 9: the words that name a civic (« numéro civique 12 », « house number 12 »), « apartment /
+  apartamento », a bare day before a house word (« le 12 avec la porte verte »), « c'est 14 » / « at 12 » alone, never a price
+  right after « au / à / chez / sur / at », « dólares / pesos » money); net 2, the street MENTIONS → « [rue] » (a type and its name, a street on file, « sur / su / coin / près
+  de / dans le bout de / pas loin de / near / corner of… », « la rue c'est X » or « j'habite » + a name of the list, a name + a
+  direction, a corner, a name before « le / au / # / numéro » + a small number whatever explains it — round 9: up to 12 words
+  when that number ends the text (« Fleury, en haut du dépanneur, le 12 »), never after a person word (« Rappeler Martin le
+  12 », « Client X ») —, a numbered street (« la 4e avenue »), a text that is only a name, polite words allowed (« Fleury
+  svp »), a floor too (round 9b: « Fleury en haut », « Garnier au 2e »), a landmark phrase too (round 10: « Beaubien en face du
+parc »); a lower-case « est » after a name is the direction
+  only before the end, a sign, a number, a unit word, a town or a street type, else the verb (« Julie est en retard » keeps
+  Julie); a town only after « sur / su / on », with a type or before a direction: « sur Sherbrooke »; never a landmark: Jean
+  Coutu, Couche-Tard, Tim Hortons, SAQ… and « near the park »); ERRATA 31
+  withdrawn; a LEAK = a civic with its street in any order, a unit with its street, a full postal code or phone, read by
+  `tests/fixtures/leaks.mjs` after its own normalisation (never a phone across a car's year and a mileage; a street with or
+  without its particle; « 4.500 »: ERRATA 45); the server's own day words (`own()`) never scrubbed; the pilot's
+  second read sees its words without the number layer; accepted residual (FINAL list, grouped, in docs/ARCHITECTURE.md):
+  numbers spelled out, letters for digits, Roman numerals, another alphabet, a name glued to its civic, abbreviations and
+  lower-case deny-list streets with their civic, telegraphic forms (verify8 v13), a street then words then its civic as a
+  bare date (« Fleury près du parc, le 12 avant midi »; verify8 v23 is closed by round 9b's floor rule), a town that is a
+  street without « sur » (« Sherbrooke le 14 »), « Client Garnier le 6 » (the person word); in plain French for the garage:
+  « Ce que Muse peut encore laisser passer » in docs/ARCHITECTURE.md; the accepted price of names: a person's name that is a
+  street becomes « [rue] » right before « le N », at the start of a note ending « le N », or alone with polite words (« Merci
+  Martin »), a floor (« Martin en haut ») or a landmark phrase (« Martin en face du parc »), never after a person word, never in
+  a name field); words a customer or another member
+  wrote mark the question (then one proposal at most, on what the person named). Phone: a full-screen sheet that folds when
+  Muse opens a screen; computer: docked right from 1 280 px of window, the « Texto entrant » window stays beside it;
+  narrower (960–1 279), over the page as a sheet (one tap folds it); « Muse a ouvert … » is a line in the page's flow. Photos (JPEG ≤ 1600 px, redrawn:
+  no GPS), dictation, « Arrêter ». Brakes: 30 questions an hour and 150 a day a person, 200 an hour for the garage, one
+  question at a time; a monthly budget in US $ (`settings.muse.budget_usd`, 100; the owner warned at 80 %). The owners read
+  every question and action (« Questions de l'équipe »), except Hassan's private ones. In the conversations (« Texto
+  entrant », the « Conversation » of a job or a file): Muse drafts the reply and a booking card when a person OPENS it; the
+  person reads, then « Envoyer ». The autopilot (« Pilote automatique », Hassan's account) is built and OFF; its first
+  switch-on is « Essai » (writes what it WOULD send). Hassan's account only (`settings.muse.admin_staff`, set by SQL at
+  release): settings by card through the Réglages screens' own writes, read-only health (backups nightly vs by hand, cron,
+  recon, migrations, versions), « Demandes de changement » (`muse_requests`). Round 10 (ERRATA 54–61, the polish after the
+  photographer's pictures; docs/ARCHITECTURE.md « Round 10 »): readable glass (`glass-read`) on Muse's panel, the conversation
+  window, the menu and the bars; ONE drive time on a booking card; a late move's ONE « Confirmer »; « Places possibles » 4 then
+  « Voir plus »; the settings card in the screens' words; a lane for ✨ on a computer; the phone's conversation window (whole
+  lines, its card full height); the maps' words never past the edge nor over a number, the moved stop on its route. Round 11
+  (ERRATA 62–71, docs/ARCHITECTURE.md « Round 11 »): ✨ in the phone's top bar; the waiting booking card read by the next
+  draft; the booking's rows told after its text; the server's own names whole to Meta; the reading glass 99 % / 16 px and on
+  the app's sheets; the computer's conversation window 380 × 620 with its card in a sheet; the pilot's hours in French; the
+  maps' labels never on each other; the cards' words and lines; (g) takes ERRATA 49's landmarks. Round 12 (ERRATA 72–77,
+  docs/ARCHITECTURE.md « Round 12 »): ONE live booking card per conversation — a newer card replaces the others
+  (`supersede`), `lastMoments` never brings back a card older than a newer row, `muse_claim` refuses a card when another
+  card of that customer was booked after it was made (`superseded`, an advisory lock per customer), a card that no longer
+  waits is greyed and says why (`ended`, `{action:'card'}`); the same for two moves / cancels of a job and two panel
+  bookings of a customer; the glass level one token (`--glass-read-level`); the start's badge clear of the moved stop's
+  drawn rings, whole zoom levels on small maps; the move card's buttons; no-break spaces in every Muse word (e2e step 16);
+  a 320 px phone (step 17). Round 13 (ERRATA 78–83, docs/ARCHITECTURE.md « Round 13 »): a booking card checks the REAL
+  appointments (`jobs`, any source: `muse_book_seen` in SQL, the same rule for `muse_claim` under its lock, the jobs insert
+  trigger at the last instant, the card's own read and `lastMoments` through `withJobs`): a job made after the card ends it
+  (`booked`), a coming one of the same car (or none named) is said on the card with no « Réserver » (`has_job`), another
+  named car still books; two cards of one answer are alternatives (`sibling`); the same rule for a cancel's undo, a
+  walk-in and a job put in another customer's name; maps (controls are no-go boxes, stops never touch, the route starts at
+  the drawn badge; the phone's tile hair not fixed then: fixed in round 14); card words; Réglages → Muse words; hover / focus marks; the 320 px « ? »
+  (steps 16–18). Round 14 (ERRATA 84–89, docs/ARCHITECTURE.md « Round 14 »): a card booked after it is never drawn
+  live (`withJobs` reloads on `after`, the app's `asSeen`); one number with two files counts as one customer
+  (`muse_book_seen`, `muse_number_lock`); « Modifier » → the booking screen says the coming appointment above « Réserver »;
+  ONE booking button (not offered: why, then « Réserver quand même » alone), a half-day in window mode is its first
+  window; greyed cards' headings; the move map's tether the route's width; the phone's tile hair FIXED (tiles placed
+  with a 2D translate); Muse's answer text with the cards' typography. Rounds 15–18 (ERRATA 90–107, docs/ARCHITECTURE.md):
+  the warning never covered (the conversation folds into a head in the top bar), the number rule everywhere, the last
+  double-booking paths closed (`muse_job_guard`), ONE lock order, and a deadlock or a busy preview retried so it never
+  reaches a person (`again.ts`, the 13 server functions wrapped, the app's `ask`). Not done: « Muse voit les adresses » (phase 2,
+  not shown in Réglages). Details: docs/ARCHITECTURE.md, section « Muse »; tests: `tests/{db,api}/muse*.test.mjs`,
+  `tests/e2e/muse.test.cjs` (« Tests » above).
 - « Modifier le rendez-vous » (Part 24 nonies, `20261110000200_job_customer.sql`; `src/features/jobs/JobEdit.tsx`): a « Modifier »
   button on the job screen (also first in its ⋯ menu and in the agenda's right-click / long-press menu, `?do=edit`) gathers every
   fix of an appointment: customer, car, address of this appointment only, day and block, truck, services and prices, problem and
@@ -306,7 +392,7 @@ end $do$;
   `src/features/conversation/TextHost.tsx`, rules in `texts.ts`): a GoHighLevel automation (« Customer Replied », SMS → Webhook POST)
   calls `ring?k=<key>&t=sms` (the calls' key), which notes the text in `incoming_texts` (phone, name, body; read only by an owner who switched it on for their own account,
   `staff.prefs.texts = true`, the switch « Recevoir les textos dans mon compte »: live has two owners, only Hassan takes the texts; not
-  backed up, a week kept). That account's app (`TextHost` in the shell: realtime + asked every 15 s) shows a messenger-like bubble beside 🤖:
+  backed up, a week kept). That account's app (`TextHost` in the shell: realtime + asked every 15 s) shows a messenger-like bubble beside ✨ (Muse):
   on a computer the small window opens (one at a time), on a phone a round head with a few words; « Réduire » = round head with the
   count of new texts, « Fermer » = gone until that number writes again (state per number on the device, `his-text-chats`). The window
   shows GoHighLevel's conversation (`conversation get`; by `phone` for a number with no file, owner only) and answers from the garage's
@@ -433,7 +519,7 @@ end $do$;
   stops, « À placer » on Aujourd'hui.
 - « Déplacer à l'heure choisie » (Hassan, 2026-11-21: « when i move an appointement, i want it to move exactly where i point
   it to move, but the rest stays the same. keep showing the timeframe of 1h before and 2 hours after »; STATE.md 20:00 and
-  20:25; Part 27's migration, fragment `ops/generateurs/vraies-routes/exact.sql`, NOT on live; app `src/data/exact.ts`,
+  20:25; Part 27's migration, fragment `ops/generateurs/vraies-routes/exact.sql`, live with Part 27 since 2026-11-22; app `src/data/exact.ts`,
   `src/shared/jobs/exactMove.ts`; names in docs/ARCHITECTURE.md, section of that name). Window mode only. Every place that
   shows a TIME and lets one pick it sends that minute: the agenda's hour grid (the quarter hour let go, the column's
   truck), the week's time grid, « Déplacer » (PickGrid on a computer, PickList on a phone; a best moment's « Vers … »), the
@@ -545,7 +631,7 @@ end $do$;
   key `booking.rewin` only), no move across days or blocks from this screen, no per-row switch in the send list, no text
   on a cancel. Never proven: a real iPhone's finger in the home-screen app (one check by hand before « fini »), the real
   GoHighLevel's late answers.
-- « Réorganiser » keeps the order and the hours (Part 29, `20261122000200_garder_ordre.sql`, NOT on live:
+- « Réorganiser » keeps the order and the hours (Part 29, `20261122000200_garder_ordre.sql`, LIVE since 2026-11-22:
   `ops/live/PARTIE29.md`; Hassan, 2026-11-22, on the live Part 28: « when re-arranging the day, if i move an appointement
   down, i need it to change its hour, and accept the appointement where i put it without moving all the others
   arround »; the lead's rule G1–G7, STATE.md 10:35). A stop he DRAGS (up, down, onto the other truck) takes the hour of
@@ -746,7 +832,7 @@ end $do$;
   4 heures » — and it gets its window at the usual flexible lock, from 18 h the day before, once measured); « late »
   (`late`, `window_late`, the customers to call) is never judged from it; the screens say « heure : trajets pas encore
   mesurés » instead of « Vers 9 h 40 », never « Hors plage » (the ticket, « Ma journée », the job's « Le rendez-vous », the
-  agenda's lanes, « Vue d'ensemble », the map and its legend, the move-window sheet, Hermes; the agenda's time grid only in
+  agenda's lanes, « Vue d'ensemble », the map and its legend, the move-window sheet; the agenda's time grid only in
   the block's label and hover text). `team_map` does not send the flag: the map and « Vue d'ensemble » read the phone's own
   row (`assemble(raw, { measuredOf })`).
   What to measure (`drive_wanted(point, from, days)`): a day's places = the start of each truck that works that day, the

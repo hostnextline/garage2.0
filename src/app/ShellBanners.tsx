@@ -15,6 +15,7 @@ import { importantWaiting, installedElsewhere, applyUpdate } from '../shared/app
 import { netView, syncOpen } from './sync';
 import { reconnectOpen } from './ReconnectSheet';
 import { refusalText } from './netView';
+import { MuseBack } from '../features/muse/MuseBack';
 
 /** how long the lists must stay unread before the banner says it */
 export const NOT_UP_TO_DATE_MS = 4000;
@@ -30,6 +31,7 @@ export function ShellBanners() {
   return (
     <div class="shell-banners">
       <MovedBanner />
+      <MuseBack />
       {preview.value && (
         <Banner kind="warn" title={t('shell.preview.banner', { name: viewAs.value?.short_name || viewAs.value?.full_name || '' })}
           action={<Button size="sm" variant="primary" icon={<Eye size={16} />} onClick={() => { stopPreview(); navigate('/team'); }}>{t('shell.preview.stop')}</Button>} data-testid="preview-banner" />

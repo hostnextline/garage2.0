@@ -6,6 +6,7 @@ import { duration } from '../../lib/dates';
 import { Button, Pill } from '../../ui';
 import type { BlockChoice, BlockPickerProps } from '../../domain/moment/choice';
 import { choiceWords } from '../../domain/moment/choice';
+import { glueHours } from '../../lib/text';
 import { unmeasured } from '../../domain/moment/logic';
 import { KindSwitch, KindTag, SuggNotes, staleClick } from './parts';
 import { rowChoice, type DayRow } from './moments';
@@ -59,7 +60,8 @@ export function WindowSuggestions(p: WindowSuggestionsProps) {
                 onClick={staleClick(stale, () => p.onPick(s))} {...p.rowProps(c)} data-testid={`win-sugg-${i}`} data-day={s.day} data-win={s.win[0]}>
                 <span class="bp-sugg-title">
                   {p.isCurrent(s) ? <Pill tone="muted" dot={false}>{t('booking.win.picker.current')}</Pill> : i === 0 && !unmeasured(s) && <span class="bp-best-star" title={t('booking.picker.best')}>★<span class="sr-only">{t('booking.picker.best')} : </span></span>}
-                  {choiceWords(c, l)}
+                  {/* ERRATA 104 (a): « 12 h » never breaks before its « h » */}
+                  {glueHours(choiceWords(c, l))}
                   {on && <Check size={18} class="bp-best-tick" aria-hidden="true" />}
                 </span>
                 <span class="bp-sugg-sub" title={bits.join(' · ')}>

@@ -7,7 +7,7 @@ import { t } from '../lib/i18n';
 import { reportError } from '../platform/report';
 
 export interface ErrorBoundaryProps {
-  /** 'root', 'screen:/job/:id', 'host:hermes': where the report says it happened */
+  /** 'root', 'screen:/job/:id', 'host:muse': where the report says it happened */
   name: string;
   /** when it changes, the children are tried again (the address, for a screen) */
   resetKey?: unknown;

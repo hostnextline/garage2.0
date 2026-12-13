@@ -8,7 +8,7 @@ vi.mock('../../ui', async (orig) => ({ ...(await orig<typeof import('../../ui')>
 
 import { upsertLocal, clearAll } from '../../data/store';
 import { lang } from '../../lib/i18n';
-import { notifyCustomer, wantsText, NOTIFY_RETRY_MS, NOTIFY_BUSY_MS } from './notify';
+import { notifyCustomer, showNotifyOutcome, wantsText, NOTIFY_RETRY_MS, NOTIFY_BUSY_MS } from './notify';
 
 beforeEach(() => {
   lang.value = 'fr';
@@ -132,6 +132,43 @@ describe('one send = one id (R27): a lost answer never texts the customer twice'
     expect(words).toBe(BUSY.error);
     expect(words).not.toContain('pas parti');
     expect(o?.kind).toBeUndefined();
+  });
+});
+
+// Part 31 (contract §8.5): Muse's booking card shows the outcome of the text its « Réserver » already sent, with the
+// app's own words and sheets: showNotifyOutcome is the very end of notifyCustomer, split out, nothing changed for the app
+describe('showNotifyOutcome = the outcomes notifyCustomer always said', () => {
+  const ANSWERS: [string, Record<string, unknown>, string][] = [
+    ['sent', { ok: true, status: 'sent' }, 'sent'],
+    ['already', { ok: true, status: 'already' }, 'already'],
+    ['nothing new', { ok: true, status: 'already', why: 'told' }, 'nothing_new'],
+    ['no phone', { ok: true, status: 'no_phone' }, 'no_phone'],
+    ['quiet', { ok: false, status: 'quiet' }, 'quiet'],
+    ['off, with the words', { ok: true, status: 'off', message: 'Bonjour Amira', link: 'https://x/client.html#t=1' }, 'by_hand'],
+    ['error, with the words', { ok: false, status: 'error', message: 'Bonjour Amira' }, 'by_hand'],
+    ['busy', { ok: false, code: 'busy', error: 'Ce texto est déjà en train de partir.' }, 'busy'],
+    ['failed', { ok: false, status: 'error', error: 'x' }, 'failed'],
+    ['off, no words', { ok: true, status: 'off' }, 'none']
+  ];
+  for (const [name, answer, outcome] of ANSWERS) {
+    it(`${name}: the same toast, and the outcome « ${outcome} »`, async () => {
+      api.notify.mockResolvedValue(answer);
+      await notifyCustomer('booking', 'J1');
+      const before = ui.toast.mock.calls.map((c) => [c[0], c[1]?.kind]);
+      ui.toast.mockReset();
+      expect(showNotifyOutcome('booking', 'J1', answer as never).outcome).toBe(outcome);
+      expect(ui.toast.mock.calls.map((c) => [c[0], c[1]?.kind])).toEqual(before);
+    });
+  }
+  it('quiet: no toast (the card says it), and the sheet of the words to send by hand still opens', async () => {
+    const shown = showNotifyOutcome('booking', 'J1', { ok: true, status: 'off', message: 'Bonjour Amira, votre rendez-vous…' } as never, { quiet: true });
+    expect(ui.toast).not.toHaveBeenCalled();
+    expect(shown.outcome).toBe('by_hand');
+    shown.open!();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(document.querySelector('[data-testid="sms-text"]')?.textContent).toBe('Bonjour Amira, votre rendez-vous…');
+    expect(showNotifyOutcome('booking', 'J1', { ok: true, status: 'sent' } as never, { quiet: true })).toEqual({ outcome: 'sent', open: null });
+    expect(ui.toast).not.toHaveBeenCalled();
   });
 });
 

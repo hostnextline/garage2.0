@@ -11,7 +11,9 @@ import { serverRank, type ServerPlace } from '../../domain/moment/serverPlace';
 
 export const NEW_STOP = 'new-stop';
 /** the new appointment on every map of the pickers: black, whatever the vehicle */
-export const NEW_STOP_COLOR = '#111827';
+/** the new / moved stop: the theme's own colour (dark in a light theme, light in a dark one: tokens.css `--new-stop`; the
+    navy of before was nearly invisible on the dark map, ERRATA 60) */
+export const NEW_STOP_COLOR = 'var(--new-stop)';
 /** « 4,2 » km, one decimal at most, in the person's language */
 export const fmtKm = (n: number, l: string): string => new Intl.NumberFormat(l === 'en' ? 'en-CA' : 'fr-CA', { maximumFractionDigits: 1 }).format(n);
 /* « Plages d'arrivée »: a whole day is one block ('day'), its stops in the planner's order */

@@ -935,13 +935,17 @@ const FILE = MIG + '20261122000100_reorganiser.sql';
 test('D18 Part 27 untouched: no function its generator copies (nor the off test’s list) is written again here, no « alter function », no pg_get_functiondef; the generator still makes exactly the applied file', () => {
   const sql = readFileSync(FILE, 'utf8');
   assert.match(sql.split('\n')[0], /^-- Part 28 — Réorganiser la journée et Envoyer les heures aux clients/);
-  // after every migration but Part 29's (20261122000200_garder_ordre.sql, tests/db/reorganiser-garde.test.mjs), the one after it
-  const all = readdirSync(MIG).filter((f) => f.endsWith('.sql')).sort();
-  assert.deepEqual(all.slice(all.indexOf('20261122000100_reorganiser.sql')), ['20261122000100_reorganiser.sql', '20261122000200_garder_ordre.sql'], 'Part 28, then only Part 29');
   const copied = ['route_walk_in', 'route_cost', 'route_retime', 'plan_route', 'day_drive', 'suggest_core', 'suggest_windows_core', 'web_suggest', 'web_windows',
     'book_job', 'move_job', 'lock_windows_core', 'plan_late_new', 'plan_inputs', 'customers_replan_on_position', 'replan_block_safe', 'apply_plan', 'log_activity',
     'stop_order_one', 'windows_switch', 'drive_min', 'route_hold', 'route_mark', 'eta_known', 'exact_works', 'plan_block', 'win_for', 'roads_on', 'roads_no'];
-  const made = [...sql.matchAll(/^create (?:or replace )?function public\.([a-z_0-9]+)\s*\(/gim)].map((m) => m[1]);
+  const madeIn = (text) => [...text.matchAll(/^create (?:or replace )?function public\.([a-z_0-9]+)\s*\(/gim)].map((m) => m[1]);
+  // Part 29 right after it (20261122000200_garder_ordre.sql, tests/db/reorganiser-garde.test.mjs); a later Part (31, Muse)
+  // makes none of Part 27's functions again either
+  const all = readdirSync(MIG).filter((f) => f.endsWith('.sql')).sort();
+  const after = all.slice(all.indexOf('20261122000100_reorganiser.sql'));
+  assert.deepEqual(after.slice(0, 2), ['20261122000100_reorganiser.sql', '20261122000200_garder_ordre.sql'], 'Part 28, then Part 29');
+  for (const f of after.slice(2)) assert.deepEqual(madeIn(readFileSync(MIG + f, 'utf8')).filter((n) => copied.includes(n)), [], `${f} makes none of Part 27’s functions again`);
+  const made = madeIn(sql);
   assert.deepEqual(made.filter((n) => copied.includes(n)), [], 'none of Part 27’s functions is made again');
   assert.deepEqual(made.sort(), ['customers_told_reset', 'day_order_core', 'day_order_preview', 'day_order_save', 'day_rewin_on', 'jobs_told_reset', 'tell_done', 'tell_list',
     'tell_mark', 'tell_now', 'tell_release', 'tell_state', 'tell_take', 'told_hours', 'told_install'], 'only new names');

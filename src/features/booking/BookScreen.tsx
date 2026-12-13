@@ -49,7 +49,7 @@ function BookForm({ query }: ScreenProps) {
       need={b.need} kind={d.kind} openDay={b.openDay} reload={d.reload} />
   );
   const customer = <CustomerPanel key="customer" customerId={d.customerId} newCaller={b.needNew} searchKnown={d.searchKnown} caller={d.caller} tried={d.tried}
-    autoFocus={!d.customerId && !b.quote && !a.call} act={act} />;
+    autoFocus={!d.customerId && !b.quote && !a.call} act={act} car={d.car || null} />;
   const services = <ServicesPanel key="services" work={b.cur} sum={b.sum} lang={cust?.lang === 'en' ? 'en' : 'fr'} ui={l} bt={bt} act={act}
     forCar={b.needNew && d.callCars.length > 1 ? carName(d.car, d.callCars) : null} />;
   const notes = <NotesPanel key="notes" problem={b.cur.problem} notes={d.notes} hasLines={b.cur.items.length > 0} act={act} />;
@@ -76,7 +76,8 @@ function BookForm({ query }: ScreenProps) {
   const quote = b.quote;
   const title = a.walkIn ? t('booking.titleWalkIn') : quote ? t('booking.titleQuote', { n: quote.number }) : a.call ? t('booking.call.title') : t('booking.title');
   return (
-    <Page title={title} sub={a.walkIn ? t('booking.subWalkIn') : bt('sub')} back={backOf(a, quote?.id ?? null)} help={bt('help')} wide={isWide} data-testid="book-screen">
+    <Page title={title} sub={a.walkIn ? t('booking.subWalkIn') : bt('sub')} back={backOf(a, quote?.id ?? null)} help={bt('help')} wide={isWide}
+      class={a.museId ? 'book-from-muse' : undefined} data-testid="book-screen">
       {b.copyOf && <Banner kind="info" title={t('booking.copy.title', { n: b.copyOf.number })} data-testid="book-copy">{t('booking.copy.text')}</Banner>}
       {quote && (
         <Banner kind={b.quoteDone ? 'warn' : 'info'} title={t('booking.quote.from', { n: quote.number })}
@@ -98,7 +99,7 @@ function BookForm({ query }: ScreenProps) {
           </aside>
         )}
       </div>
-      {(!isWide || winWide) && <div class={`book-bar glass-strong glass-thin${wide.value ? ' is-wide' : ''}`}>{step}</div>}
+      {(!isWide || winWide) && <div class={`book-bar glass-read glass-thin${wide.value ? ' is-wide' : ''}`}>{step}</div>}
     </Page>
   );
 }

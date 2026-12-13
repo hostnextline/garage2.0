@@ -11,11 +11,11 @@ import type { Action, Caller } from './draft';
 
 type Act = (a: Action) => void;
 
-export function CustomerPanel(p: { customerId: string | null; newCaller: boolean; searchKnown: boolean; caller: Caller; tried: boolean; autoFocus: boolean; act: Act }) {
+export function CustomerPanel(p: { customerId: string | null; newCaller: boolean; searchKnown: boolean; caller: Caller; tried: boolean; autoFocus: boolean; act: Act; car?: string | null }) {
   if (p.newCaller && !p.searchKnown) return <CallerPanel caller={p.caller} tried={p.tried} act={p.act} />;
   return (
     <Panel title={t('booking.customer.title')} data-tour="book-customer">
-      <CustomerPicker value={p.customerId} onPick={(id) => p.act({ t: 'pickCustomer', id })} allowCreate autoFocus={p.autoFocus} />
+      <CustomerPicker value={p.customerId} car={p.car} onPick={(id) => p.act({ t: 'pickCustomer', id })} allowCreate autoFocus={p.autoFocus} />
       {p.newCaller && p.searchKnown && (
         <div style={{ marginTop: 'var(--sp-3)' }}>
           <Button size="sm" variant="ghost" icon={<UserPlus />} onClick={() => p.act({ t: 'searchKnown', on: false })}>{t('booking.call.backNew')}</Button>

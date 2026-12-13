@@ -23,7 +23,7 @@ import { assemble, UNPLACED_COLOR, type TruckRoute } from '../map/assemble';
 import { useRoads, roadOf, roadTotal, roadAdded } from '../map/useRoads';
 import { roadNote } from './roadNote';
 import { staffName, activeTrucks, roadsOn, truckLabel } from '../../data/select';
-import { addsFromRow, dayFromRow, rowOfTruck } from '../../domain/moment/serverPlace';
+import { addsFromRow, dayFromRow, rowOfTruck, saysOrder } from '../../domain/moment/serverPlace';
 import { placeNewStop, placeOn, fmtKm, NEW_STOP, NEW_STOP_COLOR, type Spot } from './preview';
 import { dayOf } from './deviceDay';
 import { popPlace, POP, type Rect } from './place';
@@ -32,7 +32,11 @@ import { bothKinds, kindOf } from './vehicles';
 export interface PreviewAsk extends Spot { when: string; exclude?: string | null;
   /** « Déplacer » to that very minute (`eta`, « exact move »): the appointment on `truckId` at that time, no place in the
       route said (no number, no strip of stops), the exact move's own words (merge-main review M-1) */
-  exact?: boolean }
+  exact?: boolean;
+  /** the stop's own words on the map and the strip (a Muse card moving Jean: « Jean T. »); default « Nouveau rendez-vous » */
+  label?: string;
+  /** the day as it was at that ISO time (an ended Muse card: the appointments made after it are not drawn, ERRATA 102) */
+  asOf?: string | null }
 /** a stop of the route the appointment joins, as the strip under the map says it */
 export interface StripStop { id: string; n: number | string; name: string; done: boolean; fresh: boolean }
 
@@ -52,12 +56,14 @@ function useRouteDay(a: PreviewAsk, when = false) {
   // « Déplacer » to that very minute: on its truck, its place in the route not said (the server decides it at the move)
   const exact = !!a.exact && a.eta != null;
   const placed = useMemo(() => {
-    const d = dayOf(a.day, a.exclude);
-    if (exact) return placeOn(d, { ...a, row: null });
+    const d = dayOf(a.day, a.exclude, a.asOf);
+    // the exact move: its place in the route only when the server said it (a Muse move card: move_preview's order, ERRATA
+    // 60 — the moved stop on its route with its number); the app's own exact move keeps the pin without a number
+    if (exact) return placeOn(d, saysOrder(a.row) ? a : { ...a, row: null });
     if (on) return placeOn(d, a);
     const p = placeNewStop(d, a);
     return { before: p.before, after: p.after, truckId: p.truckId, rank: null };
-  }, [on, exact, a.day, a.block, a.truckId, a.lat, a.lng, a.exclude, a.eta, rowSig(a)]);
+  }, [on, exact, a.day, a.block, a.truckId, a.lat, a.lng, a.exclude, a.asOf, a.eta, rowSig(a)]);
   const after = useMemo(() => assemble(placed.after, { nameOf: staffName }), [placed]);
   const before = useMemo(() => assemble(placed.before, { nameOf: staffName }), [placed]);
   const trA: TruckRoute | undefined = placed.truckId ? after.trucks.find((x) => x.id === placed.truckId) : undefined;
@@ -72,7 +78,7 @@ function useRouteDay(a: PreviewAsk, when = false) {
   const markers: MapMarker[] = [];
   const lines: MapLine[] = [];
   const newMk = (n: number | string): MapMarker => ({ id: NEW_STOP, kind: 'job', lat: a.lat, lng: a.lng, color: NEW_STOP_COLOR, number: n, active: true,
-    label: t('booking.preview.newLabel'), sub: when ? a.when : undefined, title: t('booking.preview.newLabel') });
+    label: a.label || t('booking.preview.newLabel'), sub: when ? a.when : undefined, title: a.label || t('booking.preview.newLabel') });
   const homeMk = (): MapMarker | null => (after.home ? { id: 'from', kind: 'home', lat: after.home.lat, lng: after.home.lng, label: after.home.label || t('booking.preview.start'), title: after.home.address || '' } : null);
   /* switch on with the server's order: each stop keeps its place in the server's route; a stop the route does not name
      has no number (never above « sur N », review-moments L2) */
@@ -110,7 +116,7 @@ function useRouteDay(a: PreviewAsk, when = false) {
   if (exact) {
     // the exact move's words: that time, that truck, the others keep their order (who would arrive later is said by the
     // move's own question, from the server's preview); nothing of a place, a day's road or what it adds
-    if (placed.truckId) stop = t('booking.preview.exactStop', { time: clock(a.eta!, l), truck: truckLabel(placed.truckId) });
+    if (placed.truckId) stop = t('booking.preview.exactStop', { time: clock(a.eta!, l).replace(/ /g, '\u00a0'), truck: truckLabel(placed.truckId) });
     else if (!after.trucks.length) alone = true;
     else stop = t(both ? 'booking.preview.noVehicleYet' : 'booking.preview.noTruckYet');
   } else if (on) {
@@ -131,12 +137,16 @@ function useRouteDay(a: PreviewAsk, when = false) {
     adds = added ? t('booking.preview.addsRoad', { km: fmtKm(added.km, l), d: duration(added.minutes, l) }) : t('booking.preview.addsUnknown');
   } else alone = true;
   // the stops of the route the appointment joins, in its order, numbered as on the map
-  const strip: StripStop[] = trA && mine ? trA.stops.map((s) => ({ id: s.id, n: numberOf(s), name: s.id === NEW_STOP ? t('booking.preview.newLabel') : s.name, done: s.done, fresh: s.id === NEW_STOP })) : [];
+  const strip: StripStop[] = trA && mine ? trA.stops.map((s) => ({ id: s.id, n: numberOf(s), name: s.id === NEW_STOP ? a.label || t('booking.preview.newLabel') : s.name, done: s.done, fresh: s.id === NEW_STOP })) : [];
   return { markers, lines, stop, dayLine, adds, alone, note, on, exact, color: trA?.color, strip };
 }
 
-/** « Voir sur la carte » in a sheet (`onPick`: « Choisir ce moment », only for a moment that can be chosen) */
-export function RoutePreview(p: { ask: PreviewAsk; onClose?: () => void; onPick?: () => void }) {
+/** a sentence ends with its full stop (« Arrêt 1 sur 3 dans la journée, sur le camion. Ce rendez-vous ajoute… »: ERRATA 57 f) */
+export const sentence = (s: string): string => (s && !/[.!?…:]\s*$/.test(s) ? `${s}.` : s);
+
+/** « Voir sur la carte » in a sheet (`onPick`: « Choisir ce moment », only for a moment that can be chosen). `noAdds`: the
+    card that opens it already says the planner's drive (a Muse card: ONE figure, never two that disagree, ERRATA 57 a) */
+export function RoutePreview(p: { ask: PreviewAsk; onClose?: () => void; onPick?: () => void; noAdds?: boolean }) {
   const a = p.ask;
   const { markers, lines, stop, dayLine, adds, alone, note, on, exact } = useRouteDay(a, true);
   const close = () => p.onClose?.();
@@ -152,8 +162,8 @@ export function RoutePreview(p: { ask: PreviewAsk; onClose?: () => void; onPick?
         {!alone ? (
           <ul class="bp-preview-facts" data-testid="route-preview-facts">
             {stop && <li><b>{stop}</b></li>}
-            {dayLine && <li data-testid="route-preview-day">{dayLine}</li>}
-            {adds && <li data-testid="route-preview-extra">{adds}</li>}
+            {dayLine && !p.noAdds && <li data-testid="route-preview-day">{dayLine}</li>}
+            {adds && !p.noAdds && <li data-testid="route-preview-extra">{adds}</li>}
           </ul>
         ) : <Banner kind="info">{t('booking.preview.noTruck')}</Banner>}
         <p class="faint small" style={{ margin: 0 }}>{t(exact ? 'booking.preview.noteExact' : on ? 'booking.preview.noteRoads' : 'booking.preview.note')}</p>
@@ -198,12 +208,12 @@ export function MapHover(p: { at: Rect; group?: Rect | null; title: string; mark
 /** the day's routes with the new appointment, in the window beside the moment under the mouse. `title`: the words above
     the map (else the moment's own); `road`: what the server says of the drive (blocks), else what the appointment adds
     by the streets (never a straight-line distance) */
-export function RouteHover(p: { ask: PreviewAsk; at: Rect; group?: Rect | null; title?: string; road?: string; far?: boolean }) {
+export function RouteHover(p: { ask: PreviewAsk; at: Rect; group?: Rect | null; title?: string; road?: string; far?: boolean; noAdds?: boolean }) {
   const { markers, lines, stop, adds, alone, note, color, strip } = useRouteDay(p.ask);
   const cap = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
   // where it goes in the route, then the drive (the server's words in blocks mode, else what it adds by the streets),
   // then why a road is not drawn yet
-  const drive = p.road ? cap(p.road) : alone ? '' : adds;
+  const drive = p.road ? cap(p.road) : alone || p.noAdds ? '' : adds;
   const facts = (
     <>
       {alone ? <span>{t('booking.preview.noTruck')}</span> : stop ? <b>{stop}</b> : null}
@@ -212,4 +222,29 @@ export function RouteHover(p: { ask: PreviewAsk; at: Rect; group?: Rect | null; 
     </>
   );
   return <MapHover at={p.at} group={p.group} title={p.title || p.ask.when} markers={markers} lines={lines} stops={strip} color={color} facts={facts} far={p.far} />;
+}
+
+/** the same map, small, inside the page (Muse's cards, contract §8.3): the real day, every vehicle's road, the new stop in
+    black, the strip of the stops of the route it joins, then what is said (its place, what it adds) and why a road is
+    not drawn yet (« Route en cours de calcul… »: nothing between two stops before the real road comes). `height`: the
+    map's, in px (a phone: the card's width × about 200 px) */
+export function RouteInline(p: { ask: PreviewAsk; height?: number; noAdds?: boolean; 'data-testid'?: string }) {
+  const { markers, lines, stop, adds: added, alone, note, color, strip } = useRouteDay(p.ask);
+  const adds = p.noAdds ? '' : added;
+  return (
+    <div class="route-inline stack" data-testid={p['data-testid'] || 'route-inline'}>
+      <MapView markers={markers} lines={lines} height={`${p.height ?? 200}px`} controls={false} label={t('booking.preview.mapLabel')} data-testid="route-inline-map" />
+      {strip.length > 0 && (
+        <ol class="bp-pop-stops" style={{ '--c': color || NEW_STOP_COLOR }} data-testid="route-inline-stops">
+          {strip.map((s) => (
+            <li key={s.id} class={`bp-pop-stop${s.fresh ? ' is-new' : ''}${s.done ? ' is-done' : ''}`}><i>{s.n}</i>{s.name && <span>{s.name}</span>}</li>
+          ))}
+        </ol>
+      )}
+      <p class="small" style={{ margin: 0 }} data-testid="route-inline-facts">
+        {alone ? t('booking.preview.noTruck') : <>{stop && <b>{sentence(stop)}</b>}{stop && adds ? ' ' : ''}{adds}</>}
+      </p>
+      {note && <p class="faint small" style={{ margin: 0 }} data-testid="route-inline-road">{note}</p>}
+    </div>
+  );
 }

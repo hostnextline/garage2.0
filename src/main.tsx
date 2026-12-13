@@ -37,7 +37,7 @@ effect(() => {
 render(<ErrorBoundary name="root"><App /></ErrorBoundary>, document.getElementById('app')!);
 
 // someone signed in on this device before: the first screen's code comes while the session is checked
-// (and the code of what floats over every screen: 🤖 Hermes, the calls, the texts, the Coffre)
+// (and the code of what floats over every screen: ✨ Muse, the calls, the texts, the Coffre)
 try { if (localStorage.getItem('his.lastuid')) { preloadRoute(parseHash(location.hash).path); preloadHosts(); } } catch { /* private mode */ }
 
 const demo = import.meta.env.DEV && wantsDemo(location.search, location.hash);

@@ -1,0 +1,103 @@
+{
+  "about": "The moments offered to a person (contract §7.5.4): a far moment is never offered; a moment whose trips are not all measured is never « Meilleur » and comes after every measured one; at most n. Rows as suggest_blocks / suggest_windows answer them, in the planner's order. Read by src/domain/moment/moments-cases.test.ts (the app's own rules) and by src/shared/muse/act-server.test.ts (Muse's server, supabase/functions/muse/tools/book/moments.ts). A moment's key: day|block|win_start.",
+  "cases": [
+    {
+      "name": "all measured, none far: the planner's order, the first is « Meilleur »",
+      "n": 6,
+      "rows": [
+        { "day": "2026-12-17", "block": "pm", "truck": "t1", "add_min": 12, "far": null, "unmeasured": 0 },
+        { "day": "2026-12-18", "block": "am", "truck": "t2", "add_min": 20, "far": null, "unmeasured": 0 },
+        { "day": "2026-12-18", "block": "eve", "truck": "t1", "add_min": 31, "far": null, "unmeasured": 0 }
+      ],
+      "offered": ["2026-12-17|pm|", "2026-12-18|am|", "2026-12-18|eve|"],
+      "best": "2026-12-17|pm|"
+    },
+    {
+      "name": "a far moment is never offered, wherever it is",
+      "n": 6,
+      "rows": [
+        { "day": "2026-12-17", "block": "am", "truck": "t1", "add_min": 70, "far": "hop", "unmeasured": 0 },
+        { "day": "2026-12-17", "block": "pm", "truck": "t1", "add_min": 12, "far": null, "unmeasured": 0 },
+        { "day": "2026-12-18", "block": "am", "truck": "t2", "add_min": 95, "far": "day", "unmeasured": 0 }
+      ],
+      "offered": ["2026-12-17|pm|"],
+      "best": "2026-12-17|pm|"
+    },
+    {
+      "name": "a moment not measured comes after every measured one and is never « Meilleur »",
+      "n": 6,
+      "rows": [
+        { "day": "2026-12-17", "block": "am", "truck": "t1", "add_min": 0, "far": null, "unmeasured": 2 },
+        { "day": "2026-12-18", "block": "pm", "truck": "t2", "add_min": 25, "far": null, "unmeasured": 0 },
+        { "day": "2026-12-19", "block": "am", "truck": "t1", "add_min": 8, "far": null, "unmeasured": 1 },
+        { "day": "2026-12-19", "block": "pm", "truck": "t1", "add_min": 30, "far": null, "unmeasured": 0 }
+      ],
+      "offered": ["2026-12-18|pm|", "2026-12-19|pm|", "2026-12-17|am|", "2026-12-19|am|"],
+      "best": "2026-12-18|pm|"
+    },
+    {
+      "name": "a moment not measured is never far (nothing is guessed): offered, after the measured ones",
+      "n": 6,
+      "rows": [
+        { "day": "2026-12-17", "block": "am", "truck": "t1", "add_min": 80, "far": "hop", "unmeasured": 3 },
+        { "day": "2026-12-17", "block": "pm", "truck": "t1", "add_min": 15, "far": null, "unmeasured": 0 }
+      ],
+      "offered": ["2026-12-17|pm|", "2026-12-17|am|"],
+      "best": "2026-12-17|pm|"
+    },
+    {
+      "name": "nothing measured yet: offered in the planner's order, no « Meilleur »",
+      "n": 6,
+      "rows": [
+        { "day": "2026-12-17", "block": "am", "truck": "t1", "add_min": 20, "far": null, "unmeasured": 1 },
+        { "day": "2026-12-17", "block": "pm", "truck": "t2", "add_min": 20, "far": null, "unmeasured": 2 }
+      ],
+      "offered": ["2026-12-17|am|", "2026-12-17|pm|"],
+      "best": null
+    },
+    {
+      "name": "at most n moments, the measured ones first",
+      "n": 2,
+      "rows": [
+        { "day": "2026-12-17", "block": "am", "truck": "t1", "add_min": 3, "far": null, "unmeasured": 1 },
+        { "day": "2026-12-17", "block": "pm", "truck": "t1", "add_min": 9, "far": null, "unmeasured": 0 },
+        { "day": "2026-12-18", "block": "am", "truck": "t1", "add_min": 11, "far": null, "unmeasured": 0 },
+        { "day": "2026-12-18", "block": "pm", "truck": "t1", "add_min": 14, "far": null, "unmeasured": 0 }
+      ],
+      "offered": ["2026-12-17|pm|", "2026-12-18|am|"],
+      "best": "2026-12-17|pm|"
+    },
+    {
+      "name": "« Vraies routes » off (no unmeasured key): as before, far still left out",
+      "n": 6,
+      "rows": [
+        { "day": "2026-12-17", "block": "am", "truck": "t1", "add_min": 9, "far": null },
+        { "day": "2026-12-17", "block": "pm", "truck": "t1", "add_min": 60, "far": "hop" },
+        { "day": "2026-12-18", "block": "eve", "truck": "t2", "add_min": 4 }
+      ],
+      "offered": ["2026-12-17|am|", "2026-12-18|eve|"],
+      "best": "2026-12-17|am|"
+    },
+    {
+      "name": "« Plages d'arrivée »: the windows of a day, each its own moment, the same rules",
+      "n": 6,
+      "rows": [
+        { "day": "2026-12-17", "block": "day", "truck": "t1", "win_start": 480, "win_end": 720, "eta": 540, "add_min": 14, "far": null, "unmeasured": 1 },
+        { "day": "2026-12-17", "block": "day", "truck": "t1", "win_start": 600, "win_end": 840, "eta": 660, "add_min": 18, "far": null, "unmeasured": 0 },
+        { "day": "2026-12-17", "block": "day", "truck": "t2", "win_start": 780, "win_end": 1020, "eta": 840, "add_min": 50, "far": "day", "unmeasured": 0 },
+        { "day": "2026-12-17", "block": "day", "truck": "t2", "win_start": 900, "win_end": 1140, "eta": 960, "add_min": 22, "far": null, "unmeasured": 0 }
+      ],
+      "offered": ["2026-12-17|day|600", "2026-12-17|day|900", "2026-12-17|day|480"],
+      "best": "2026-12-17|day|600"
+    },
+    {
+      "name": "nothing to offer: every moment far",
+      "n": 6,
+      "rows": [
+        { "day": "2026-12-17", "block": "am", "truck": "t1", "add_min": 70, "far": "hop", "unmeasured": 0 }
+      ],
+      "offered": [],
+      "best": null
+    }
+  ]
+}

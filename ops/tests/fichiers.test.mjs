@@ -11,7 +11,7 @@ let ROOT = new URL('.', import.meta.url).pathname;
 while (!existsSync(join(ROOT, 'package.json'))) ROOT = join(ROOT, '..');
 const lire = (f) => readFileSync(join(ROOT, f), 'utf8');
 
-test('Vercel: the app itself may use the microphone (the dictation of Hermes), the camera and the position; nobody else', () => {
+test('Vercel: the app itself may use the microphone (the dictation of Muse), the camera and the position; nobody else', () => {
   const v = JSON.parse(lire('ops/vercel/vercel.json'));
   const tous = v.headers.find((h) => h.source === '/(.*)').headers;
   const pp = tous.find((h) => h.key === 'Permissions-Policy').value.split(',').map((s) => s.trim()).sort();
@@ -110,8 +110,9 @@ test('the cutover runbook is exact for this tree: the six migrations in order, t
   const rb = lire('ops/live/CUTOVER.md');
   // every migration added since the rebuild was cut (acf46c3 has up to 20261115000100), in the order of their names; one of
   // them, 20261119000100_heures, is already on live (aa1b4e6): the runbook names it as « not to apply ». The ones of a
-  // later Part with its own runbook (Part 28: ops/live/PARTIE28.md; Part 29: ops/live/PARTIE29.md) are that runbook's, not CUTOVER's
-  const rb28 = ['ops/live/PARTIE28.md', 'ops/live/PARTIE29.md'].map((f) => (existsSync(join(ROOT, f)) ? lire(f) : '')).join('\n');
+  // later Part with its own runbook (Part 28: ops/live/PARTIE28.md; Part 29: ops/live/PARTIE29.md; Part 31: ops/live/PARTIE31.md)
+  // are that runbook's, not CUTOVER's
+  const rb28 = ['ops/live/PARTIE28.md', 'ops/live/PARTIE29.md', 'ops/live/PARTIE31.md'].map((f) => (existsSync(join(ROOT, f)) ? lire(f) : '')).join('\n');
   const neuves = readdirSync(join(ROOT, 'supabase/migrations')).filter((f) => f.endsWith('.sql') && f > '20261115000100_zzz' && !rb28.includes(f)).sort();
   assert.ok(neuves.length >= 6);
   let avant = -1;
@@ -146,9 +147,9 @@ test('Part 27 alone, from today\'s live (the rebuild went live 2026-11-21): its 
   // what runs today: the app d7b6c0d2, the functions and migrations at 837c89d8
   for (const x of ['d7b6c0d2', '837c89d8', '`20261119000200`', 'fonctions_avant_27.sql', 'ESSAI OK', 'lock_timeout', 'Le retour'])
     assert.ok(rb.includes(x), 'PARTIE27.md speaks of ' + x);
-  // the one migration Part 27 added to live's (and nothing else in supabase/migrations is newer, but Part 28's and Part 29's:
-  // ops/live/PARTIE28.md, ops/live/PARTIE29.md)
-  const rb28 = ['ops/live/PARTIE28.md', 'ops/live/PARTIE29.md'].map((f) => (existsSync(join(ROOT, f)) ? lire(f) : '')).join('\n');
+  // the one migration Part 27 added to live's (and nothing else in supabase/migrations is newer, but Part 28's, Part 29's and
+  // Part 31's: ops/live/PARTIE28.md, ops/live/PARTIE29.md, ops/live/PARTIE31.md)
+  const rb28 = ['ops/live/PARTIE28.md', 'ops/live/PARTIE29.md', 'ops/live/PARTIE31.md'].map((f) => (existsSync(join(ROOT, f)) ? lire(f) : '')).join('\n');
   const neuves = readdirSync(join(ROOT, 'supabase/migrations')).filter((f) => f.endsWith('.sql') && f > '20261119000100_zzz' && !rb28.includes(f));
   assert.deepEqual(neuves, ['20261119000200_vraies_routes.sql']);
   // the four functions it redeploys exist, the order: drive first (it needs the migration)
@@ -171,9 +172,9 @@ test('Part 28 after Part 27 (REARRANGE.md §6.5, §7.3 b): its own runbook from 
   for (const x of ['`20261122000100_reorganiser.sql`', '`20261119000200`', 'ESSAI OK', 'lock_timeout', 'told_install', 'a-avertir.sql', 'Le retour',
     '5e23639e', '837c89d8', '6f91d6f9'])
     assert.ok(rb.includes(x), 'PARTIE28.md speaks of ' + x);
-  // Part 28's migration is the only one after Part 27's (but a later Part's own: Part 29, ops/live/PARTIE29.md), and Part 27's
-  // is named by its version only (it is live: not to apply)
-  const rb29 = existsSync(join(ROOT, 'ops/live/PARTIE29.md')) ? lire('ops/live/PARTIE29.md') : '';
+  // Part 28's migration is the only one after Part 27's (but a later Part's own: Part 29, ops/live/PARTIE29.md; Part 31,
+  // ops/live/PARTIE31.md), and Part 27's is named by its version only (it is live: not to apply)
+  const rb29 = ['ops/live/PARTIE29.md', 'ops/live/PARTIE31.md'].map((f) => (existsSync(join(ROOT, f)) ? lire(f) : '')).join('\n');
   const after27 = readdirSync(join(ROOT, 'supabase/migrations')).filter((f) => f.endsWith('.sql') && f > '20261119000200_zzz' && !rb29.includes(f)).sort();
   assert.deepEqual(after27, ['20261122000100_reorganiser.sql']);
   assert.ok(!rb.includes('20261119000200_vraies_routes.sql'), 'Part 27 is not one of this runbook\'s migrations');
@@ -214,8 +215,11 @@ test('Part 29 after Part 28 (Hassan, 2026-11-22: the dragged stop keeps the hour
   for (const x of ['`20261122000200_garder_ordre.sql`', '`20261122000100`', 'ESSAI OK : garder_ordre', 'lock_timeout', 'Le retour', 'retour-partie29.sql', 'avant.sql',
     '0b15944d', '5e23639e', '837c89d8', 'a34413e9', '[important]', 'jours_reorganises'])
     assert.ok(rb.includes(x), 'PARTIE29.md speaks of ' + x);
-  // Part 29's migration is the only one after Part 28's; Part 28's is named by its version only (it is live: not to apply)
-  const after28 = readdirSync(join(ROOT, 'supabase/migrations')).filter((f) => f.endsWith('.sql') && f > '20261122000100_zzz').sort();
+  // Part 29's migration is the only one after Part 28's (but a later Part's own, named by its runbook: LATER); Part 28's is
+  // named by its version only (it is live: not to apply)
+  const LATER = ['ops/live/PARTIE31.md'];
+  const later = LATER.map((f) => (existsSync(join(ROOT, f)) ? lire(f) : '')).join('\n');
+  const after28 = readdirSync(join(ROOT, 'supabase/migrations')).filter((f) => f.endsWith('.sql') && f > '20261122000100_zzz' && !later.includes(f)).sort();
   assert.deepEqual(after28, ['20261122000200_garder_ordre.sql']);
   assert.ok(!rb.includes('20261122000100_reorganiser.sql') && !rb.includes('20261119000200_vraies_routes.sql'), 'Parts 27 and 28 are not this runbook\'s migrations');
   assert.match(lire('supabase/migrations/20261122000200_garder_ordre.sql').split('\n')[0], /^-- Part 29 — /);
@@ -253,6 +257,77 @@ test('Part 29 after Part 28 (Hassan, 2026-11-22: the dragged stop keeps the hour
   // CUTOVER.md's top note points to it
   const cut = lire('ops/live/CUTOVER.md');
   assert.ok(cut.indexOf('ops/live/PARTIE29.md') >= 0 && cut.indexOf('ops/live/PARTIE29.md') < cut.indexOf('## 0. '), 'CUTOVER.md points to PARTIE29.md at its top');
+});
+
+test('Part 31 (Muse) after Part 29 (Hassan, 2026-12-10): its own runbook from today\'s live names its two migrations, the try, the secrets, the four functions in their order, the admin looked up read-only AT the release, the pilot left off, Hermes removed last with its own go, the way back; its read-only file only reads; CUTOVER.md points to it', () => {
+  const rb = lire('ops/live/PARTIE31.md');
+  for (const x of ['`20261210000100_muse.sql`', '`20261210000200_sans_hermes.sql`', '`20261122000200`', 'ESSAI OK : muse', 'lock_timeout', 'Le retour',
+    'avant.sql', 'essai-partie31.sql', '532b47c9', '[important]', 'MUSE_SALT', 'MUSE_AUTO_SECRET', 'MUSE_BOT_EMAIL', 'MUSE_BOT_PASSWORD',
+    'admin_staff', 'bot_staff', 'settings_muse_guard', 'jamais de DROP'])
+    assert.ok(rb.includes(x), 'PARTIE31.md speaks of ' + x);
+  // Part 31's two migrations are the only ones after Part 29's; Part 29's is named by its version only (it is live)
+  const after29 = readdirSync(join(ROOT, 'supabase/migrations')).filter((f) => f.endsWith('.sql') && f > '20261122000200_zzz').sort();
+  assert.deepEqual(after29, ['20261210000100_muse.sql', '20261210000200_sans_hermes.sql']);
+  assert.ok(!rb.includes('20261122000200_garder_ordre.sql'), 'Part 29 is not this runbook\'s migration');
+  assert.match(lire('supabase/migrations/20261210000100_muse.sql').split('\n')[0], /^-- Part 31 — Muse/);
+  assert.match(lire('supabase/migrations/20261210000200_sans_hermes.sql').split('\n')[0], /^-- Part 31 bis — Hermes is gone/);
+  // the order of §16: before, the backup, the try then the migration, the secrets, the functions, the admin, the pilot, the
+  // app, Muse on, Hermes removed (its own go), the live checks, later, the way back
+  let from = 0;
+  const at = ['## 0. ', '## 1. ', '## 2. ', 'essai-partie31.sql', 'POUR VRAI', '## 3. ', '## 4. ', '## 5. ', '## 6. ', '## 7. ', '## 8. ', '## 9. ', '## 10. ', '## 11. ', '## Le retour']
+    .map((x) => (from = rb.indexOf(x, from)));
+  assert.ok(at.every((x) => x >= 0), 'every step, in that order');
+  // the functions: muse, backup, notify, ring — each a function of this tree; MUSE_BASE, MUSE_MODEL, PHOTON_BASE never set
+  const s4 = rb.slice(rb.indexOf('## 4. '), rb.indexOf('## 5. '));
+  const order = ['`muse`', '`backup`', '`notify`', '`ring`'].map((f) => s4.indexOf(f));
+  assert.ok(order.every((i, k) => i >= 0 && (k === 0 || i > order[k - 1])), 'muse, backup, notify, ring, in that order');
+  for (const f of ['muse', 'backup', 'notify', 'ring']) assert.ok(existsSync(join(ROOT, 'supabase/functions', f, 'index.ts')), f);
+  assert.ok(!existsSync(join(ROOT, 'supabase/functions/hermes')), 'the folder hermes is gone');
+  const s3 = rb.slice(rb.indexOf('## 3. '), rb.indexOf('## 4. '));
+  assert.match(s3, /NON mises\*\* : `MUSE_BASE`, `MUSE_MODEL`, `PHOTON_BASE`/);
+  // the admin: Hassan's id looked up read-only at the release (never written in a file), then the one update the guard lets through
+  const s5 = rb.slice(rb.indexOf('## 5. '), rb.indexOf('## 6. '));
+  assert.ok(s5.indexOf('select s.id, s.full_name, u.email from public.staff s join auth.users u') < s5.indexOf("jsonb_set(muse, '{admin_staff}'"), 'read first, then set');
+  assert.doesNotMatch(rb, /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i, 'no person\'s id written here');
+  // the pilot's account: its rights, and the pilot stays off
+  const s6 = rb.slice(rb.indexOf('## 6. '), rb.indexOf('## 7. '));
+  assert.match(s6, /"agenda":true,"book":true,"clients":true,"invoices":false,"edit_invoices":false,"money":false,"treasury":false,"inventory":false,"map":false,"hours":false,"settings":false/);
+  assert.match(s6, /reste `off`/);
+  // Hermes: deleted after the app and Muse are on, with Hassan's go AT that step, after the new backup is deployed
+  const s9 = rb.slice(rb.indexOf('## 9. '), rb.indexOf('## 10. '));
+  assert.match(s9, /go de Hassan/);
+  assert.match(s9, /`20261210000200_sans_hermes\.sql`/);
+  assert.ok(rb.indexOf('`20261210000200_sans_hermes.sql`', rb.indexOf('## 0. ')) > rb.indexOf('## 9. '), 'not applied before step 9');
+  // the files it names are there; avant.sql only reads; the try ends by undoing everything and removes nothing
+  for (const f of ['ops/live/partie31/avant.sql', 'ops/live/partie31/essai-partie31.sql']) assert.ok(rb.includes(f) && existsSync(join(ROOT, f)), f);
+  const q = lire('ops/live/partie31/avant.sql').replace(/--.*$/gm, '');
+  assert.ok(!/\b(insert|update|delete|truncate|drop|alter|create|grant|revoke|do)\b\s/i.test(q), 'avant.sql only reads');
+  const essai = lire('ops/live/partie31/essai-partie31.sql');
+  assert.match(essai, /raise exception 'ESSAI OK : muse \(rien n''est gardé\)[^']*'/);
+  assert.match(essai, /20261210000100_muse\.sql/);
+  assert.match(essai, /set_config\('lock_timeout', '5s', true\)/);
+  assert.ok(!/\b(drop|truncate|delete from)\b/i.test(essai.replace(/--.*$/gm, '')), 'the try sends no DROP, TRUNCATE or DELETE');
+  // ERRATA 106: Muse off, the migration is not « nothing »: one plain sentence says it also changes the locks of job_step,
+  // job_customer and job_items_machine (a fix, ERRATA 100) and makes a deadlock harmless (ERRATA 105), with one read-only
+  // live check of it in 2 c; never again « elle ne fait rien »
+  const s2 = rb.slice(rb.indexOf('## 2. '), rb.indexOf('## 3. '));
+  const said = s2.replace(/```[\s\S]*?```/g, ' ').split(/(?<=[.!?])\s+/).filter((x) => /job_step/.test(x) && /job_customer/.test(x) && /job_items_machine/.test(x));
+  assert.equal(said.length, 1, 'one sentence names the three functions');
+  assert.match(said[0], /Muse éteinte/);
+  assert.match(said[0], /verrou/);
+  assert.match(said[0], /correctif/);
+  assert.doesNotMatch(rb, /ne fait rien/, 'the migration is no longer said to do nothing');
+  assert.doesNotMatch(s2.split('\n')[0], /inerte/, 'nor « inerte » in its title');
+  const check = s2.slice(s2.indexOf('**CONTRÔLE**'));
+  assert.match(check, /job_step_bloc_d_abord/);
+  assert.match(check, /refaits_si_interblocage/);
+  assert.match(check, /→ `t`, `t`, `t`, `13`/);
+  // CUTOVER.md's top note points to it, says hermes removed and muse added, and keeps the test URLs off live
+  const cut = lire('ops/live/CUTOVER.md');
+  assert.ok(cut.indexOf('ops/live/PARTIE31.md') >= 0 && cut.indexOf('ops/live/PARTIE31.md') < cut.indexOf('## 0. '), 'CUTOVER.md points to PARTIE31.md at its top');
+  assert.match(cut.slice(0, cut.indexOf('## 0. ')), /`hermes` retirée, `muse` ajoutée/);
+  const jamais = cut.slice(cut.indexOf('**Jamais en ligne**'), cut.indexOf('**Jamais en ligne**') + 600);
+  for (const x of ['`MUSE_BASE`', '`MUSE_MODEL`', '`PHOTON_BASE`']) assert.ok(jamais.includes(x), 'never on live: ' + x);
 });
 
 test('the full test workflow checks the types of the server functions (deno check), after the stack is installed (infra-15)', () => {

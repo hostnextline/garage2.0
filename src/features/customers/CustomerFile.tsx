@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Phone, MessageSquareText, MessagesSquare, Navigation, CalendarPlus, Pencil, Users } from 'lucide-preact';
 import { ConversationSheet } from '../../shared/customers/ConversationSheet';
+import { ReplyStrip } from '../../shared/muse/chat/ReplyStrip';
 import { may, isField } from '../../domain/rights';
 import { navigate, setQuery } from '../../platform/router';
 import { t } from '../../lib/i18n';
@@ -68,7 +69,8 @@ export function CustomerFile(p: { id: string; wanted?: string | null }) {
         <Button icon={<Navigation size={18} />} href={dir || undefined} target="_blank" disabled={!dir} title={dir ? undefined : t('customers.file.noAddress')} data-testid="customer-directions">{t('common.directions')}</Button>
         <Button icon={<MessagesSquare size={18} />} onClick={() => setChat(true)} data-testid="customer-conversation">{t('conversation.open')}</Button>
       </div>
-      <ConversationSheet customerId={c.id} open={chat} onClose={() => setChat(false)} />
+      <ConversationSheet customerId={c.id} open={chat} onClose={() => setChat(false)}
+        extra={(api) => <ReplyStrip target={{ customerId: c.id, phone: null }} api={api} />} />
       {may.book() && (
         <BigStep icon={<CalendarPlus />} label={t('customers.file.book')} href={`#/book?customer=${c.id}`} data-tour="customer-book" data-testid="customer-book"
           sub={next ? t('customers.file.bookSubNext', { name: c.first_name || name }) : t('customers.file.bookSub', { name: c.first_name || name })} />

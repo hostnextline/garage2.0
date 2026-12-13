@@ -114,3 +114,55 @@ describe('the conversation sheet', () => {
     } finally { lang.value = before; }
   });
 });
+
+describe('the `extra` slot (Part 31, contract §21.1): what a caller draws, and its hooks around the sheet’s own send', () => {
+  type Api = import('./ConversationSheet').SlotApi;
+  const slot = (got: { api: Api | null }) => (api: Api) => { got.api = api; return <p data-testid="slot-here">slot</p>; };
+  it('drawn once the conversation is read, with the messages; its words go in the box through the sheet’s own edit', async () => {
+    answers.push(() => Promise.resolve({ status: 'ok', messages: [msg('g1', 'Bonjour')] }));
+    const got: { api: Api | null } = { api: null };
+    await act(() => render(<ConversationSheet customerId="c1" open onClose={() => undefined} extra={slot(got)} />, box));
+    await tick();
+    expect(q('slot-here')).not.toBeNull();
+    expect(got.api!.messages!.map((m) => m.id)).toEqual(['g1']);
+    await act(() => { got.api!.setText('Oui, jeudi'); });
+    expect((q('conversation-input') as HTMLTextAreaElement).value).toBe('Oui, jeudi');
+  });
+  it('guardSend false: nothing is sent, the words stay in the box', async () => {
+    vi.mocked(api.sendChat).mockClear();
+    const got: { api: Api | null } = { api: null };
+    await act(() => render(<ConversationSheet customerId="c1" open onClose={() => undefined} extra={slot(got)} />, box));
+    await tick();
+    const guard = vi.fn(async () => false);
+    got.api!.guardSend(guard);
+    await type('Bonjour');
+    await tap();
+    expect(guard).toHaveBeenCalledWith('Bonjour');
+    expect(api.sendChat).not.toHaveBeenCalled();
+    expect((q('conversation-input') as HTMLTextAreaElement).value).toBe('Bonjour');
+  });
+  it('a guard’s op is the op the text leaves with; onSent is told once, after « sent » only', async () => {
+    vi.mocked(api.sendChat).mockClear();
+    vi.mocked(api.sendChat)
+      .mockImplementationOnce(() => Promise.resolve({ ok: false, status: 'error' }))
+      .mockImplementationOnce(() => Promise.resolve({ ok: true, status: 'sent' }));
+    const got: { api: Api | null } = { api: null };
+    await act(() => render(<ConversationSheet customerId="c1" open onClose={() => undefined} extra={slot(got)} />, box));
+    await tick();
+    const sent = vi.fn();
+    got.api!.guardSend(async () => '11111111-2222-5333-8444-555555555555');
+    got.api!.onSent(sent);
+    await type('Jeudi 13 h ?');
+    await tap();
+    expect(sent).not.toHaveBeenCalled();
+    await tap();
+    expect(ops()).toEqual(['11111111-2222-5333-8444-555555555555', '11111111-2222-5333-8444-555555555555']);
+    expect(sent.mock.calls).toEqual([['Jeudi 13 h ?', 'sent']]);
+    expect((q('conversation-input') as HTMLTextAreaElement).value).toBe('');
+  });
+  it('no slot asked: nothing drawn (the sheet as before)', async () => {
+    await act(() => render(<ConversationSheet customerId="c1" open onClose={() => undefined} />, box));
+    await tick();
+    expect(q('slot-here')).toBeNull();
+  });
+});
