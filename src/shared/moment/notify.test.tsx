@@ -1,5 +1,5 @@
 /* After a booking or a move: is a text wanted, and what the person is told of the server's answer (x-contract-10). */
-import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
+import { describe, it, expect, afterEach, afterAll, beforeEach, vi } from 'vitest';
 
 const api = vi.hoisted(() => ({ notify: vi.fn(), errorMessage: (e: unknown) => String((e as Error)?.message || (e as { error?: string })?.error || e) }));
 const ui = vi.hoisted(() => ({ toast: vi.fn() }));
@@ -18,6 +18,10 @@ beforeEach(() => {
   upsertLocal('jobs', [{ id: 'J1', customer_id: 'C1', day: '2026-11-20', block: 'am', status: 'booked', duration_min: 60, number: 1 }], { force: true });
 });
 afterEach(() => clearAll());
+// the « texto à envoyer » sheet these tests open runs its effects after the next frame (Preact: rAF or a 100 ms timer):
+// wait for them before the file's page goes away, or a slow machine (GitHub's) sees « document is not defined » after
+// every test passed (the release run of 2026-12-13)
+afterAll(() => new Promise((r) => setTimeout(r, 250)));
 
 describe('a text after a booking or a move', () => {
   // the server (notify: quiet only on `false`) and Réglages read a switch the settings do not hold yet as ON; the booking
