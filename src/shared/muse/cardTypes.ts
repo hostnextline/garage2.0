@@ -62,8 +62,9 @@ export interface ProposalBase {
       one answer, ERRATA 79); else null */
   ended?: Ended;
 }
-/** why a card no longer waits, when a newer card or a booking ended it (ERRATA 72 d, 78, 79) */
-export type Ended = 'replaced' | 'booked' | 'sibling' | null;
+/** why a card no longer waits, when a newer card or a booking ended it (ERRATA 72 d, 78, 79), or « Modifier » handed it to
+    the app's booking screen (`continued`, ERRATA 97) */
+export type Ended = 'replaced' | 'booked' | 'sibling' | 'continued' | null;
 
 /** a line « before → after », the server's words; before null = new, after null = gone */
 export interface CardLine { label: string; before: string | null; after: string | null }

@@ -1119,3 +1119,24 @@ test('ERRATA 96: a job put in another customer’s name at the SAME instant as t
   });
 });
 }
+
+/* ———————————— ERRATA 97 (round 16): a card ended by « Modifier » reads as such ————————————
+   « Modifier » hands a booking card to the app's booking screen (`{action:'proposal'}`: `cancelled`, error `continued`);
+   a card drawn again reads its state from the server: it says why it ended (`ended: 'continued'`), so it is drawn
+   « Continué dans l'app », never live (verify15 W15f / W15h) */
+test('ERRATA 97: « Modifier » (the booking screen asks the proposal) → the card read again is `cancelled` with `ended: continued`; its « Réserver » is refused; no job', async () => {
+  const c = await customer('Lino', 'Modifie');
+  const thu = await nextDow(4);
+  await clearLog();
+  await queue({ tools: [{ name: 'propose_booking', arguments: { customer_id: c.id, services: [{ service_id: service, qty: 1 }], moment: { day: thu, block: 'am' } } }] }, { text: 'Voici la carte.' });
+  const a = await ask(`réserve ${c.first} jeudi matin`, owner.jwt);
+  const id = a.cards[0]?.id;
+  assert.ok(id, JSON.stringify(await toolAnswers()).slice(0, 400));
+  const m = await muse({ action: 'proposal', id }, owner.jwt);
+  assert.equal(m.ok, true, JSON.stringify(m).slice(0, 300));
+  const r = await muse({ action: 'card', id }, owner.jwt);
+  assert.deepEqual([r.card?.status, r.card?.ended], ['cancelled', 'continued'], JSON.stringify(r.card).slice(0, 300));
+  const tap = await muse({ action: 'confirm', id, base: BASE }, owner.jwt);
+  assert.notEqual(tap.ok, true);
+  assert.equal((await q(`select count(*)::int n from public.jobs where customer_id = $1 and deleted_at is null`, [c.id]))[0].n, 0);
+});

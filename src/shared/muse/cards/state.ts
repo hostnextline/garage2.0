@@ -19,8 +19,9 @@ export type Phase = 'waiting' | 'changed' | 'running' | 'pending' | 'done' | 're
 
 /** the card's state, in this order: what this phone did, then the server's status (a `proposed` card past its time is
     expired, a changed one says what changed) */
-export function phaseOf(c: Pick<ProposalBase, 'status' | 'expires_at' | 'changed'>, now: number, local: Local = {}): Phase {
-  if (local.continued) return 'continued';
+export function phaseOf(c: Pick<ProposalBase, 'status' | 'expires_at' | 'changed'> & { ended?: ProposalBase['ended'] }, now: number, local: Local = {}): Phase {
+  // ERRATA 97: « Modifier » on this phone, or a card the booking screen took (`cancelled` / `continued`) drawn again
+  if (local.continued || (c.status === 'cancelled' && c.ended === 'continued')) return 'continued';
   if (local.busy) return 'running';
   if (local.pending) return 'pending';
   switch (c.status) {
@@ -56,9 +57,9 @@ export function asSeen<C>(c: C): C {
 
 /** the card waits for the person: « Confirmer », « Modifier », « Annuler » and the choices are offered */
 export const actionable = (p: Phase): boolean => p === 'waiting' || p === 'changed';
-/** the card no longer waits and never will (cancelled — by the person or by a newer card —, expired, refused): it is
-    drawn greyed, its state line says why (ERRATA 72 d) */
-export const isEnded = (p: Phase): boolean => p === 'cancelled' || p === 'expired' || p === 'refused';
+/** the card no longer waits and never will (cancelled — by the person or by a newer card —, expired, refused, continued in
+    the app by « Modifier », ERRATA 97): it is drawn greyed, its state line says why (ERRATA 72 d) */
+export const isEnded = (p: Phase): boolean => p === 'cancelled' || p === 'expired' || p === 'refused' || p === 'continued';
 
 /** the dictionary key of an extra button the preview offered (§3.4): `late_ok` is « Déplacer quand même » for a move,
     « Enregistrer quand même » for a whole day */

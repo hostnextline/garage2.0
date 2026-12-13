@@ -217,11 +217,12 @@ export function baseOf(p: Proposal<any, any>): ProposalBase {
     done: status === 'done' ? { href: hrefOf(p.target), undo: !!def?.undo && !!def.undo(p) } : null,
     // ERRATA 72 (d), 78, 79: why a card no longer waits when a newer card or a booking ended it — « Remplacée par une
     // carte plus récente » (`replaced`), « Ce client vient d’être réservé par une autre carte » or, with the booking card's
-    // appointment, « … a déjà été réservé (…) après cette carte » (`booked`), « … par l’autre carte » (`sibling`)
+    // appointment, « … a déjà été réservé (…) après cette carte » (`booked`), « … par l’autre carte » (`sibling`);
+    // ERRATA 97: « Continué dans l'app » (`continued`: « Modifier » gave it to the booking screen), wherever it is drawn again
     ended: status === 'cancelled' && ENDED.includes(p.error as Ended) ? p.error as Ended : null
   };
 }
-const ENDED: readonly Ended[] = ['replaced', 'booked', 'sibling'];
+const ENDED: readonly Ended[] = ['replaced', 'booked', 'sibling', 'continued'];
 /** the card of a stored proposal (its kind draws it) */
 export function cardOf(p: Proposal<any, any>): Card {
   const def = kindOf(p.kind);

@@ -187,6 +187,8 @@ export function titleOf(phase: Phase, c: Pick<BookingCardT, 'ended' | 'refused'>
     case 'expired': return 'titleExpired';
     case 'cancelled': return c.ended === 'replaced' ? 'titleReplaced' : c.ended === 'booked' || c.ended === 'sibling' ? 'titleBooked' : 'titleCancelled';
     case 'refused': return BOOKED_CODES.includes(c.refused?.code ?? '') ? 'titleBooked' : 'titleRefused';
+    // ERRATA 97: « Modifier » gave it to the app's booking screen
+    case 'continued': return 'titleContinued';
     default: return 'title';
   }
 }

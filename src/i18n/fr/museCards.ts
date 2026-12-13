@@ -85,6 +85,7 @@ export const museCards = {
     titleReplaced: 'Carte remplacée',
     titleBooked: 'Client déjà réservé',
     titleCancelled: 'Réservation annulée',
+    titleContinued: 'Réservation continuée dans l’app',
     titleExpired: 'Carte expirée',
     titleRefused: 'Réservation refusée',
     newCustomer: 'Nouveau client',

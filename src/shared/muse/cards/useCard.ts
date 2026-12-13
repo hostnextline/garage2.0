@@ -178,6 +178,10 @@ export function useCard(initial: Card, hooks: CardHooks) {
       openDayOrder(w.day);
     } else navigate(w.href.slice(1));
     setLocal({ continued: true });
+    // ERRATA 97: the booking screen takes the card (the server ends it: `cancelled` / `continued`): the card is handed back
+    // ended, so the panel's thread and the conversation draw it ended wherever it is shown again (never a live « Réserver »
+    // that can only end in « Annulé »), and it no longer counts in the red number
+    if (w.way === 'book' && (card.status === 'proposed' || card.status === 'draft')) show({ ...card, status: 'cancelled', ended: 'continued' } as Card);
     // a computer too narrow for the panel beside a screen: the panel folds with « Revenir à Muse », the screen is whole
     // (a phone's sheet folds by itself on the navigation) — review-app F3, fix2 B
     if (wide.value && !dockRoom.value) foldMuse(null);

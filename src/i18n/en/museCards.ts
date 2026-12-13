@@ -79,6 +79,7 @@ export const museCards: typeof fr = {
     titleReplaced: 'Card replaced',
     titleBooked: 'Customer already booked',
     titleCancelled: 'Booking cancelled',
+    titleContinued: 'Booking continued in the app',
     titleExpired: 'Card expired',
     titleRefused: 'Booking refused',
     newCustomer: 'New customer',

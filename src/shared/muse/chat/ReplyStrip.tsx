@@ -148,8 +148,11 @@ function Strip(p: { target: ChatTarget; api: SlotApi; inWindow: boolean }) {
     setView({ kind: 'idle' });
     void chatSent(d.id, words).catch(() => undefined);
   };
-  /** a card's new state: a booking done is the answer (its confirmation went with it), the box empties of Muse's words */
+  /** a card's new state: kept, so the card opened again (« Voir la carte de réservation ») is drawn as it is now — ERRATA
+      97: ended by « Modifier » (`continued`), never live again; a booking done is the answer (its confirmation went with
+      it), the box empties of Muse's words */
   const onCard = (c: Card) => {
+    setCard((cur) => (cur && 'id' in cur && 'id' in c && cur.id === c.id ? c : cur));
     if (c.type !== 'booking' || c.status !== 'done') return;
     const d = draft.current;
     if (!d) return;
