@@ -878,10 +878,15 @@ step('19. ERRATA 90 (verify14 W14n): « Modifier » of a blocked card → the bo
     await line.waitFor({ timeout: 20000 });
     // the screen's typography (no-break spaces, word joiners around « – ») read as plain words
     assert.match(flat((await line.innerText()).replace(/[\u00a0\u202f]/g, ' ').replace(/\u2060/g, '')), /^Marc a déjà un rendez-vous ven\. \d{1,2} [^,]+, 8 h – 12 h\.$/);
-    await page.waitForTimeout(600);
+    // long enough for anything that opens by itself over the screen (a window coming back, the calendar's big map under
+    // a mouse that rested where « Modifier » was) to be there
+    await page.waitForTimeout(2500);
     const seen = { line: await onTop(page, '[data-testid="book-coming"]'), book: await onTop(page, '[data-testid="book-confirm"]') };
     await h.shot(page, `muse-19-${tag}`);
-    for (const [what, pts] of Object.entries(seen)) if (pts.some((v) => v !== 'ok')) faults.push(`${tag}: ${what} covered ${JSON.stringify(pts)}`);
+    // and again as the picture shows it (the calendar's big map under a still mouse came between two looks)
+    const again = { line: await onTop(page, '[data-testid="book-coming"]'), book: await onTop(page, '[data-testid="book-confirm"]') };
+    for (const look of [seen, again]) for (const [what, pts] of Object.entries(look)) if (pts.some((v) => v !== 'ok')) faults.push(`${tag}: ${what} covered ${JSON.stringify(pts)}`);
+    if (await page.locator('[data-testid="route-hover"], [data-testid="pick-label"]').first().isVisible().catch(() => false)) faults.push(`${tag}: a time's words or its map opened by themselves (the mouse did not move)`);
     // back: the conversation as it was (its words, its card button), on top again — a phone through Muse's panel may come
     // back under Muse's sheet, the window waiting as a head as before « Modifier »
     await page.goBack();

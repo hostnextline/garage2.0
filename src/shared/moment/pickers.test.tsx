@@ -471,3 +471,29 @@ describe('blocks (the switch off)', () => {
     expect(better[0]).toContain('après-midi');
   });
 });
+
+// ERRATA 90 (round 15): « Modifier » of a Muse card opened the booking screen under a mouse at rest; the browser's
+// « mouseover » of a page changing under a still pointer opened the time's words and the big map over « Marc a déjà un
+// rendez-vous … » and « Réserver ». A time is pointed only by a mouse that moved since the screen changed.
+describe('ERRATA 90: the time grid under a mouse that did not move since the screen changed', () => {
+  const fine = () => { const mm = window.matchMedia; window.matchMedia = ((query: string) => ({ matches: true, media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia; return () => { window.matchMedia = mm; }; };
+  const fire = (el: Element, type: string) => act(async () => { el.dispatchEvent(new MouseEvent(type, { bubbles: type !== 'mouseleave' })); });
+  it('a new screen + « mouseover » alone: no words, no map; the first real move over the time points it', async () => {
+    const back = fine();
+    const { route, parseHash } = await import('../../platform/router');
+    try {
+      draw();
+      await wait();
+      expect(unit(900).dataset.state).toBe('open');
+      await act(async () => { route.value = parseHash('#/book?muse=11111111-1111-4111-8111-111111111111'); });
+      await fire(unit(900), 'mouseover');
+      await wait(320);
+      expect(q('pick-label')).toBeNull();
+      expect(q('test-hover-map')).toBeNull();
+      await fire(unit(900), 'mousemove');
+      expect(q('pick-label')).toBeTruthy();
+      await wait(320);
+      expect(q('test-hover-map')?.dataset.eta).toBe('900');
+    } finally { back(); route.value = parseHash('#/'); }
+  });
+});
