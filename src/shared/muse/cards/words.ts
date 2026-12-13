@@ -57,10 +57,10 @@ export function frSpaces(s: string, l: string = 'fr'): string {
     word (« 3 rendez-vous », « 3 arrêts »: a no-break space, the markdown marks between them seen through), and in French
     `frSpaces` (no-break spaces before « : », narrow ones before « ; ? ! », inside « », a unit after its number) — a mark
     of bold or italics just before the « : » counts as the word's end. A rule, not a list of words: the real model's
-    words too */
+    words too. ERRATA 94: « rendez-vous » never breaks at its hyphen (a word joiner after it: the hyphen as written) */
 export function screenWords(s: string, l: string): string {
   if (!s) return s;
-  const out = s.replace(/(\d)((?:\*\*|__|\*|_)?) (?=(?:\*\*|__|\*|_)?\p{L})/gu, '$1$2\u00a0');
+  const out = s.replace(/(\d)((?:\*\*|__|\*|_)?) (?=(?:\*\*|__|\*|_)?\p{L})/gu, '$1$2\u00a0').replace(/\b([Rr]endez|RENDEZ)-(?=(?:vous|VOUS)\b)/g, '$1-\u2060');
   if (l !== 'fr') return out;
   return frSpaces(out, 'fr').replace(/([\p{L}\d»)*_]) :/gu, '$1\u00a0:').replace(/([\p{L}\d»)*_]) ([;?!])/gu, '$1\u202f$2');
 }

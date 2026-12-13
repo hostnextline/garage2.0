@@ -31,6 +31,8 @@
 .muse-mark { display: grid; place-items: center; width: 32px; height: 32px; margin-right: 4px; border-radius: 50%; color: var(--on-accent);
   background: linear-gradient(180deg, var(--accent), color-mix(in srgb, var(--accent) 78%, #000)); }
 .muse-title { margin: 0; font-size: var(--t-lg, 20px); font-weight: 340; font-stretch: 125%; letter-spacing: 0.01em; }
+/* ERRATA 94: a 320 px phone — « Mes demandes » on one line beside ←, ⋯ and × (it took two at 20 px) */
+@media (max-width: 359px) { .muse-title { font-size: 17px; letter-spacing: 0; } }
 .muse-body { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 12px; display: flex; flex-direction: column; gap: 14px; overscroll-behavior: contain; }
 
 /* the first screen: what Muse does, three questions to start, the privacy lines */

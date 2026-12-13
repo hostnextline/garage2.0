@@ -15,7 +15,7 @@ const draw = (text: string) => { render(<Markdown text={text} />, root); return 
 describe('ERRATA 89: Muse’s words on screen', () => {
   it('a number never leaves its word: « 3 rendez-vous », « 3 arrêts », « 2019 Honda » (the fifth shoot’s « a 3 / rendez-vous », « : 3 / arrêts »)', () => {
     const t = draw('Demain, **jeudi 17 décembre**, le Camion Complet a **3 rendez-vous** :\n\nVoici la tournée de demain, dimanche 13 décembre : 3 arrêts pour le Camion Complet.');
-    expect(t).toContain('3 rendez-vous');
+    expect(t).toContain('3 rendez-\u2060vous'); // ERRATA 94: never cut at its hyphen
     expect(t).toContain('3 arrêts');
     expect(t).toContain('17 décembre');
     expect(t).not.toMatch(/\d [\p{L}]/u);
@@ -46,11 +46,11 @@ describe('ERRATA 89: Muse’s words on screen', () => {
   });
   it('the team’s questions (« Questions de l’équipe ») draw an answer the same way', () => {
     render(<Plain text={'Demain : 3 rendez-vous.'} />, root);
-    expect(root.textContent).toBe('Demain : 3 rendez-vous.');
+    expect(root.textContent).toBe('Demain : 3 rendez-\u2060vous.');
   });
   it('display only: the words themselves are not changed (screenWords returns a copy, the answer kept is the model’s)', () => {
     const answer = 'Demain : 3 rendez-vous ?';
-    expect(screenWords(answer, 'fr')).toBe('Demain : 3 rendez-vous ?');
+    expect(screenWords(answer, 'fr')).toBe('Demain : 3 rendez-\u2060vous ?');
     expect(answer).toBe('Demain : 3 rendez-vous ?');
     expect(screenWords('', 'fr')).toBe('');
   });
