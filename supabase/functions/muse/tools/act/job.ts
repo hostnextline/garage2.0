@@ -61,12 +61,19 @@ export const CANCEL = defineKind<CancelArgs, Shown & { status: string }>({
   },
   steps: (p, x) => [{ name: p.args.reopen ? 'reopen' : 'cancel', run: async (op) => {
     const a = p.args;
-    if (a.reopen) {
+    const said = async (): Promise<StepOutcome | null> => {
       const j = await jobOf(x.me, a.job_id);
       const again = await comingJob(j.customer_id ?? null, j.vehicle_id ?? null, j.id);
-      if (again) return { ok: false, code: 'has_job', error: appointmentWords(again, firstOfJob(j), x.lang === 'en' ? 'en' : 'fr') };
+      return again ? { ok: false, code: 'has_job', error: appointmentWords(again, firstOfJob(j), x.lang === 'en' ? 'en' : 'fr') } : null;
+    };
+    if (a.reopen) {
+      const again = await said();
+      if (again) return again;
     }
+    // ERRATA 96: the database checks the reopen once more at its write (muse_job_guard): a booking made meanwhile refuses
+    // it (`has_job`), said with the appointment's words
     const r = await rpcStep(x.db, 'job_step', { p_op: op, p_job: a.job_id, p_action: a.reopen ? 'reopen' : a.no_show ? 'no_show' : 'cancel', p_data: a.reason ? { reason: a.reason } : {} });
+    if (!r.ok && a.reopen && r.code === 'has_job') return (await said()) ?? r;
     return r.ok ? { ok: true, rows: (r.data.rows ?? {}) as Record<string, Row[]> } : r;
   } }],
   undo: (p) => (p.args.reopen ? null : { kind: 'cancel', args: { job_id: p.args.job_id, reason: null, no_show: false, reopen: true } }),
@@ -169,12 +176,17 @@ export const JOB_CHANGE = defineKind<JobChangeArgs, JobChangePreview>({
     }
     if (a.customer_id) {
       out.push({ name: 'customer', run: async (op) => {
-        const has = await comingJob(a.customer_id!, a.vehicle_id ?? null, a.job_id);
-        if (has) {
+        const said = async (): Promise<StepOutcome | null> => {
+          const has = await comingJob(a.customer_id!, a.vehicle_id ?? null, a.job_id);
+          if (!has) return null;
           const { data: cu } = await x.me.db.from('customers').select('first_name, company').eq('id', a.customer_id!).maybeSingle();
           return { ok: false, code: 'has_job', error: appointmentWords(has, String((cu as Row | null)?.first_name || (cu as Row | null)?.company || ''), x.lang === 'en' ? 'en' : 'fr') };
-        }
+        };
+        const has = await said();
+        if (has) return has;
+        // ERRATA 96: job_customer checks it once more under the locks (muse_job_guard) before it takes the appointment
         const r = await rpcStep(x.db, 'job_customer', { p_op: op, p_job: a.job_id, p_customer: a.customer_id, p_vehicle: a.vehicle_id ?? null });
+        if (!r.ok && r.code === 'has_job') return (await said()) ?? r;
         return r.ok ? { ok: true, rows: (r.data.rows ?? {}) as Record<string, Row[]> } : r;
       } });
     }

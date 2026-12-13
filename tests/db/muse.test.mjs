@@ -615,6 +615,125 @@ test('ERRATA 92, the last instant: the app opens a walk-in on file B WHILE a Mus
   }
 });
 
+test('ERRATA 96, the last instant (two real connections): « Remettre comme avant » (job_step reopen) and a job put in another customer\'s name (job_customer) are checked once more at their write, under the block\'s, the file\'s and the number\'s locks — Muse\'s waits for the app\'s booking of the twin file and is refused (`has_job`); the app\'s own reopen / change of customer takes the same locks, so a Muse booking card of that number waits for it and is refused (`booked`); ONE live appointment each time', async () => {
+  const staff = uuid(), custA = uuid(), custB = uuid(), custJ = uuid(), truck = uuid();
+  const setup = await pool.connect();
+  const day = (await setup.query(`select d::date::text d from generate_series(public.local_today() + 2, public.local_today() + 14, interval '1 day') d where extract(dow from d) = 4 limit 1`)).rows[0].d;
+  const asOwner = async (c, hd) => {
+    await c.query(`select set_config('request.jwt.claims', $1, true), set_config('request.jwt.claim.sub', $2, true), set_config('request.headers', $3, true)`,
+      [JSON.stringify({ sub: staff, role: 'authenticated' }), staff, JSON.stringify(hd)]);
+    await c.query('set local role authenticated');
+  };
+  const card = async (kind, args, target) => {
+    const id = uuid();
+    await setup.query(`insert into public.muse_actions (id, staff_id, kind, args, target, status, created_at, claimed_at, expires_at)
+      values ($1, $2, $3, $4, $5, 'running', now() - interval '10 minutes', now(), now() + interval '1 hour')`, [id, staff, kind, JSON.stringify(args), JSON.stringify(target)]);
+    return id;
+  };
+  const job = async (cust, status) => {
+    const id = uuid();
+    await setup.query(`insert into public.jobs (id, customer_id, day, block, truck_id, status, duration_min, lat, lng) values ($1, $2, $3, 'pm', $4, $5, 30, 45.515, -73.64)`, [id, cust, day, truck, status]);
+    return id;
+  };
+  const live = async () => (await setup.query(`select count(*)::int n from public.jobs where customer_id = any($1) and deleted_at is null and status <> 'cancelled'`, [[custA, custB]])).rows[0].n;
+  const clear = async () => {
+    const jobs = (await setup.query(`select id from public.jobs where customer_id = any($1)`, [[custA, custB, custJ]])).rows.map((r) => r.id);
+    await setup.query(`delete from public.activity where entity_id = any($1)`, [jobs]);
+    await setup.query(`delete from public.job_items where job_id = any($1)`, [jobs]);
+    await setup.query(`delete from public.jobs where id = any($1)`, [jobs]);
+  };
+  /** first (connection a) holds its write, uncommitted; second (connection b) is sent; a commits 200 ms later */
+  const race = async (first, second) => {
+    const a = await pool.connect(), b = await pool.connect();
+    try {
+      await a.query('begin'); await b.query('begin');
+      const r1 = await first(a);
+      const pending = second(b).then((r) => ({ ok: r }), (e) => ({ e }));
+      await new Promise((r) => setTimeout(r, 200));
+      const waited = (await setup.query(`select count(*)::int n from pg_stat_activity where wait_event_type = 'Lock' and state = 'active' and pid <> pg_backend_pid()`)).rows[0].n > 0;
+      await a.query('commit');
+      const got = await pending;
+      await b.query(got.e ? 'rollback' : 'commit');
+      return { r1, got, waited };
+    } finally { a.release(); b.release(); }
+  };
+  const appBook = (cust, block = 'am') => async (c) => { await asOwner(c, {}); return (await c.query(`select public.book_job(p_op => $1, p_job => $2, p_items => '[]') r`, [uuid(), JSON.stringify({ customer_id: cust, day, block, duration_min: 30 })])).rows[0].r.job_id; };
+  const reopen = (j, hd) => async (c) => { await asOwner(c, hd); return (await c.query(`select public.job_step($1, $2, 'reopen', '{}') r`, [uuid(), j])).rows[0].r; };
+  const moveTo = (j, cust, hd) => async (c) => { await asOwner(c, hd); return (await c.query(`select public.job_customer($1, $2, $3, null) r`, [uuid(), j, cust])).rows[0].r; };
+  const via = (id) => ({ 'x-his-via': 'muse', 'x-his-muse-action': id });
+  try {
+    await setup.query(`insert into auth.users (id, instance_id, aud, role, email, encrypted_password, email_confirmed_at, created_at, updated_at, raw_app_meta_data, raw_user_meta_data)
+      values ($1, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', $2, '', now(), now(), now(), '{}', '{}')`, [staff, `${staff.slice(0, 8)}@test.local`]);
+    await setup.query(`insert into public.staff (id, full_name, short_name, roles, rights, email) values ($1, 'Remis Muse', 'Remis', '{owner}', '{}', $2)`, [staff, `${staff.slice(0, 8)}@test.local`]);
+    await setup.query(`insert into public.trucks (id, name, active, sort) values ($1, 'Camion remis', true, 0)`, [truck]);
+    await setup.query(`insert into public.truck_week (truck_id, dow, ranges) values ($1, 4, '[[480,1200]]')`, [truck]);
+    await setup.query(`insert into public.customers (id, first_name, last_name, phone, lat, lng, address) values ($1, 'Remis', 'Muse', '514 555-0177', 45.515, -73.64, '1 rue Test'), ($2, 'Remis', 'Muse', '(514) 555-0177', 45.515, -73.64, '1 rue Test'), ($3, 'Jeanne', 'Autre', '514 555-0178', 45.515, -73.64, '2 rue Test')`, [custA, custB, custJ]);
+
+    // every case is played, then judged (a red run says each one)
+    const out = {};
+    const said = (x, extra = {}) => ({ written: !x.got.e, code: x.got.e ? code(x.got.e) : null, waited: x.waited, live: null, ...extra });
+    // (1) Muse's « Remettre comme avant » of file A's job while the app books file B (the same number)
+    let j = await job(custA, 'cancelled');
+    let x = await race(appBook(custB), reopen(j, via(await card('cancel', { job_id: j, reason: null, no_show: false, reopen: true }, { job_id: j, customer_id: custA }))));
+    out.museReopen = { ...said(x), live: await live() };
+    await clear();
+    // (2) Muse puts Jeanne's job in file A's name while the app books file B
+    j = await job(custJ, 'booked');
+    x = await race(appBook(custB), moveTo(j, custA, via(await card('job_change', { job_id: j, customer_id: custA }, { job_id: j, customer_id: custJ }))));
+    out.museMove = { ...said(x), live: await live(), jeanne: (await setup.query(`select customer_id from public.jobs where id = $1`, [j])).rows[0].customer_id === custJ };
+    await clear();
+    // (3) the app's own « Remettre à l'agenda » of file A's job while a Muse booking card of file A writes its job
+    j = await job(custA, 'cancelled');
+    let k = await card('chat_booking', { customer_id: custA }, { customer_id: custA, digits: '5145550177' });
+    x = await race(reopen(j, {}), async (c) => { await asOwner(c, via(k)); return (await c.query(`select public.book_job(p_op => $1, p_job => $2, p_items => '[]') r`, [uuid(), JSON.stringify({ customer_id: custA, day, block: 'am', duration_min: 30 })])).rows[0].r; });
+    out.appReopen = { ...said(x), live: await live() };
+    await clear();
+    // (4) the app puts Jeanne's job in file B's name while a Muse booking card of file A (the same number) writes its job
+    j = await job(custJ, 'booked');
+    k = await card('chat_booking', { customer_id: custA }, { customer_id: custA, digits: '5145550177' });
+    x = await race(moveTo(j, custB, {}), async (c) => { await asOwner(c, via(k)); return (await c.query(`select public.book_job(p_op => $1, p_job => $2, p_items => '[]') r`, [uuid(), JSON.stringify({ customer_id: custA, day, block: 'am', duration_min: 30 })])).rows[0].r; });
+    out.appMove = { ...said(x), live: await live() };
+    await clear();
+    // (5) nothing else coming: Muse's reopen and Muse's change of customer are written, as before
+    j = await job(custA, 'cancelled');
+    const a = await pool.connect();
+    try {
+      await a.query('begin');
+      await reopen(j, via(await card('cancel', { job_id: j, reason: null, no_show: false, reopen: true }, { job_id: j, customer_id: custA })))(a);
+      await a.query('commit');
+    } finally { a.release(); }
+    out.aloneReopen = (await setup.query(`select status from public.jobs where id = $1`, [j])).rows[0].status;
+    await clear();
+    j = await job(custJ, 'booked');
+    const b = await pool.connect();
+    try {
+      await b.query('begin');
+      await moveTo(j, custA, via(await card('job_change', { job_id: j, customer_id: custA }, { job_id: j, customer_id: custJ })))(b);
+      await b.query('commit');
+    } finally { b.release(); }
+    out.aloneMove = (await setup.query(`select customer_id from public.jobs where id = $1`, [j])).rows[0].customer_id === custA;
+    console.log('ERRATA 96 last instant', JSON.stringify(out));
+    // Muse's write waited for the app's booking and was refused; the job as it was
+    assert.deepEqual(out.museReopen, { written: false, code: 'has_job', waited: true, live: 1 }, '(1) Muse\'s reopen');
+    assert.deepEqual(out.museMove, { written: false, code: 'has_job', waited: true, live: 1, jeanne: true }, '(2) Muse\'s change of customer');
+    // the app's own write took the locks: the Muse booking card waited for it and was refused
+    assert.deepEqual(out.appReopen, { written: false, code: 'booked', waited: true, live: 1 }, '(3) the app\'s reopen, then the Muse card');
+    assert.deepEqual(out.appMove, { written: false, code: 'booked', waited: true, live: 1 }, '(4) the app\'s change of customer, then the Muse card');
+    assert.equal(out.aloneReopen, 'booked', '(5) a reopen with nothing else coming');
+    assert.equal(out.aloneMove, true, '(5) a change of customer with nothing else coming');
+  } finally {
+    await clear();
+    await setup.query(`delete from public.op_log where by = $1`, [staff]);
+    await setup.query(`delete from public.muse_actions where staff_id = $1`, [staff]);
+    await setup.query(`delete from public.customers where id = any($1)`, [[custA, custB, custJ]]);
+    await setup.query(`delete from public.truck_week where truck_id = $1`, [truck]);
+    await setup.query(`delete from public.trucks where id = $1`, [truck]);
+    await setup.query(`delete from public.staff where id = $1`, [staff]);
+    await setup.query(`delete from auth.users where id = $1`, [staff]);
+    setup.release();
+  }
+});
+
 test('muse_take / muse_free: one at a time; the holder renews and frees; another holder can neither take nor free it before its time', () => tx(async (h) => {
   const a = uuid(), b = uuid();
   const take = (k, who, s = 150) => h.val(`select public.muse_take($1, $2, $3)`, [k, who, s]);
@@ -831,7 +950,7 @@ const UNDO_31 = `
     public.muse_health_backups(), public.muse_health_cron(), public.muse_health_recon(), public.muse_health_migrations(),
     public.muse_area_point(text, text), public.muse_in_area(double precision, double precision), public.muse_book_key(text, jsonb, jsonb),
     public.muse_book_seen(uuid), public.muse_book_check(uuid, uuid), public.muse_book_guard(uuid, uuid), public.muse_coming_job(uuid, uuid, uuid, boolean),
-    public.muse_number_lock(text);`;
+    public.muse_number_lock(text), public.muse_job_guard(uuid, uuid, uuid);`;
 
 test('the try (ops/live/partie31/essai-partie31.sql) on this copy, Part 31 taken off first and the download replaced by the file: « ESSAI OK : muse », nothing kept; its refusals', () => tx(async (h) => {
   const OPS = new URL('../../ops/live/partie31/', import.meta.url);

@@ -137,6 +137,15 @@ language plpgsql security definer set search_path = public as $$
 declare v_ref uuid;
 begin
   if coalesce(current_setting('role', true), '') in ('authenticated', 'anon') then
+    if tg_op = 'UPDATE' then
+      -- ERRATA 96: an appointment made live again (« Remettre comme avant », job_step reopen) or put in another customer's
+      -- name (job_customer) is written under the same locks, a Muse one checked once more (public.muse_job_guard, below)
+      if new.deleted_at is null and new.customer_id is not null and new.status in ('booked', 'en_route', 'on_site')
+         and (old.status in ('cancelled', 'no_show') or new.customer_id is distinct from old.customer_id) then
+        perform public.muse_job_guard(new.id, new.customer_id, new.vehicle_id);
+      end if;
+      return new;
+    end if;
     v_ref := public.muse_via_ref();
     new.via := case when v_ref is not null then 'muse' end;
     -- ERRATA 78: a Muse booking checked once more right before its job is written; every person's job of a customer one
@@ -146,7 +155,7 @@ begin
   return new;
 end $$;
 revoke all on function public.jobs_via() from public, anon, authenticated;
-create or replace trigger jobs_via before insert on public.jobs for each row execute function public.jobs_via();
+create or replace trigger jobs_via before insert or update of status, customer_id on public.jobs for each row execute function public.jobs_via();
 
 -- ───────────────────────────── settings.muse and its guard ─────────────────────────────
 alter table public.settings add column if not exists muse jsonb not null default
@@ -450,6 +459,83 @@ begin
   if d is not null then perform pg_advisory_xact_lock(hashtextextended('muse:book:n:' || d, 0)); end if;
 end $$;
 
+-- ERRATA 96 (round 16), the last instant of the two UPDATEs that give a customer an appointment: « Remettre comme avant »
+-- (job_step reopen: a cancelled or no-show job booked again) and a job put in another customer's name (job_customer). The
+-- appointment's block, then the customer's file, then his number (book_job's order, and muse_claim's: the file, then the
+-- number); then a Muse change (a `cancel` card putting the job back, a `job_change` card) is checked once more under them,
+-- as the walk-in is: another coming appointment of his — of any file with his number, the same car or none named
+-- (muse_coming_job; for a `job_change` the car its card named, as its step reads it) — refuses it (`has_job`). A person's
+-- own change takes the same locks and is never refused: one at a time with a Muse booking of that customer, which then sees
+-- it. The server's own writes take none. job_customer asks it BEFORE it takes the appointment's row (a booking of that
+-- number that re-plans the rest of the day may be waiting on that row: never the other way round); jobs_via asks it at the
+-- write (job_step's reopen already holds the row and the block; the locks are taken again at no cost).
+create or replace function public.muse_job_guard(p_job uuid, p_customer uuid, p_vehicle uuid) returns void
+language plpgsql volatile security definer set search_path = public as $$
+declare v_day date; v_block text; v_ref uuid; a record; v_car uuid;
+begin
+  if p_customer is null or coalesce(current_setting('role', true), '') not in ('authenticated', 'anon') then return; end if;
+  select x.day, x.block into v_day, v_block from public.jobs x where x.id = p_job;
+  if v_day is not null and v_block is not null then perform public.lock_block(v_day, v_block); end if;
+  perform pg_advisory_xact_lock(hashtextextended('muse:book:' || p_customer::text, 0));
+  perform public.muse_number_lock(p_customer::text);
+  v_ref := public.muse_via_ref();
+  if v_ref is null then return; end if;
+  select m.kind, m.args into a from public.muse_actions m where m.id = v_ref;
+  if not found or a.kind not in ('cancel', 'job_change') then return; end if;
+  v_car := case when a.kind = 'job_change'
+                then case when a.args->>'vehicle_id' ~* '^[0-9a-f-]{36}$' then (a.args->>'vehicle_id')::uuid end
+                else p_vehicle end;
+  if public.muse_coming_job(p_customer, v_car, p_job, false) is not null then
+    perform public.fail('has_job', 'Ce client a déjà un rendez-vous à venir.');
+  end if;
+end $$;
+
+-- job_customer (Part 24 nonies, 20261110000200_job_customer.sql) as it was, with ERRATA 96's locks first: the appointment's
+-- block, the new customer's file and number, a Muse change checked under them (muse_job_guard), before the row is taken.
+create or replace function public.job_customer(p_op uuid, p_job uuid, p_customer uuid, p_vehicle uuid default null) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v_done jsonb := public.op_done(p_op); j record; c record; v_car uuid := p_vehicle; v_links int;
+begin
+  if v_done is not null then return v_done; end if;
+  if not public.is_staff() then perform public.fail('not_allowed', 'Connecte-toi avec ton compte de l’équipe.'); end if;
+  -- ERRATA 96: one at a time with every booking of the new customer (his file, his number), BEFORE the appointment's row
+  perform public.muse_job_guard(p_job, p_customer, p_vehicle);
+  select * into j from public.jobs where id = p_job and deleted_at is null for update;
+  if not found or not public.job_id_visible(j.id) then perform public.fail('not_found', 'Ce rendez-vous n’existe plus (ou tu n’y as pas accès).'); end if;
+  if not (public.can('book') or (public.has_role('mechanic') and j.truck_id is not null and j.truck_id = any(public.my_truck_ids()))) then
+    perform public.fail('not_allowed', 'Tu ne peux pas changer ce rendez-vous. Parle au propriétaire.');
+  end if;
+  if j.status <> 'booked' then perform public.fail('started', 'Le client ne change plus une fois le camion parti : annule et réserve pour le bon client.'); end if;
+  if exists (select 1 from public.invoices v where v.job_id = j.id and v.deleted_at is null and v.status not in ('draft', 'void')) then
+    perform public.fail('invoice_done', 'La facture est déjà terminée : annule-la d’abord.');
+  end if;
+  select * into c from public.customers where id = p_customer and deleted_at is null;
+  if not found or not public.customer_visible(p_customer) then perform public.fail('no_customer', 'Choisis le client.'); end if;
+  if p_customer = j.customer_id then perform public.fail('same', 'C’est déjà le client de ce rendez-vous.'); end if;
+  if v_car is not null and not exists (select 1 from public.vehicles v where v.id = v_car and v.customer_id = p_customer and v.deleted_at is null) then
+    perform public.fail('bad_vehicle', 'Ce véhicule n’est pas à ce client.');
+  end if;
+  if v_car is null and (select count(*) from public.vehicles v where v.customer_id = p_customer and v.deleted_at is null) = 1 then
+    select v.id into v_car from public.vehicles v where v.customer_id = p_customer and v.deleted_at is null;
+  end if;
+
+  update public.jobs set customer_id = p_customer, vehicle_id = v_car,
+    address = c.address, unit = c.unit, postal_code = c.postal_code, lat = c.lat, lng = c.lng,
+    confirm_sent_at = null,
+    waiver_signed_at = null, waiver_signer = null, waiver_version = null, waiver_attachment = null,
+    estimate_signed_at = null, estimate_signer = null, estimate_attachment = null, estimate_cents = null
+  where id = j.id;
+  update public.invoices set customer_id = p_customer where job_id = j.id and status = 'draft' and deleted_at is null;
+  update public.public_links set revoked_at = now() where job_id = j.id and revoked_at is null;
+  get diagnostics v_links = row_count;
+  insert into public.activity (actor, entity, entity_id, action, data)
+  values (auth.uid(), 'job', j.id, 'customer_changed', jsonb_build_object('from', j.customer_id, 'to', p_customer,
+    'vehicle_from', j.vehicle_id, 'vehicle_to', v_car, 'links_closed', v_links, 'signature_removed', j.waiver_signed_at is not null or j.estimate_signed_at is not null));
+  return public.op_save(p_op, 'job_customer', jsonb_build_object('ok', true, 'vehicle_id', v_car, 'rows', jsonb_build_object(
+    'jobs', (select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) from public.jobs x where x.id = j.id),
+    'invoices', (select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) from public.invoices x where x.job_id = j.id))));
+end $$;
+
 -- One at a time (§13): the lease of a key for p_sec seconds (1 s to 1 day). Taken when nobody holds it, when its time is
 -- over (« until » reached: muse_free sets it to now), or by the same holder again (renewed). True = taken.
 create or replace function public.muse_take(p_key text, p_holder uuid, p_sec int) returns boolean
@@ -490,7 +576,7 @@ end $$;
 revoke all on function public.muse_claim(uuid, uuid), public.muse_take(text, uuid, int), public.muse_free(text, uuid),
   public.muse_request_status(uuid, text, text), public.muse_book_key(text, jsonb, jsonb), public.muse_book_seen(uuid),
   public.muse_book_check(uuid, uuid), public.muse_book_guard(uuid, uuid), public.muse_coming_job(uuid, uuid, uuid, boolean),
-  public.muse_number_lock(text)
+  public.muse_number_lock(text), public.muse_job_guard(uuid, uuid, uuid)
   from public, anon, authenticated;
 grant execute on function public.muse_claim(uuid, uuid), public.muse_take(text, uuid, int), public.muse_free(text, uuid),
   public.muse_request_status(uuid, text, text), public.muse_book_key(text, jsonb, jsonb), public.muse_book_seen(uuid),

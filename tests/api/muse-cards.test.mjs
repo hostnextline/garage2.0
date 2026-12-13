@@ -905,3 +905,217 @@ test('ERRATA 93: « Plages d’arrivée » on — « vendredi matin » with the 
     await rpc(owner.jwt, 'windows_switch', { p_op: randomUUID(), p_on: false });
   }
 });
+
+/* ———————————— ERRATA 96 (round 16): verify15's V15-4 and V15-6, as verify15 wrote them ————————————
+   verify15 found the last double-booking path: « Remettre comme avant » (job_step reopen) and a job put in another
+   customer's name (job_customer) are UPDATEs checked only in the step (`comingJob`, a read before the write), with no
+   last-instant check under the customer and number locks — the app booking in the milliseconds between them leaves 2
+   live appointments. The two tests are copied below UNCHANGED, in a block of their own (verify15's `V` says « V15 »), with
+   the helpers this file did not have there; they only logged: the lines after « ERRATA 96 asserted » are the outcome the
+   errata ask, so each is red on 84787ed3. Then job_customer, measured the same way. */
+{
+const tryRpc = async (jwt, name, body) => {
+  const r = await fetch(`${API}/rest/v1/rpc/${name}`, { method: 'POST', headers: headers(jwt), body: JSON.stringify(body) });
+  const text = await r.text();
+  let d; try { d = JSON.parse(text); } catch { d = { raw: text }; }
+  return { ok: r.ok, http: r.status, d };
+};
+const dayPlus = async (n) => (await q(`select (public.local_today() + $1::int)::text d`, [n]))[0].d;
+const numberJobs = async (digits) => (await q(`select count(*)::int n from public.jobs j join public.customers c on c.id = j.customer_id where c.phone_digits = $1 and j.deleted_at is null and j.status <> 'cancelled'`, [digits]))[0].n;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const V = (...a) => console.log('V15', ...a);
+const carOf = async (c, year, make, model) => (await q(`insert into public.vehicles (customer_id, year, make, model) values ($1, $2, $3, $4) returning id`, [c.id, year, make, model]))[0].id;
+/** a coming appointment of a file, with a car or none, a block */
+async function jobV(c, day, o = {}) {
+  const id = randomUUID();
+  await q(`insert into public.jobs (id, customer_id, vehicle_id, day, block, truck_id, status, duration_min, lat, lng, created_by) values ($1, $2, $3, $4, $5, $6, 'booked', 30, 45.53, -73.62, $7)`,
+    [id, c.id, o.vehicle ?? null, day, o.block ?? 'pm', truck, owner.id]);
+  await q(`insert into public.job_items (job_id, description, unit_cents, status, sort) values ($1, 'Vidange chat', 7999, 'planned', 0)`, [id]);
+  return id;
+}
+/** two files of one number: A (the older, with a 2014 Honda Civic), B (typed by the office) */
+async function twins(first, last) {
+  const a = await customer(first, last);
+  const aCar = await carOf(a, 2014, 'Honda', 'Civic');
+  const b = await customer(first, last, { phone: a.phone, by: office.id });
+  return { a, aCar, b };
+}
+/** a Muse cancel of a job, confirmed: its card (the undo comes from it) */
+async function museCancel(c, jobId) {
+  const card = (await proposeVia(`annule le rendez-vous de ${c.first}`, owner.jwt, 'propose_cancel', { job_id: jobId })).cards[0];
+  assert.ok(card, JSON.stringify(await toolAnswers()).slice(0, 400));
+  const r = await confirmOf(card.id, owner.jwt);
+  assert.equal(r.ok, true, JSON.stringify(brief(r)));
+  return card;
+}
+const statusOf = async (id) => (await q(`select status from public.jobs where id = $1`, [id]))[0].status;
+/** ERRATA 96: the order of two writes, read from the history (`activity.id` is taken from its sequence when the row is
+    written, at the write itself — a job's `created_at` is its transaction's START, `updated_at` its last change) */
+const writeOf = async (jobId, how) => (await q(`select min(id)::bigint id from public.activity where entity = 'jobs' and entity_id = $1 and ${how}`, [jobId]))[0].id;
+const REOPENED = `action = 'update' and data->'status'->>1 = 'booked'`, MOVED = `action = 'update' and data ? 'customer_id'`, MADE = `action = 'insert'`;
+
+test('V15-4 « Remettre comme avant » at the SAME instant as the app booking the twin file (×10, the app 0–20 ms after) and, as a control, the SAME file (×6) → who made the second job (INFO: the reopen is an update, not an insert: no last-instant guard)', async () => {
+  const rounds = [];
+  const offs = [0, 2, 5, 10, 20];
+  for (let i = 0; i < 16; i++) {
+    const twin = i < 10;
+    const day = await dayPlus(10 + (i % 5)), day2 = await dayPlus(16 + (i % 5));
+    const { a, b } = await twins(`Zed${i}`, 'Course');
+    const ja = await jobV(a, day);
+    const cancel = await museCancel(a, ja);
+    const u = await muse({ action: 'undo', id: cancel.id }, owner.jwt); assert.equal(u.ok, true, JSON.stringify(u).slice(0, 300));
+    const other = twin ? b : a;
+    const off = offs[i % 5];
+    const [back, app] = await Promise.all([confirmOf(u.card.id, owner.jwt), (async () => { await sleep(off); return tryRpc(office.jwt, 'book_job', { p_op: randomUUID(), p_job: { customer_id: other.id, day: day2, block: 'am', duration_min: 30, truck_id: truck }, p_items: [] }); })()]);
+    const t = (await q(`select (select updated_at from public.jobs where id = $1) reopened_at, (select min(j.created_at) from public.jobs j join public.customers c on c.id = j.customer_id where c.phone_digits = $2 and j.id <> $1 and j.deleted_at is null) app_at`, [ja, a.digits]))[0];
+    const second = back.http === 200 && app.ok ? (t.app_at < t.reopened_at ? 'MUSE reopened after the app' : 'the app after the reopen') : null;
+    rounds.push({ twin, off, back: `${back.http}${back.code ? ' ' + back.code : ''}`, app: app.ok ? 'ok' : JSON.stringify(app.d).slice(0, 80), live: await numberJobs(a.digits), second });
+    // the round's jobs out of the way (the blocks stay free for the next round)
+    await q(`update public.jobs set deleted_at = now() where customer_id in ($1, $2)`, [a.id, b.id]);
+  }
+  V('V15-4', JSON.stringify(rounds));
+  // ERRATA 96 asserted: the reopen is checked once more at its write, under the file's and the number's locks (muse_claim's
+  // order) — never a deadlock or an error (200, or 409 `has_job`), the app's booking is never refused (a person), and Muse
+  // never makes the second appointment: when both wrote, the reopen's write came BEFORE the app's job. Read from the
+  // writes themselves (the history's order): `second` above compares the app's transaction START with the reopen's last
+  // change, so an app booking started first but written after the reopen (it waited for the number's lock) reads « MUSE
+  // reopened after the app » there although the app's job is the second one (allowed: a person is never refused).
+  const files = await q(`select c.first_name, c.id, c.created_by = $2 as by_office from public.customers c where c.id = any($1) and c.first_name ~ '^Zed[0-9]+$' and c.last_name = 'Course'`, [made.customers, office.id]);
+  const order = [];
+  for (let i = 0; i < 16; i++) {
+    const ids = files.filter((f) => f.first_name === `Zed${i}`).map((f) => f.id);
+    const js = await q(`select id, created_by = $2 as by_app from public.jobs where customer_id = any($1)`, [ids, office.id]);
+    const ja = js.find((j) => !j.by_app)?.id, jp = js.find((j) => j.by_app)?.id;
+    const r = { reopen: ja ? await writeOf(ja, REOPENED) : null, app: jp ? await writeOf(jp, MADE) : null };
+    order.push(r.reopen && r.app ? (BigInt(r.reopen) < BigInt(r.app) ? 'reopen, then the app' : 'the app, then the REOPEN') : r.reopen ? 'reopen only' : 'app only');
+  }
+  V('V15-4 asserted: the order of the writes', JSON.stringify(order));
+  rounds.forEach((r, i) => {
+    assert.ok(r.back === '200' || r.back === '409 has_job', `round ${i}: ${JSON.stringify(r)}`);
+    assert.equal(r.app, 'ok', `round ${i}: the app's booking refused: ${JSON.stringify(r)}`);
+    if (r.back === '200') assert.equal(order[i], 'reopen, then the app', `round ${i}: Muse made the SECOND appointment: ${JSON.stringify(r)}`);
+    else assert.equal(order[i], 'app only', `round ${i}: ${JSON.stringify(r)}`);
+  });
+});
+
+test('V15-6 « Remettre comme avant », the interleaving made certain: the reopen’s check passes, its write waits (the job row held by a test transaction), the app books the twin file (or the same file) and commits, the row is let go → does the reopen still write? (one file and two files)', async () => {
+  const out = [];
+  for (const twin of [true, false]) {
+    const day = await dayPlus(11), day2 = await dayPlus(13);
+    const { a, b } = await twins(twin ? 'Hold' : 'Holda', 'Ligne');
+    const ja = await jobV(a, day);
+    const cancel = await museCancel(a, ja);
+    const u = await muse({ action: 'undo', id: cancel.id }, owner.jwt); assert.equal(u.ok, true, JSON.stringify(u).slice(0, 300));
+    const c2 = await db.connect();
+    let back, app, waited;
+    try {
+      await c2.query('begin');
+      await c2.query('select id from public.jobs where id = $1 for update', [ja]);
+      const pending = confirmOf(u.card.id, owner.jwt);
+      // the reopen's write waits on the row (its check, a read, has passed)
+      const t0 = Date.now(); waited = false;
+      while (Date.now() - t0 < 8000) {
+        const w = await q(`select count(*)::int n from pg_stat_activity where wait_event_type = 'Lock' and state = 'active' and pid <> pg_backend_pid()`);
+        if (w[0].n > 0) { waited = true; break; }
+        await sleep(50);
+      }
+      app = await tryRpc(office.jwt, 'book_job', { p_op: randomUUID(), p_job: { customer_id: (twin ? b : a).id, day: day2, block: 'am', duration_min: 30, truck_id: truck }, p_items: [] });
+      await c2.query('commit');
+      back = await pending;
+    } finally { c2.release(); }
+    out.push({ twin, waited, app: app.ok, back: brief(back), live: await numberJobs(a.digits), reopened: await statusOf(ja) });
+    await q(`update public.jobs set deleted_at = now() where customer_id in ($1, $2)`, [a.id, b.id]);
+  }
+  V('V15-6', JSON.stringify(out));
+  // ERRATA 96 asserted: the reopen's write is checked again under the locks — the app's appointment, committed while the
+  // reopen waited, refuses it (409 `has_job`, the appointment's words), the job stays cancelled: ONE live appointment for
+  // that number, with two files and with one
+  for (const o of out) {
+    assert.equal(o.waited, true, `the reopen's write did not wait on the row: ${JSON.stringify(o)}`);
+    assert.equal(o.app, true, JSON.stringify(o));
+    assert.deepEqual([o.back.http, o.back.code], [409, 'has_job'], JSON.stringify(o));
+    assert.match(o.back.error ?? '', /^Hold(a)? a déjà un rendez-vous \S+ \d{1,2} \S+, 8 h – 12 h\.$/, JSON.stringify(o));
+    assert.equal(o.reopened, 'cancelled', JSON.stringify(o));
+    assert.equal(o.live, 1, `two live appointments for one number: ${JSON.stringify(o)}`);
+  }
+});
+
+/* ERRATA 96: a job put in another customer's name (job_customer), measured the same way — the interleaving made certain
+   (its write held on the job's row while the app books the new customer's file or its twin), then the same instant ×10 */
+const changeTo = async (jobId, c, from) => {
+  const r = await proposeVia(`change le client du rendez-vous de ${from} pour ${c.first} Nom`, owner.jwt, 'propose_job_change', { job_id: jobId, customer_id: c.id });
+  assert.ok(r.cards[0], JSON.stringify(await toolAnswers()).slice(0, 700));
+  assert.deepEqual((r.cards[0].warnings ?? []).filter((w) => w.level === 'red'), [], 'nothing coming when the card is made');
+  return r.cards[0];
+};
+const ownerOf = async (id) => (await q(`select customer_id from public.jobs where id = $1`, [id]))[0].customer_id;
+
+test('ERRATA 96: a job put in another customer’s name, the interleaving made certain — the step’s check passes, job_customer waits on the job’s row (held by a test transaction), the app books the new customer (its twin file, or the same file) meanwhile, the row is let go → Muse never writes after the app’s booking: the app’s booking waits for Muse’s change (the number’s lock, taken before the row) and comes second (a person is never refused)', async () => {
+  const out = [];
+  const lockWaiters = async () => (await q(`select count(*)::int n from pg_stat_activity where wait_event_type = 'Lock' and state = 'active' and pid <> pg_backend_pid()`))[0].n;
+  for (const twin of [true, false]) {
+    const day = await dayPlus(12), day2 = await dayPlus(14);
+    const jeanne = await customer('Jeanne', 'Tenue');
+    const { a, b } = await twins(twin ? 'Tina' : 'Tino', 'Nom');
+    const j1 = await jobV(jeanne, day);
+    const card = await changeTo(j1, a, 'Jeanne Tenue');
+    const c2 = await db.connect();
+    let r, app, waited = false, appWaited = false, committed = false;
+    try {
+      await c2.query('begin');
+      await c2.query('select id from public.jobs where id = $1 for update', [j1]);
+      const pending = confirmOf(card.id, owner.jwt);
+      // job_customer waits on the row (the step's check, a read, has passed)
+      const t0 = Date.now();
+      while (Date.now() - t0 < 8000) { if (await lockWaiters() > 0) { waited = true; break; } await sleep(50); }
+      // the app books the new customer's number meanwhile (not awaited: it may wait too)
+      const appP = tryRpc(office.jwt, 'book_job', { p_op: randomUUID(), p_job: { customer_id: (twin ? b : a).id, day: day2, block: 'am', duration_min: 30, truck_id: truck }, p_items: [] });
+      const t1 = Date.now();
+      while (Date.now() - t1 < 1500) { if (await lockWaiters() > 1) { appWaited = true; break; } await sleep(50); }
+      await c2.query('commit'); committed = true;
+      [r, app] = await Promise.all([pending, appP]);
+    } finally { if (!committed) await c2.query('rollback').catch(() => {}); c2.release(); }
+    const jp = (await q(`select id from public.jobs where customer_id = any($1) and created_by = $2`, [[a.id, b.id], office.id]))[0]?.id;
+    const w = { muse: await writeOf(j1, MOVED), app: jp ? await writeOf(jp, MADE) : null };
+    const order = w.muse && w.app ? (BigInt(w.muse) < BigInt(w.app) ? 'muse, then the app' : 'the app, then MUSE') : w.muse ? 'muse only' : 'app only';
+    out.push({ twin, waited, appWaited, app: app.ok, r: brief(r), live: await numberJobs(a.digits), onA: (await ownerOf(j1)) === a.id, order });
+    await q(`update public.jobs set deleted_at = now() where customer_id in ($1, $2, $3)`, [a.id, b.id, jeanne.id]);
+  }
+  V('ERRATA 96 job_customer held', JSON.stringify(out));
+  for (const o of out) {
+    assert.equal(o.waited, true, `job_customer did not wait on the row: ${JSON.stringify(o)}`);
+    assert.equal(o.app, true, `the app's booking refused: ${JSON.stringify(o)}`);
+    // Muse took the new customer's locks before the row: the app's booking of that number waited for it, then came second
+    assert.equal(o.appWaited, true, `the app's booking did not wait for Muse's change: ${JSON.stringify(o)}`);
+    assert.equal(o.r.http, 200, JSON.stringify(o));
+    assert.equal(o.onA, true, JSON.stringify(o));
+    assert.equal(o.order, 'muse, then the app', `Muse made the SECOND appointment: ${JSON.stringify(o)}`);
+  }
+});
+
+test('ERRATA 96: a job put in another customer’s name at the SAME instant as the app booking that customer’s twin file (×6) or the same file (×4), the app 0–20 ms after → never a deadlock or an error; the app never refused; Muse never makes the second appointment (the order of the writes)', async () => {
+  const rounds = [];
+  const offs = [0, 2, 5, 10, 20];
+  for (let i = 0; i < 10; i++) {
+    const twin = i < 6;
+    const day = await dayPlus(10 + (i % 5)), day2 = await dayPlus(16 + (i % 5));
+    const jeanne = await customer('Jeanne', `Course${i}`);
+    const { a, b } = await twins(`Ulf${i}`, 'Nom');
+    const j1 = await jobV(jeanne, day);
+    const card = await changeTo(j1, a, `Jeanne Course${i}`);
+    const off = offs[i % 5];
+    const [r, app] = await Promise.all([confirmOf(card.id, owner.jwt), (async () => { await sleep(off); return tryRpc(office.jwt, 'book_job', { p_op: randomUUID(), p_job: { customer_id: (twin ? b : a).id, day: day2, block: 'am', duration_min: 30, truck_id: truck }, p_items: [] }); })()]);
+    const jp = (await q(`select id from public.jobs where customer_id = any($1) and created_by = $2`, [[a.id, b.id], office.id]))[0]?.id;
+    const w = { muse: await writeOf(j1, MOVED), app: jp ? await writeOf(jp, MADE) : null };
+    const order = w.muse && w.app ? (BigInt(w.muse) < BigInt(w.app) ? 'muse, then the app' : 'the app, then MUSE') : w.muse ? 'muse only' : 'app only';
+    rounds.push({ twin, off, r: `${r.http}${r.code ? ' ' + r.code : ''}`, app: app.ok ? 'ok' : JSON.stringify(app.d).slice(0, 80), live: await numberJobs(a.digits), order });
+    await q(`update public.jobs set deleted_at = now() where customer_id in ($1, $2, $3)`, [a.id, b.id, jeanne.id]);
+  }
+  V('ERRATA 96 job_customer same instant', JSON.stringify(rounds));
+  rounds.forEach((x, i) => {
+    assert.ok(x.r === '200' || x.r === '409 has_job', `round ${i}: ${JSON.stringify(x)}`);
+    assert.equal(x.app, 'ok', `round ${i}: ${JSON.stringify(x)}`);
+    assert.equal(x.order, x.r === '200' ? 'muse, then the app' : 'app only', `round ${i}: Muse made the SECOND appointment: ${JSON.stringify(x)}`);
+  });
+});
+}
