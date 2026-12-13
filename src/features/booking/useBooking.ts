@@ -108,7 +108,8 @@ export function useBooking(query: URLSearchParams) {
     fromMuse.current = true;
     void proposalArgs(a.museId).then((r) => {
       if (isRefusal(r) || (r.kind !== 'booking' && r.kind !== 'chat_booking')) { toast(t('museCards.bookFill.failed')); return; }
-      const fill = museFill(r.args, (id) => serviceRow(id), l);
+      // ERRATA 103: the moment as the card showed it (a block card in window mode: its window), else the one asked
+      const fill = museFill(r.moment ? { ...r.args, moment: r.moment } : r.args, (id) => serviceRow(id), l);
       act({ t: 'muse', fill, mint: uuid(), carId: uuid() });
       const m = fill.moment;
       const c = m ? barChoice({ ...a, ...m, copyId: null }, { windows: wm, len: winLen(), today: todayOf(), started: (day, b) => blockLoad(day, b).started }) : null;

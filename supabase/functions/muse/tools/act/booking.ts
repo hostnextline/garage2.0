@@ -430,7 +430,12 @@ export function bookingKind(kind: ProposalKind): KindDef<BookingArgs, any> {
     never_tainted: false,
     card: (p) => (isMoments(p.preview) ? momentsCard(p as Proposal<BookingArgs, MomentsPreview>) : bookingCard(p as Proposal<BookingArgs, BookingPreview>)),
     may: gateFor('propose_booking'),
-    pick, revise
+    pick, revise,
+    // ERRATA 103: « Modifier » opens the booking screen with the moment « Réserver » would book (the card's)
+    async screen(p) {
+      const m = p.args.moment;
+      return m ? { moment: bookedMoment(m, isMoments(p.preview) ? null : (p.preview as BookingPreview | null)?.moment, (await settings()).booking) } : null;
+    }
   };
 }
 export const BOOKING = defineKind(bookingKind('booking'));

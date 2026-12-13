@@ -91,6 +91,9 @@ export interface KindDef<A = Record<string, unknown>, P = unknown> {
   /** the follow-up card after « Fait » (§8.5): « Envoyer les heures aux clients de ce jour », « Envoyer au client pour
       approbation », « Continuer : N restants » */
   follow?(p: Proposal<A, P>, done: Done): { kind: ProposalKind; args: Record<string, unknown> } | null;
+  /** « Modifier » (§8.4): what the app's own screen needs beside the arguments — a booking's moment as « Réserver » books
+      it (ERRATA 103: in window mode a half-day is the window the card shows) */
+  screen?(p: Proposal<A, P>): Promise<Record<string, unknown> | null>;
 }
 /** what « Confirmer » did, step by step: the rows, the text's answer, the job to ask « Texter … ? » about */
 export interface Done {
@@ -788,7 +791,9 @@ async function proposal(b: Body, c: Caller): Promise<Response> {
       .eq('id', p.id).in('status', ['draft', 'proposed']);
     if (error) throw error;
   }
-  return json({ ok: true, kind: p.kind, args: p.args });
+  // ERRATA 103: the moment the card shows (a block card in window mode: its window), so the screen opens with it chosen
+  const more = (await kindOf(p.kind)?.screen?.(p)) ?? {};
+  return json({ ...more, ok: true, kind: p.kind, args: p.args });
 }
 
 /** `{action:'card', id}` (ERRATA 72 d, 78 b): the card of this person's proposal as it is NOW (a card still waiting on a

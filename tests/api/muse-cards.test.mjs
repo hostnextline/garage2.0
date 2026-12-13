@@ -1425,3 +1425,38 @@ test('ERRATA 101: no warning when only one appointment is joined — (a) file B 
   assert.ok(!wb.some((w) => w.includes('deux rendez-vous')), JSON.stringify(wb));
 });
 }
+
+/* ———————————— ERRATA 103 (round 17): « Modifier » of a block card opens the screen with its moment chosen ————————————
+   verify16 (Still open 4) and the eighth shoot: a card of « jeudi matin » ({day, block}) shows « Jeu. 17 déc. · 8 h –
+   12 h », but « Modifier » opened the booking screen with « Réserver · Choisis le moment » in window mode (the screen read
+   the block the model named; book_job takes no block key there); a card naming its hour carried it. `{action:'proposal'}`
+   now also answers the moment as « Réserver » books it (bookedMoment: in window mode a half-day is the window the card
+   shows); blocks mode: the block as asked. */
+test('ERRATA 103: « Modifier » (the proposal) of a block card answers its moment as « Réserver » books it — window mode: the window the card shows (block `day`, its start and end); blocks mode: the block', async () => {
+  const thu = await nextDow(4);
+  const cardFor = async (c, day, block) => {
+    await clearLog();
+    await queue({ tools: [{ name: 'propose_booking', arguments: { customer_id: c.id, services: [{ service_id: service, qty: 1 }], moment: { day, block } } }] }, { text: 'Voici la carte.' });
+    const a = await ask(`réserve ${c.first} ${day} ${block}`, owner.jwt);
+    assert.equal(a.cards?.length, 1, JSON.stringify(await toolAnswers()).slice(0, 600));
+    return a.cards[0];
+  };
+  const b0 = await custWithCar('Bob', 'Modblocs');
+  const c0 = await cardFor(b0, thu, 'am');
+  const p0 = await muse({ action: 'proposal', id: c0.id }, owner.jwt);
+  assert.equal(p0.ok, true, JSON.stringify(p0).slice(0, 300));
+  assert.deepEqual([p0.moment?.day, p0.moment?.block, p0.moment?.win_start ?? null], [thu, 'am', null], JSON.stringify(p0.moment));
+  assert.equal(p0.args.moment.block, 'am', 'the arguments as stored');
+  await rpc(owner.jwt, 'windows_switch', { p_op: randomUUID(), p_on: true });
+  try {
+    const c = await custWithCar('Mia', 'Modfen');
+    const card = await cardFor(c, thu, 'am');
+    assert.equal(card.moment.block, 'day', JSON.stringify(card.moment));
+    const p = await muse({ action: 'proposal', id: card.id }, owner.jwt);
+    assert.equal(p.ok, true, JSON.stringify(p).slice(0, 300));
+    assert.deepEqual([p.moment?.day, p.moment?.block, p.moment?.win_start, p.moment?.win_end, p.moment?.flex], [thu, 'day', card.moment.win_start, card.moment.win_end, false], JSON.stringify(p.moment));
+    assert.equal(p.args.moment.block, 'am', 'the stored arguments unchanged');
+  } finally {
+    await rpc(owner.jwt, 'windows_switch', { p_op: randomUUID(), p_on: false });
+  }
+});

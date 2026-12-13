@@ -290,7 +290,7 @@ export interface ConfirmDone {
 }
 /** `pick`, `revise`, `undo` (a NEW proposal, `undo_of`) */
 export interface CardAnswer { ok: true; card: Card }
-/** `{action:'proposal'}`, for « Modifier » (§8.4) */
-export interface ProposalArgs { ok: true; kind: ProposalKind; args: Record<string, unknown> }
+/** `{action:'proposal'}`, for « Modifier » (§8.4); a booking's `moment` as « Réserver » books it (ERRATA 103) */
+export interface ProposalArgs { ok: true; kind: ProposalKind; args: Record<string, unknown>; moment?: Record<string, unknown> | null }
 /** a button refused: `changed` brings the new card; `pending` = « Déjà en cours sur ton autre appareil » */
 export interface CardRefusal { ok: false; code: string; error: string; card?: Card; retry_after?: number; ref?: string }
