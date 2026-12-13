@@ -36,6 +36,14 @@
 .muse-card-actions.is-lead { display: flex; flex-direction: column; }
 .muse-card-actions-rest { display: flex; gap: var(--sp-2); }
 .muse-card-actions-rest > .btn { flex: 1 1 auto; min-width: 0; white-space: normal; text-align: center; line-height: 1.2; }
+/* ERRATA 99 (a): the owner's booking card whose moment is no longer offered — « Réserver quand même · Modifier · Annuler »
+   on one row where it fits (a phone of 390 px, the computer's panel), like « Réserver · Modifier · Annuler »: the long
+   label takes two lines inside its button (« Réserver / quand même ») rather than pushing « Annuler » to a row of its
+   own; a narrower phone wraps the row as before */
+@media (min-width: 360px) {
+  .muse-card-actions.is-fit > .btn:first-child { flex: 1 1 0; white-space: normal; text-wrap: balance; text-align: center; line-height: 1.2; padding: 0 var(--sp-4); }
+  .muse-card-actions.is-fit > .btn-ghost { flex: 0 0 auto; padding: 0 var(--sp-2); }
+}
 .muse-card-sms { gap: var(--sp-2); align-items: center; font-size: var(--t-sm); }
 .muse-card-sms.is-ok { color: var(--ok); font-weight: 560; }
 .muse-card-map { min-width: 0; }

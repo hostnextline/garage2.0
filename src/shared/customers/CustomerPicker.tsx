@@ -26,19 +26,24 @@ interface CustomerPickerProps {
   autoFocus?: boolean;
   /** what the search box says (default « Nom, téléphone, adresse… ») */
   placeholder?: string;
+  /** the car this screen is about (the booking's): the chosen customer's line names it, alone (ERRATA 99 b: « 2021 Kia
+      Soul et 1 … » while his Mazda was booked) */
+  car?: string | null;
 }
 
 const SHOWN = 8, RECENT = 5;
 
 export function CustomerPicker(p: CustomerPickerProps) {
-  if (p.value) return <Picked id={p.value} onChange={() => p.onPick(null)} />;
+  if (p.value) return <Picked id={p.value} car={p.car ?? null} onChange={() => p.onPick(null)} />;
   return <PickerSearch {...p} />;
 }
 
 /* ---------- the chosen customer ---------- */
-function Picked(p: { id: string; onChange: () => void }) {
+function Picked(p: { id: string; car: string | null; onChange: () => void }) {
   const c = customer(p.id);
   const f = factsOf(p.id);
+  // the car of this screen when it is one of the customer's: that one, named alone; else the first and « et N autres »
+  const chosen = p.car ? f.cars.find((v) => v.id === p.car) ?? null : null;
   if (!c) {
     return (
       <div class="customers-picked" data-testid="customer-picked">
@@ -54,7 +59,8 @@ function Picked(p: { id: string; onChange: () => void }) {
         <b class="ellipsis">{customerName(c)}</b>
         <span class="customers-line">
           {c.phone && <Bit icon={<Phone size={14} aria-hidden="true" />}>{c.phone}</Bit>}
-          {f.cars[0] && <Bit icon={<Car size={14} aria-hidden="true" />}>{carName(f.cars[0])}{f.cars.length > 1 ? ` ${t('customers.carMore', { n: f.cars.length - 1 })}` : ''}</Bit>}
+          {chosen ? <Bit icon={<Car size={14} aria-hidden="true" />}>{carName(chosen)}</Bit>
+            : f.cars[0] && <Bit icon={<Car size={14} aria-hidden="true" />}>{carName(f.cars[0])}{f.cars.length > 1 ? ` ${t('customers.carMore', { n: f.cars.length - 1 })}` : ''}</Bit>}
         </span>
         <Flags c={c} owed={f.owed} noSms />
       </span>

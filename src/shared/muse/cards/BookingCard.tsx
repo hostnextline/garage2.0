@@ -164,7 +164,8 @@ export function BookingCardView(p: { flow: CardFlow }) {
       {f.sms && <SmsLine shown={f.sms} kind="booking" />}
       {tell && <p class="small muted" style={{ margin: 0 }}>{f.tellWords}</p>}
       {live && (
-        <Actions>
+        // ERRATA 99 (a): « Réserver quand même · Modifier · Annuler » on one row where it fits, like the offered card
+        <Actions fit={!blocked && force}>
           {!blocked && (force
             ? <Button variant="primary" disabled={!!missing} onClick={() => book('force')} data-testid="muse-card-choice-force">{t(choiceKey(c.kind, { choice: 'force' }))}</Button>
             : !gone && <Button variant="primary" disabled={!!missing} onClick={() => book()} data-testid="muse-booking-book">{t('museCards.book')}</Button>)}

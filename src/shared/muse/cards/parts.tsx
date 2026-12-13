@@ -94,7 +94,7 @@ export function WarningList(p: { warnings: CardWarning[] }) {
 /** the card's buttons, on one line that wraps */
 /** the card's buttons in a row that wraps; `lead`: the first one (« Confirmer ») takes the whole row, the others share the
     row under it (ERRATA 75: the move card's « Annuler » hung alone on a second row) */
-export function Actions(p: { children: ComponentChildren; lead?: boolean }) {
+export function Actions(p: { children: ComponentChildren; lead?: boolean; fit?: boolean }) {
   if (p.lead) {
     const [first, ...rest] = toChildArray(p.children);
     return (
@@ -104,5 +104,5 @@ export function Actions(p: { children: ComponentChildren; lead?: boolean }) {
       </div>
     );
   }
-  return <div class="muse-card-actions row-wrap" data-testid="muse-card-actions">{p.children}</div>;
+  return <div class={`muse-card-actions row-wrap${p.fit ? ' is-fit' : ''}`} data-testid="muse-card-actions">{p.children}</div>;
 }

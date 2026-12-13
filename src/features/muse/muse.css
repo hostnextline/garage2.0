@@ -110,6 +110,14 @@ button.muse-log-row { cursor: pointer; }
 .muse-back { display: flex; align-items: center; gap: 6px; padding: 6px 4px 6px 14px; border-radius: var(--r-lg, 18px);
   border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line)); background: color-mix(in srgb, var(--accent) 10%, var(--solid)); color: var(--ink);
   font-size: 14px; }
+/* ERRATA 99 (c): a 320 px phone — beside « Revenir à Muse » and ✕ the words took three lines; they flow as one sentence
+   with the button at its end and ✕ at the top right: two lines at most */
+@media (max-width: 359px) {
+  .muse-back { display: block; position: relative; padding: 6px 44px 6px 14px; line-height: 1.4; }
+  .muse-back > .grow { display: inline; margin-right: 6px; }
+  .muse-back > .btn { display: inline-flex; vertical-align: middle; margin: 2px 0; }
+  .muse-back > .iconbtn { position: absolute; top: 2px; right: 2px; width: 40px; height: 40px; }
+}
 
 /* a computer under 1 280 px (errata 14): the panel over the page as a sheet; the scrim under it folds it in one tap and
    keeps the screen from being touched meanwhile; nothing of the page moves (no room is made: no muse-docked) */

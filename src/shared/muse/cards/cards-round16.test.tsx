@@ -134,3 +134,16 @@ describe('ERRATA 97: a booking card ended by « Modifier » is drawn ended where
     expect(isEnded('continued')).toBe(true);
   });
 });
+
+describe('ERRATA 99 (a): the owner\'s card whose moment is no longer offered keeps its three buttons on one row where it fits', () => {
+  it('« Réserver quand même · Modifier · Annuler »: the row says it may fit them (`is-fit`: the long label wraps inside its button); the offered card and the mechanic\'s two buttons as before', async () => {
+    await show(booking({ offered: false, offered_why: 'full', choices: [{ choice: 'force' }] } as never));
+    const row = q('muse-card-actions')!;
+    expect([...row.querySelectorAll('button')].map((b) => NB(b.textContent || ''))).toEqual(['Réserver quand même', 'Modifier', 'Annuler']);
+    expect(row.classList.contains('is-fit')).toBe(true);
+    await show(booking());
+    expect(q('muse-card-actions')!.classList.contains('is-fit')).toBe(false);
+    await show(booking({ offered: false, offered_why: 'full', choices: [] } as never));
+    expect(q('muse-card-actions')!.classList.contains('is-fit')).toBe(false);
+  });
+});

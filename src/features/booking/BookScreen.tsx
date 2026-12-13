@@ -49,7 +49,7 @@ function BookForm({ query }: ScreenProps) {
       need={b.need} kind={d.kind} openDay={b.openDay} reload={d.reload} />
   );
   const customer = <CustomerPanel key="customer" customerId={d.customerId} newCaller={b.needNew} searchKnown={d.searchKnown} caller={d.caller} tried={d.tried}
-    autoFocus={!d.customerId && !b.quote && !a.call} act={act} />;
+    autoFocus={!d.customerId && !b.quote && !a.call} act={act} car={d.car || null} />;
   const services = <ServicesPanel key="services" work={b.cur} sum={b.sum} lang={cust?.lang === 'en' ? 'en' : 'fr'} ui={l} bt={bt} act={act}
     forCar={b.needNew && d.callCars.length > 1 ? carName(d.car, d.callCars) : null} />;
   const notes = <NotesPanel key="notes" problem={b.cur.problem} notes={d.notes} hasLines={b.cur.items.length > 0} act={act} />;
@@ -98,7 +98,7 @@ function BookForm({ query }: ScreenProps) {
           </aside>
         )}
       </div>
-      {(!isWide || winWide) && <div class={`book-bar glass-strong glass-thin${wide.value ? ' is-wide' : ''}`}>{step}</div>}
+      {(!isWide || winWide) && <div class={`book-bar glass-read glass-thin${wide.value ? ' is-wide' : ''}`}>{step}</div>}
     </Page>
   );
 }
