@@ -1139,6 +1139,39 @@ sequence —, job_customer measured the same way, « ERRATA 97 »), DB `muse` (�
 with two real connections, and a reopen / change with nothing else coming), unit `cards-round16.test.tsx`,
 `ReplyStrip-round16.test.tsx`, `CustomerPicker-round16.test.tsx`, `bubbles.test.ts` (98).
 
+Round 17 (ERRATA 100–104, after verify16 and the eighth shoot `muse/pictures/final8/`; before / after pictures
+`muse/reports/fix17-proofs/compare.html`). (100) ONE order of the locks for every path that touches an appointment: the
+switch between blocks and windows (shared, as every planner), the appointment's block (and the blocks after it that its
+re-plan takes, morning → evening), the customer's file, his number, THEN the row. `book_job`, `web_book`, `move_job`
+(`lock_two`), `set_stop_order`, `day_order_core`, `set_job_duration`, `lock_windows_core`, `job_customer` and the guards
+(`muse_book_guard`, `muse_job_guard`; `muse_claim` takes the file then the number, in its own transaction) already went
+that way; `job_step`'s « Annuler », « Client absent » and « Remettre à l'agenda » took the row first and the block after,
+so a booking, a move or a change of customer of that block that re-plans the row and the step waited on each other until
+PostgreSQL stopped the step (500 `40P01`, verify16 V16-6 and V16-8). They now ask `job_locks(job, what)` before the row
+(a `do` patch of job_step's live text; the block read again under its lock: moved meanwhile → `changed`, the words of
+`set_job_duration` / `move_job`); `job_customer` asks it before its guard; `job_items_machine` takes the block before it
+writes the appointment's row (tire work on the car). « Remettre à l'agenda » keeps its file and number at the write
+(`muse_job_guard`): its row is a cancelled job's, in no plan, which nobody holding a file or a number waits on (V15-6
+holds that row while the app books the number). What cannot take the order: an UPDATE statement of a position (an
+appointment's address, a customer's) locks its row before its trigger re-plans — Muse's `fields` and `customer` steps
+are written again ONCE on 40P01 (`againOnDeadlock`, `tools/act/common.ts`, their basis read again); the app's sender
+already treats 40P01 as « réessaie ». (101) Muse's « customer » card that gives a file the number of another file, both
+with a coming appointment, says « Ce numéro aura alors deux rendez-vous : … et … » (amber, beside « Déjà au dossier »);
+a `job_change` of the car to the car of another coming appointment of that customer says « Cette auto aura alors deux
+rendez-vous : … et … » (`fileComing`, `jobComing`, `twoWords` in `actions.ts`); both still confirm. (102) every card
+carries `made_at`; a booking card that no longer waits (ended, or « Fait ») draws its map as the day was then
+(`CardMap asOf` → `PreviewAsk.asOf` → `deviceDay.dayOf(day, exclude, asOf)`: the appointments made after it are left
+out), never « 1 Marc · 2 Nouveau rendez-vous ». (103) `{action:'proposal'}` also answers the booking's `moment` as
+« Réserver » books it (`bookedMoment`: in window mode a half-day is the window the card shows; a kind's `screen` hook);
+the booking screen fills with it, so « Modifier » of a « jeudi matin » card opens with its window chosen. (104) (a) the
+« Les meilleurs moments » tiles glue « 12 h » to its number (`glueHours`, `src/lib/text.ts`); (b) the long button of the
+owner's not-offered card has 12 px of padding: one line on the computer's card, two balanced lines at 390; (c) the
+booking screen opened from Muse (`book-from-muse`) hides its subtitle under 360 px and lets the client card wrap
+(« Changer » under the name, no « … »). Tests: API `muse-cards` (verify16's V16-6, V16-8 and V16-7 as written plus their
+asserted outcome, « Déplacer » vs « Annuler », Muse's address vs a booking, the control of 101, « ERRATA 103 »), DB `muse`
+(« ERRATA 100 »), unit `deviceDay.test.ts`, `cards-round17.test.tsx`, `muse-round17.test.tsx`, `text.test.ts`,
+`pickers.test.tsx` (104 a).
+
 ## Server reference (read the migrations for the exact rules)
 
 RPCs (`callRpc` through `api.ts`): `book_job(p_job, p_items)` · `walk_in(p_job, p_items)` · `move_job(p_job, p_day, p_block, p_truck)` ·
