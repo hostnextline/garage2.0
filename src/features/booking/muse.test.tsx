@@ -125,3 +125,44 @@ describe('ERRATA 85: the booking screen opened by « Modifier » of a card block
     expect(q('book-coming')).toBeNull();
   });
 });
+
+describe('ERRATA 91: one number, two files — the booking screen of a card blocked by the OTHER file\'s appointment says it too (verify14 W14m C)', () => {
+  const NB = (x: string) => x.replace(/[\u00a0\u202f]/g, ' ').replace(/\u2060/g, '');
+  const SOON = addDays(today(), 3);
+  const fill = { ok: true, kind: 'chat_booking', args: { customer_id: 'c-1', vehicle_id: 'v-2', services: [{ service_id: 's-oil', qty: 1 }], moment: { day: DAY, block: 'pm' } } };
+  // a duplicate file of Julie: the same number typed another way
+  const dup = (o: Record<string, unknown> = {}) => upsertLocal('customers', [{ id: 'c-2', first_name: 'Julie', last_name: 'Tremblay', phone: '+1 (514) 555-0141', address: '1 rue A', lat: 45.5, lng: -73.6, ...o }]);
+  const jobOfDup = (o: Record<string, unknown> = {}) => upsertLocal('jobs', [{ id: 'j-8', number: 8, customer_id: 'c-2', vehicle_id: null, day: SOON, block: 'am', status: 'booked', truck_id: 'T1', duration_min: 45, ...o }], { force: true });
+  const dayFr = () => { const d = new Date(`${SOON}T12:00:00Z`); return `${['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'][d.getUTCDay()]} ${d.getUTCDate()} ${['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'][d.getUTCMonth()]}`; };
+  it('the other file\'s appointment (no car named): in amber, above « Réserver »', async () => {
+    dup(); jobOfDup();
+    muse.proposalArgs.mockResolvedValue(fill);
+    await draw(`muse=${ID}`);
+    expect(q('book-coming'), box.innerHTML.slice(0, 300)).not.toBeNull();
+    expect(q('book-coming')!.dataset.blocks).toBe('true');
+    expect(NB(q('book-coming')!.textContent!)).toBe(`Julie a déjà un rendez-vous ${dayFr()}, 8 h – 12 h.`);
+  });
+  it('the other file\'s own row of the same car (make, model, year) blocks; another model is said with its car', async () => {
+    dup();
+    upsertLocal('vehicles', [{ id: 'v-3', customer_id: 'c-2', year: 2012, make: 'toyota', model: 'Yaris ' }, { id: 'v-4', customer_id: 'c-2', year: 2018, make: 'Mazda', model: '3' }]);
+    jobOfDup({ vehicle_id: 'v-3' });
+    muse.proposalArgs.mockResolvedValue(fill);
+    await draw(`muse=${ID}`);
+    expect(q('book-coming')!.dataset.blocks).toBe('true');
+    act(() => render(null, box));
+    jobOfDup({ vehicle_id: 'v-4' });
+    await draw(`muse=${ID}`);
+    expect(q('book-coming')!.dataset.blocks).toBe('false');
+    expect(NB(q('book-coming')!.textContent!)).toBe(`Julie a déjà un rendez-vous ${dayFr()}, 8 h – 12 h (2018 Mazda 3).`);
+  });
+  it('a file with another number, or a deleted duplicate: no line', async () => {
+    dup({ phone: '514 555-0199' }); jobOfDup();
+    muse.proposalArgs.mockResolvedValue(fill);
+    await draw(`muse=${ID}`);
+    expect(q('book-coming')).toBeNull();
+    act(() => render(null, box));
+    dup({ deleted_at: '2026-12-01T00:00:00Z' });
+    await draw(`muse=${ID}`);
+    expect(q('book-coming')).toBeNull();
+  });
+});
