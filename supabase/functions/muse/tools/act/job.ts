@@ -10,7 +10,7 @@ import type { CardLine, CardPlace, CardWarning } from '../../cards.ts';
 import { appointmentWords, comingJob, defineKind, opOf, propose, type KindDef, type Proposal, type Step, type StepOutcome } from '../../actions.ts';
 import { minutesOf, serviceAsks, servicesOf, type ServiceLine } from '../book/moments.ts';
 import { itemsOf } from './booking.ts';
-import { actionCard, actor, amber, editsItems, gateFor, insertOnce, line, mine, money, office, ownCar, red, rpcStep, saidNames, saidOfJob, typedPrice, updateOnce, type Shown } from './common.ts';
+import { actionCard, actor, againOnDeadlock, amber, editsItems, gateFor, insertOnce, line, mine, money, office, ownCar, red, rpcStep, saidNames, saidOfJob, typedPrice, updateOnce, type Shown } from './common.ts';
 import { badArgs, refuse, isUuid, str, int, can, seesPrices, nameOf, carOf } from '../read/common.ts';
 
 type Row = Record<string, any>;
@@ -157,7 +157,9 @@ export const JOB_CHANGE = defineKind<JobChangeArgs, JobChangePreview>({
     const out: Step[] = [];
     const patch = fieldsPatch(a);
     if (Object.keys(patch).length) {
-      out.push({ name: 'fields', run: async () => {
+      // ERRATA 100: a new address re-plans the block after the appointment's row: written again once on a deadlock, its
+      // basis read again (a booking of that block may have re-planned it meanwhile)
+      out.push({ name: 'fields', run: () => againOnDeadlock(async () => {
         // the columns shown, with the basis read just now: a note typed by someone else meanwhile is never overwritten
         const j = await jobOf(x.me, a.job_id);
         const b = p.basis as Row;
@@ -166,7 +168,7 @@ export const JOB_CHANGE = defineKind<JobChangeArgs, JobChangePreview>({
         }
         const r = await updateOnce(x.db, 'jobs', a.job_id, patch, j.updated_at);
         return r.ok ? { ok: true, rows: { jobs: [r.row] } } : r;
-      } });
+      }) });
     }
     if (a.duration_min !== undefined) {
       out.push({ name: 'duration', run: async (op) => {

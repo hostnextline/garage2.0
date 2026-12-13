@@ -950,7 +950,7 @@ const UNDO_31 = `
     public.muse_health_backups(), public.muse_health_cron(), public.muse_health_recon(), public.muse_health_migrations(),
     public.muse_area_point(text, text), public.muse_in_area(double precision, double precision), public.muse_book_key(text, jsonb, jsonb),
     public.muse_book_seen(uuid), public.muse_book_check(uuid, uuid), public.muse_book_guard(uuid, uuid), public.muse_coming_job(uuid, uuid, uuid, boolean),
-    public.muse_number_lock(text), public.muse_job_guard(uuid, uuid, uuid);`;
+    public.muse_number_lock(text), public.muse_job_guard(uuid, uuid, uuid), public.job_locks(uuid, text);`;
 
 test('the try (ops/live/partie31/essai-partie31.sql) on this copy, Part 31 taken off first and the download replaced by the file: « ESSAI OK : muse », nothing kept; its refusals', () => tx(async (h) => {
   const OPS = new URL('../../ops/live/partie31/', import.meta.url);
@@ -1011,4 +1011,17 @@ test('the read-only questions before Part 31 (ops/live/partie31/avant.sql): one 
   const b = (await h.c.query(sql)).rows[0].avant;
   assert.equal(b.tables_muse.length, 6);
   assert.deepEqual([b.questions_hermes, b.cles_hermes], [null, []]);
+}));
+
+test('ERRATA 100: job_locks (the block before the row) is the server\'s own — the app and the public key are refused; job_step asks it before its row for « Annuler », « Client absent », « Remettre à l\'agenda »; job_customer before its guard', () => tx(async (h) => {
+  for (const role of ['anon', 'authenticated']) assert.equal(await h.val(`select has_function_privilege($1, 'public.job_locks(uuid, text)', 'execute')`, [role]), false, role);
+  const step = await h.val(`select pg_get_functiondef('public.job_step(uuid, uuid, text, jsonb)'::regprocedure)`);
+  const at = step.indexOf('perform public.job_locks(p_job, p_action)'), row = step.indexOf('select * into j from public.jobs where id = p_job and deleted_at is null for update');
+  assert.ok(at > 0 && row > at, 'job_locks before the row');
+  assert.equal(step.split('public.job_locks(').length, 2, 'once');
+  const cust = await h.val(`select pg_get_functiondef('public.job_customer(uuid, uuid, uuid, uuid)'::regprocedure)`);
+  assert.ok(cust.indexOf(`public.job_locks(p_job, 'customer')`) > 0 && cust.indexOf(`public.job_locks(p_job, 'customer')`) < cust.indexOf('public.muse_job_guard('));
+  const owner = await h.person('Hassan Jeha', ['owner']);
+  await h.as(owner);
+  assert.equal(code(await h.fails(() => h.q(`select public.job_locks($1, 'cancel')`, [uuid()]))), '42501');
 }));

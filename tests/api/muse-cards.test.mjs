@@ -1140,3 +1140,217 @@ test('ERRATA 97: « Modifier » (the booking screen asks the proposal) → the c
   assert.notEqual(tap.ok, true);
   assert.equal((await q(`select count(*)::int n from public.jobs where customer_id = $1 and deleted_at is null`, [c.id]))[0].n, 0);
 });
+
+/* ———————————— ERRATA 100 (round 17): verify16's V16-6 and V16-8, as verify16 wrote them ————————————
+   verify16 found a deadlock new with round 16: job_step (« Annuler », « Client absent », « Remettre à l'agenda ») took the
+   appointment's row, then its block; job_customer (round 16) takes the block, the file and the number, then the row — at
+   the same instant the person's « Annuler » failed (500, 40P01, V16-6). V16-8 is the same kind between a booking of that
+   block and « Annuler » (already there on 84787ed3). The two tests are copied below UNCHANGED, in a block of their own
+   (verify16's `V` says « V16 »), with the helpers of verify16's file they use; they only logged: the lines after
+   « ERRATA 100 asserted » are the outcome the errata ask (0 deadlocks), so each is red on 3bd92972. Then the other paths
+   that touch an appointment, measured the same way: a move into that block (« Déplacer », Muse's `moves`) and Muse's change
+   of the appointment's address (an UPDATE: its row first by nature, so the server writes it again once on 40P01). */
+{
+const V = (...a) => console.log('V16', ...a);
+const tryRpc = async (jwt, name, body) => {
+  const r = await fetch(`${API}/rest/v1/rpc/${name}`, { method: 'POST', headers: headers(jwt), body: JSON.stringify(body) });
+  const text = await r.text();
+  let d; try { d = JSON.parse(text); } catch { d = { raw: text }; }
+  return { ok: r.ok, http: r.status, d };
+};
+/** the app's own booking screen (book_job as a person, no Muse header): the first block of the day that is not full */
+const dayPlus = async (n) => (await q(`select (public.local_today() + $1::int)::text d`, [n]))[0].d;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const carOf = async (c, year, make, model) => (await q(`insert into public.vehicles (customer_id, year, make, model) values ($1, $2, $3, $4) returning id`, [c.id, year, make, model]))[0].id;
+/** a coming appointment of a file, with a car or none, a block */
+async function jobV(c, day, o = {}) {
+  const id = randomUUID();
+  await q(`insert into public.jobs (id, customer_id, vehicle_id, day, block, truck_id, status, duration_min, lat, lng, created_by) values ($1, $2, $3, $4, $5, $6, 'booked', 30, 45.53, -73.62, $7)`,
+    [id, c.id, o.vehicle ?? null, day, o.block ?? 'pm', truck, owner.id]);
+  await q(`insert into public.job_items (job_id, description, unit_cents, status, sort) values ($1, 'Vidange chat', 7999, 'planned', 0)`, [id]);
+  return id;
+}
+/** two files of one number: A (the older, with a 2014 Honda Civic), B (typed by the office) */
+async function twins(first, last) {
+  const a = await customer(first, last);
+  const aCar = await carOf(a, 2014, 'Honda', 'Civic');
+  const b = await customer(first, last, { phone: a.phone, by: office.id });
+  return { a, aCar, b };
+}
+const statusOf = async (id) => (await q(`select status from public.jobs where id = $1`, [id]))[0].status;
+const ownerOf = async (id) => (await q(`select customer_id from public.jobs where id = $1`, [id]))[0].customer_id;
+const digitsDb = async (c) => (await q(`select phone_digits from public.customers where id = $1`, [c.id]))[0].phone_digits;
+const lockWaiters = async () => (await q(`select count(*)::int n from pg_stat_activity where wait_event_type = 'Lock' and state = 'active' and pid <> pg_backend_pid()`))[0].n;
+const waitFor = async (pred, ms = 8000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await pred()) return true; await sleep(50); } return false; };
+const short2 = (x) => `${x.http}${x.code ? ' ' + x.code : ''}`;
+const changeCard = async (jobId, c, from) => {
+  const r = await proposeVia(`change le client du rendez-vous de ${from} pour ${c.first} Nom`, owner.jwt, 'propose_job_change', { job_id: jobId, customer_id: c.id });
+  assert.ok(r.cards[0], JSON.stringify(await toolAnswers()).slice(0, 700));
+  return r.cards[0];
+};
+const timed = async (p) => { const t0 = Date.now(); const r = await p; return { ...r, ms: Date.now() - t0 }; };
+
+test('V16-6 (new lock order) a job put in another customer’s name vs a person CANCELLING that same job: (a) the interleaving made certain (job_customer holds the block and the file, waits on the number — held by a test transaction —, the cancel takes the row then wants the block) ×2 Muse / ×2 the app’s own change; (b) the same instant ×10 → what each side gets', async () => {
+  const out = { held: [], same: [] };
+  for (const who of ['muse', 'muse', 'app', 'app']) {
+    const day = await dayPlus(9);
+    const jeanne = await customer('Jeanne', `Dl${out.held.length}`);
+    const { a } = await twins(`Ned${out.held.length}`, 'Nom');
+    const j1 = await jobV(jeanne, day);
+    const card = who === 'muse' ? await changeCard(j1, a, `Jeanne Dl${out.held.length}`) : null;
+    const digits = await digitsDb(a);
+    const c2 = await db.connect();
+    let r, cancel, committed = false, waited1 = false, waited2 = false;
+    try {
+      await c2.query('begin');
+      await c2.query(`select pg_advisory_xact_lock(hashtextextended('muse:book:n:' || $1, 0))`, [digits]);
+      const pChange = timed(who === 'muse' ? confirmOf(card.id, owner.jwt) : tryRpc(owner.jwt, 'job_customer', { p_op: randomUUID(), p_job: j1, p_customer: a.id, p_vehicle: null }));
+      waited1 = await waitFor(async () => (await lockWaiters()) > 0);
+      const pCancel = timed(tryRpc(office.jwt, 'job_step', { p_op: randomUUID(), p_job: j1, p_action: 'cancel', p_data: { reason: 'test' } }));
+      waited2 = await waitFor(async () => (await lockWaiters()) > 1, 3000);
+      await c2.query('commit'); committed = true;
+      [r, cancel] = await Promise.all([pChange, pCancel]);
+    } finally { if (!committed) await c2.query('rollback').catch(() => {}); c2.release(); }
+    out.held.push({ who, waited1, waited2, change: who === 'muse' ? { ...brief(r), ms: r.ms } : { ok: r.ok, http: r.http, d: r.ok ? null : JSON.stringify(r.d).slice(0, 160), ms: r.ms },
+      cancel: { ok: cancel.ok, http: cancel.http, d: cancel.ok ? null : JSON.stringify(cancel.d).slice(0, 160), ms: cancel.ms }, status: await statusOf(j1), owner: (await ownerOf(j1)) === a.id ? 'A' : 'Jeanne' });
+    await q(`update public.jobs set deleted_at = now() where customer_id in ($1, $2)`, [a.id, jeanne.id]);
+  }
+  V('V16-6 held', JSON.stringify(out.held));
+  const offs = [0, 1, 2, 3, 5];
+  for (let i = 0; i < 10; i++) {
+    const day = await dayPlus(8 + (i % 5));
+    const jeanne = await customer('Jeanne', `Sm${i}`);
+    const { a } = await twins(`Oda${i}`, 'Nom');
+    const j1 = await jobV(jeanne, day);
+    const card = await changeCard(j1, a, `Jeanne Sm${i}`);
+    const [r, cancel] = await Promise.all([timed(confirmOf(card.id, owner.jwt)), (async () => { await sleep(offs[i % 5]); return timed(tryRpc(office.jwt, 'job_step', { p_op: randomUUID(), p_job: j1, p_action: 'cancel', p_data: {} })); })()]);
+    out.same.push({ i, change: `${short2(r)} ${r.ms}ms${r.http >= 500 ? ' ' + JSON.stringify(r).slice(0, 120) : ''}`, cancel: `${cancel.ok ? 'ok' : cancel.http + ' ' + JSON.stringify(cancel.d).slice(0, 120)} ${cancel.ms}ms`, status: await statusOf(j1) });
+    await q(`update public.jobs set deleted_at = now() where customer_id in ($1, $2)`, [a.id, jeanne.id]);
+  }
+  V('V16-6 same instant', JSON.stringify(out.same));
+  // ERRATA 100 asserted: ONE order of the locks for every path that touches an appointment (the block, the file, the
+  // number, then the row): the person's « Annuler » waits for the change of customer, then cancels — never a deadlock,
+  // never an error (the interleaving made certain: both waited)
+  for (const h of out.held) {
+    assert.equal(h.waited1, true, `the change did not wait on the number: ${JSON.stringify(h)}`);
+    assert.equal(h.waited2, true, `the cancel did not wait: ${JSON.stringify(h)}`);
+    assert.equal(h.cancel.ok, true, `« Annuler » failed: ${JSON.stringify(h)}`);
+    assert.ok(h.change.http === 200 || h.change.ok === true, `the change failed: ${JSON.stringify(h)}`);
+    assert.equal(h.status, 'cancelled', JSON.stringify(h));
+    assert.equal(h.owner, 'A', JSON.stringify(h));
+  }
+  // the same instant: the change first then the cancel, or the cancel first and the change refused (`started`)
+  for (const x of out.same) {
+    assert.match(x.change, /^(200|409 started) /, `round ${x.i}: ${JSON.stringify(x)}`);
+    assert.match(x.cancel, /^ok /, `round ${x.i}: « Annuler » failed: ${JSON.stringify(x)}`);
+    assert.equal(x.status, 'cancelled', `round ${x.i}: ${JSON.stringify(x)}`);
+  }
+});
+
+test('V16-8 (control, the code before round 16 too) a person’s booking in the SAME block as appointment J vs a person CANCELLING J (job_step: the row, then the block): the interleaving made certain (book_job holds the block, waits on the booked customer’s number — held by a test transaction —, the cancel takes J’s row then wants the block) → a deadlock already there?', async () => {
+  const out = [];
+  for (let k = 0; k < 2; k++) {
+    const day = await dayPlus(9);
+    const jeanne = await customer('Jeanne', `Ctl${k}`);
+    const xc = await customer(`Xav${k}`, 'Nom');
+    const j1 = await jobV(jeanne, day);
+    const digits = await digitsDb(xc);
+    const c2 = await db.connect();
+    let book, cancel, committed = false, waited1 = false, waited2 = false;
+    try {
+      await c2.query('begin');
+      await c2.query(`select pg_advisory_xact_lock(hashtextextended('muse:book:n:' || $1, 0))`, [digits]);
+      const pBook = timed(tryRpc(office.jwt, 'book_job', { p_op: randomUUID(), p_job: { customer_id: xc.id, day, block: 'pm', duration_min: 30, truck_id: truck }, p_items: [] }));
+      waited1 = await waitFor(async () => (await lockWaiters()) > 0);
+      const pCancel = timed(tryRpc(owner.jwt, 'job_step', { p_op: randomUUID(), p_job: j1, p_action: 'cancel', p_data: { reason: 'test' } }));
+      waited2 = await waitFor(async () => (await lockWaiters()) > 1, 3000);
+      await c2.query('commit'); committed = true;
+      [book, cancel] = await Promise.all([pBook, pCancel]);
+    } finally { if (!committed) await c2.query('rollback').catch(() => {}); c2.release(); }
+    out.push({ waited1, waited2, book: { ok: book.ok, http: book.http, d: book.ok ? null : JSON.stringify(book.d).slice(0, 140), ms: book.ms }, cancel: { ok: cancel.ok, http: cancel.http, d: cancel.ok ? null : JSON.stringify(cancel.d).slice(0, 140), ms: cancel.ms }, status: await statusOf(j1) });
+    await q(`update public.jobs set deleted_at = now() where customer_id in ($1, $2)`, [xc.id, jeanne.id]);
+  }
+  V('V16-8', JSON.stringify(out));
+  // ERRATA 100 asserted: « Annuler » takes the block before the row (book_job's order): it waits for the booking, then
+  // cancels — no deadlock, both done
+  for (const x of out) {
+    assert.equal(x.waited1, true, JSON.stringify(x));
+    assert.equal(x.waited2, true, JSON.stringify(x));
+    assert.equal(x.book.ok, true, `the booking failed: ${JSON.stringify(x)}`);
+    assert.equal(x.cancel.ok, true, `« Annuler » failed: ${JSON.stringify(x)}`);
+    assert.equal(x.status, 'cancelled', JSON.stringify(x));
+  }
+});
+
+test('ERRATA 100: « Déplacer » (move_job, Muse’s `moves`) of appointment M into the block of appointment J vs a person CANCELLING J — the interleaving made certain (move_job holds the two blocks and waits on M’s row, held by a test transaction; the cancel comes meanwhile) ×2 → no deadlock: the move, then the cancel', async () => {
+  const out = [];
+  for (let k = 0; k < 2; k++) {
+    const day = await dayPlus(9);
+    const jeanne = await customer('Jeanne', `Mv${k}`);
+    const mo = await customer(`Moe${k}`, 'Nom');
+    const j1 = await jobV(jeanne, day);
+    const m1 = await jobV(mo, day, { block: 'am' });
+    const c2 = await db.connect();
+    let move, cancel, committed = false, waited1 = false, waited2 = false;
+    try {
+      await c2.query('begin');
+      await c2.query('select id from public.jobs where id = $1 for update', [m1]);
+      const pMove = timed(tryRpc(office.jwt, 'move_job', { p_op: randomUUID(), p_job: m1, p_day: day, p_block: 'pm', p_truck: truck }));
+      waited1 = await waitFor(async () => (await lockWaiters()) > 0);
+      const pCancel = timed(tryRpc(owner.jwt, 'job_step', { p_op: randomUUID(), p_job: j1, p_action: 'cancel', p_data: { reason: 'test' } }));
+      waited2 = await waitFor(async () => (await lockWaiters()) > 1, 3000);
+      await c2.query('commit'); committed = true;
+      [move, cancel] = await Promise.all([pMove, pCancel]);
+    } finally { if (!committed) await c2.query('rollback').catch(() => {}); c2.release(); }
+    out.push({ waited1, waited2, move: { ok: move.ok, http: move.http, d: move.ok ? null : JSON.stringify(move.d).slice(0, 140), ms: move.ms },
+      cancel: { ok: cancel.ok, http: cancel.http, d: cancel.ok ? null : JSON.stringify(cancel.d).slice(0, 140), ms: cancel.ms },
+      status: await statusOf(j1), mBlock: (await q(`select block from public.jobs where id = $1`, [m1]))[0].block });
+    await q(`update public.jobs set deleted_at = now() where customer_id in ($1, $2)`, [mo.id, jeanne.id]);
+  }
+  V('ERRATA 100 move vs cancel', JSON.stringify(out));
+  for (const x of out) {
+    assert.equal(x.waited1 && x.waited2, true, JSON.stringify(x));
+    assert.equal(x.move.ok, true, `the move failed: ${JSON.stringify(x)}`);
+    assert.equal(x.cancel.ok, true, `« Annuler » failed: ${JSON.stringify(x)}`);
+    assert.deepEqual([x.status, x.mBlock], ['cancelled', 'pm'], JSON.stringify(x));
+  }
+});
+
+test('ERRATA 100: Muse’s change of an appointment’s ADDRESS (an UPDATE of its row: the row first by nature, then the re-plan of its block) vs a person’s booking of that block — the interleaving made certain (book_job holds the block and waits on its customer’s number, held by a test transaction; Muse’s write holds the row and waits on the block; the number let go: the booking’s re-plan wants that row) ×2 → PostgreSQL stops Muse’s write; the server writes it again once: « Confirmer » 200, the booking done, the new address kept', async () => {
+  const out = [];
+  for (let k = 0; k < 2; k++) {
+    const day = await dayPlus(9);
+    const jeanne = await customer('Jeanne', `Ad${k}`);
+    const xc = await customer(`Axe${k}`, 'Nom');
+    const j1 = await jobV(jeanne, day);
+    const r0 = await proposeVia(`change le lieu du rendez-vous de Jeanne Ad${k}`, owner.jwt, 'propose_job_change', { job_id: j1, place: true });
+    const card = r0.cards[0];
+    assert.ok(card?.place?.required, JSON.stringify(await toolAnswers()).slice(0, 500));
+    const place = { address: `${1401 + k} rue Saint-Denis`, unit: null, postal_code: 'H2X 3J4', city: 'Montréal', lat: 45.5155, lng: -73.565 };
+    assert.equal((await muse({ action: 'revise', id: card.id, patch: { place } }, owner.jwt)).http, 200);
+    const digits = await digitsDb(xc);
+    const c2 = await db.connect();
+    let book, r, committed = false, waited1 = false, waited2 = false;
+    try {
+      await c2.query('begin');
+      await c2.query(`select pg_advisory_xact_lock(hashtextextended('muse:book:n:' || $1, 0))`, [digits]);
+      const pBook = timed(tryRpc(office.jwt, 'book_job', { p_op: randomUUID(), p_job: { customer_id: xc.id, day, block: 'pm', duration_min: 30, truck_id: truck }, p_items: [] }));
+      waited1 = await waitFor(async () => (await lockWaiters()) > 0);
+      const pMuse = timed(confirmOf(card.id, owner.jwt));
+      waited2 = await waitFor(async () => (await lockWaiters()) > 1, 3000);
+      await c2.query('commit'); committed = true;
+      [book, r] = await Promise.all([pBook, pMuse]);
+    } finally { if (!committed) await c2.query('rollback').catch(() => {}); c2.release(); }
+    out.push({ waited1, waited2, book: { ok: book.ok, http: book.http, d: book.ok ? null : JSON.stringify(book.d).slice(0, 140), ms: book.ms },
+      muse: { ...brief(r), ms: r.ms }, address: (await q(`select address from public.jobs where id = $1`, [j1]))[0].address, status: await statusOf(j1) });
+    await q(`update public.jobs set deleted_at = now() where customer_id in ($1, $2)`, [xc.id, jeanne.id]);
+  }
+  V('ERRATA 100 address vs booking', JSON.stringify(out));
+  out.forEach((x, k) => {
+    assert.equal(x.waited1 && x.waited2, true, JSON.stringify(x));
+    assert.equal(x.book.ok, true, `the person's booking failed: ${JSON.stringify(x)}`);
+    assert.equal(x.muse.http, 200, `Muse's change failed: ${JSON.stringify(x)}`);
+    assert.deepEqual([x.address, x.status], [`${1401 + k} rue Saint-Denis`, 'booked'], JSON.stringify(x));
+  });
+});
+}

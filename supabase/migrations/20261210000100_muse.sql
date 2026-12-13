@@ -468,7 +468,8 @@ end $$;
 -- own change takes the same locks and is never refused: one at a time with a Muse booking of that customer, which then sees
 -- it. The server's own writes take none. job_customer asks it BEFORE it takes the appointment's row (a booking of that
 -- number that re-plans the rest of the day may be waiting on that row: never the other way round); jobs_via asks it at the
--- write (job_step's reopen already holds the row and the block; the locks are taken again at no cost).
+-- write (job_step's reopen already holds the block, taken before the row since ERRATA 100, job_locks below, and the row: a
+-- cancelled job's, which nobody holding a file or a number waits on).
 create or replace function public.muse_job_guard(p_job uuid, p_customer uuid, p_vehicle uuid) returns void
 language plpgsql volatile security definer set search_path = public as $$
 declare v_day date; v_block text; v_ref uuid; a record; v_car uuid;
@@ -498,6 +499,9 @@ declare v_done jsonb := public.op_done(p_op); j record; c record; v_car uuid := 
 begin
   if v_done is not null then return v_done; end if;
   if not public.is_staff() then perform public.fail('not_allowed', 'Connecte-toi avec ton compte de l’équipe.'); end if;
+  -- ERRATA 100: the switch's lock and the appointment's block first (job_locks: a move meanwhile → `changed`), as every
+  -- path that touches an appointment
+  perform public.job_locks(p_job, 'customer');
   -- ERRATA 96: one at a time with every booking of the new customer (his file, his number), BEFORE the appointment's row
   perform public.muse_job_guard(p_job, p_customer, p_vehicle);
   select * into j from public.jobs where id = p_job and deleted_at is null for update;
@@ -535,6 +539,86 @@ begin
     'jobs', (select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) from public.jobs x where x.id = j.id),
     'invoices', (select coalesce(jsonb_agg(to_jsonb(x)), '[]'::jsonb) from public.invoices x where x.job_id = j.id))));
 end $$;
+
+-- ERRATA 100 (round 17): ONE order of the locks for every path that touches an appointment — the switch between blocks and
+-- windows (shared, as every planner takes it first), the appointment's block (and the blocks after it that its re-plan
+-- takes, morning → evening), the customer's file, his number, THEN the appointment's row. book_job, web_book, move_job
+-- (lock_two), set_stop_order, day_order_core, set_job_duration, lock_windows_core and job_customer (ERRATA 96) already went
+-- that way; job_step's « Annuler », « Client absent » and « Remettre à l'agenda » took the row first and the block after
+-- (replan_block_safe, lock_block), while a booking, a move or a change of customer of that block holds the block and
+-- re-plans that row: each waited on the other until PostgreSQL stopped one (verify16 V16-6, V16-8: « Annuler » 500 40P01).
+-- They now ask job_locks before the row: the switch, the block(s). The block is the one the appointment has once its lock
+-- is held (every move takes it first); moved meanwhile → `changed`, the words of set_job_duration and move_job. The one
+-- place where a file and a number come after a row: « Remettre à l'agenda » (its row is a cancelled job's, which no plan
+-- and no booking ever waits on; below).
+-- What cannot take this order: an UPDATE statement of an appointment's position (the app's « Modifier » of its address, a
+-- position found, Muse's address card) locks its row before its trigger re-plans the block — the Muse server writes such an
+-- UPDATE again once on 40P01 (tools/act/common.ts `againOnDeadlock`), the app's sender already retries 40P01.
+create or replace function public.job_locks(p_job uuid, p_what text) returns void
+language plpgsql volatile security definer set search_path = public as $$
+declare v_day date; v_block text; d2 date; b2 text; x record;
+begin
+  perform pg_advisory_xact_lock_shared(hashtext('windows_switch'));
+  select j.day, j.block into v_day, v_block from public.jobs j where j.id = p_job and j.deleted_at is null;
+  if not found or v_day is null or v_block is null then return; end if;   -- the step says it is gone
+  perform public.lock_block(v_day, v_block);
+  -- « Annuler », « Client absent »: the blocks after it are planned again from where the truck now ends (job_step)
+  if p_what in ('cancel', 'no_show') then
+    for x in select b.key from public.blocks() b where b.pos > public.block_pos(v_block) order by b.pos loop
+      if public.block_open(v_day, x.key) then perform public.lock_block(v_day, x.key); end if;
+    end loop;
+  end if;
+  -- « Remettre à l'agenda »: its file and its number stay at the write (muse_job_guard, round 16): the job is cancelled,
+  -- in no plan, so nobody holding a file or a number ever waits on its row (V15-6: a booking of that number made while the
+  -- reopen waits on the row is never held up by it, and the reopen is then refused `has_job`)
+  select j.day, j.block into d2, b2 from public.jobs j where j.id = p_job;
+  if (d2, b2) is distinct from (v_day, v_block) then
+    perform public.fail('changed', 'Ce rendez-vous vient d’être déplacé par quelqu’un d’autre. Rouvre-le et recommence.');
+  end if;
+end $$;
+revoke all on function public.job_locks(uuid, text) from public, anon, authenticated;
+
+-- job_step (its live text, Part 26's): the steps that plan the day again take job_locks before the appointment's row
+do $$
+declare d text; n text;
+begin
+  d := pg_get_functiondef('public.job_step(uuid, uuid, text, jsonb)'::regprocedure);
+  if position('public.job_locks(' in d) > 0 then return; end if;   -- already so (the file run again on a test copy)
+  n := replace(d, '  select * into j from public.jobs where id = p_job and deleted_at is null for update;',
+    '  -- ERRATA 100: « Annuler », « Client absent », « Remettre à l''agenda »: the switch and the block(s) THEN the row
+  -- (job_locks), as book_job, move_job and job_customer — never the row first
+  if p_action in (''cancel'', ''no_show'', ''reopen'') then perform public.job_locks(p_job, p_action); end if;
+  select * into j from public.jobs where id = p_job and deleted_at is null for update;');
+  if n = d then raise exception 'job_step: the line to change was not found'; end if;
+  execute n;
+end $$;
+
+-- job_items_machine (Part 24 terdecies, its live text): work for the tire machine on an appointment booked on the car plans
+-- its block again — the block's lock is taken BEFORE the appointment's row is written (ERRATA 100), not after
+create or replace function public.job_items_machine() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare v_job uuid := coalesce(new.job_id, old.job_id); v_need boolean; j record;
+begin
+  select exists (select 1 from public.job_items i left join public.services s on s.id = i.service_id
+    where i.job_id = v_job and i.deleted_at is null and i.status not in ('declined', 'removed')
+      and (public.words_need_machine(i.description) or coalesce(s.needs_machine, false))) into v_need;
+  select * into j from public.jobs where id = v_job;
+  if found and j.needs_machine is distinct from v_need then
+    if v_need and j.status = 'booked' and j.deleted_at is null and public.block_open(j.day, j.block)
+       and exists (select 1 from public.trucks tr where tr.id = j.truck_id and not tr.tire_machine) then
+      perform public.lock_block(j.day, j.block);
+    end if;
+    update public.jobs set needs_machine = v_need where id = v_job;
+    -- booked on the car and now it needs the machine: the block is planned again (a started block is left alone)
+    if v_need and j.status = 'booked' and j.deleted_at is null
+       and exists (select 1 from public.trucks tr where tr.id = j.truck_id and not tr.tire_machine) then
+      update public.jobs set truck_pinned = false where id = v_job;
+      perform public.replan_block(j.day, j.block);
+    end if;
+  end if;
+  return null;
+end $$;
+revoke all on function public.job_items_machine() from public, anon, authenticated;
 
 -- One at a time (§13): the lease of a key for p_sec seconds (1 s to 1 day). Taken when nobody holds it, when its time is
 -- over (« until » reached: muse_free sets it to now), or by the same holder again (renewed). True = taken.
