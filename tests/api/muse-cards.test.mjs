@@ -869,8 +869,11 @@ test('ERRATA 86: « Plages d’arrivée » on — « jeudi après-midi » (block
    window starts in the block's hours, at least half of it lies in them, and the planner's arrival in it is before the
    block's end; none → the morning is not offered (its own hours shown, why `full`). */
 test('ERRATA 93: « Plages d’arrivée » on — « vendredi matin » with the vehicles working from 12 h → not offered (8 h – 12 h shown, `full`), never « 11 h – 15 h »; from 10 h → a morning window, offered; the owner may force, the mechanic gets no force', async () => {
+  // a Friday of the week after (this file's other tests book the days of the coming week: a morning they filled is
+  // rightly not offered)
   const thu = await nextDow(4);
-  const fri = (await q(`select ($1::date + 1)::text d`, [thu]))[0].d;
+  const fri = (await q(`select ($1::date + 8)::text d`, [thu]))[0].d;
+  assert.equal((await q(`select count(*)::int n from public.jobs where day = $1 and deleted_at is null and status <> 'cancelled'`, [fri]))[0].n, 0, 'an empty Friday');
   const trucks = (await q(`select id from public.trucks where active and deleted_at is null`)).map((r) => r.id);
   const cardFor = async (c, jwt) => {
     await clearLog();
