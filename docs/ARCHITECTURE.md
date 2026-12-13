@@ -1172,6 +1172,35 @@ asserted outcome, « Déplacer » vs « Annuler », Muse's address vs a booking,
 (« ERRATA 100 »), unit `deviceDay.test.ts`, `cards-round17.test.tsx`, `muse-round17.test.tsx`, `text.test.ts`,
 `pickers.test.tsx` (104 a).
 
+Round 18 (ERRATA 105–106, after verify17; no pictures: nothing on screen changes). (105) A deadlock never reaches a
+person nor Muse. Round 17's one order of the locks cannot cover the writes that lock an appointment's row BEFORE their
+trigger asks its block — an UPDATE of a position (the app's « Modifier » of an address, Muse's address card, a
+customer's new address: `jobs_replan_on_position`, `customers_replan_on_position`) and a work line for the tire machine
+(its foreign key holds the job's row, then `job_items_machine` asks the block) — so PostgreSQL may still stop one side of
+a cycle (40P01). Three layers make that harmless (Part 31's migration, after round 17's locks): (1) the person's job
+writes and the online booking — `book_job`, `job_step`, `move_job` (both versions), `job_customer`, `set_job_duration`,
+`set_stop_order`, `day_order_save`, `lock_windows`, `web_book` — run their own text as a block inside a retry: stopped
+(40P01, or 40001), the try is undone (its writes, its locks, its op claim) and run again, at most twice, after 20–100 ms;
+the third time the error as before; (2) the three row-first triggers carry `garage.patient = on` and `lock_block` then
+asks the block patiently: `pg_try_advisory_xact_lock` every 5 ms (never in line), and once someone waits on their transaction
+(`pg_locks`) the usual wait 30 ms later — PostgreSQL looks for a deadlock once per wait, 1 s after it starts, and stops
+the one that looks, so the other side (a write of 1, which retries by itself) is the one stopped and the PATCH, which the
+server cannot try again, goes through; still taken after 5 s with nobody waiting: the usual wait; stopped all the same: asked again at
+once (`garage.patient = now`), twice at most; (3) the callers send a stopped write again, twice at most: Muse's
+`runSteps` for EVERY step (`muse/again.ts` `againWhenStopped`, 50–200 ms; round 17's `againOnDeadlock` of two steps is
+gone) and the app's `ask` (`src/data/client.ts`: every request — the outbox's writes and the direct calls —, 100–300 ms),
+then the usual « réessaie ». A write stopped and done again happens once: the retries are inside one transaction (a
+sub-block undone first) or carry their op (`op_begin`), their row id (an insert « add if not there yet ») or their basis
+(`updated_at`). `walk_in` takes no block (a new row, then the file and the number, in the one order): not wrapped.
+Previews (`move_preview`, `day_order_preview`), the owner's switches and the server's own re-plans (crons) are not
+wrapped either: not a person's job write; the app's `ask` covers what the app sends. (106) `ops/live/PARTIE31.md` says
+that the migration, Muse off, also changes the locks of `job_step`, `job_customer` and `job_items_machine` and retries the
+writes above (a fix), with a read-only live check (2 c). Tests: API `muse-cards` (verify17's V17-4, V17-5, V17-6, V17-8
+as written plus their asserted outcome), browser `muse` step 20 (« Annuler » in the app vs another person's address of
+the same appointment at the same instant ×10: no error shown, no answer 500), DB `muse` (« ERRATA 105 »: the thirteen
+functions, their rights, `lock_block`, applied again the same; « ERRATA 106 »: the runbook's check on this copy), unit
+`client.test.ts`, `again-round18.test.ts`, ops `fichiers` (PARTIE31.md).
+
 ## Server reference (read the migrations for the exact rules)
 
 RPCs (`callRpc` through `api.ts`): `book_job(p_job, p_items)` · `walk_in(p_job, p_items)` · `move_job(p_job, p_day, p_block, p_truck)` ·
