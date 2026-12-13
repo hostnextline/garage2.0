@@ -78,8 +78,9 @@ describe('the picker with « Plages d’arrivée »: the best moments', () => {
     draw();
     await wait();
     expect(q('block-picker')?.dataset.mode).toBe('windows');
-    expect(q('win-sugg-0')?.textContent).toContain('Demain, entre 14 h et 18 h');
-    expect(q('win-sugg-1')?.textContent).toContain('entre 8 h et 12 h');   // from its estimated arrival (9 h 20)
+    // ERRATA 104 (a): the tile's hours glued to their « h » (no-break spaces)
+    expect(q('win-sugg-0')?.textContent).toContain('Demain, entre 14\u00a0h et 18\u00a0h');
+    expect(q('win-sugg-1')?.textContent).toContain('entre 8\u00a0h et 12\u00a0h');   // from its estimated arrival (9 h 20)
     expect(box.textContent).not.toMatch(/matin|après-midi|soir|bloc/i);
     expect(all('bp-cell-')).toHaveLength(0);                                // no block calendar
   });

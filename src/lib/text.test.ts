@@ -186,3 +186,13 @@ describe('smsHref: a text ready in the phone\'s own Messages app', () => {
     expect(smsHref('', '')).toBe('sms:?&body=');
   });
 });
+
+describe('glueHours (ERRATA 104 a)', () => {
+  it('a number and its « h », « a.m. », « p.m. » never break apart; the minutes stay with their hour', async () => {
+    const { glueHours } = await import('./text');
+    expect(glueHours('Demain, entre 8 h et 12 h')).toBe('Demain, entre 8\u00a0h et 12\u00a0h');
+    expect(glueHours('à 13 h 30, puis 9 h')).toBe('à 13\u00a0h\u00a030, puis 9\u00a0h');
+    expect(glueHours('between 8 a.m. and 12 p.m.')).toBe('between 8\u00a0a.m. and 12\u00a0p.m.');
+    expect(glueHours('Jeudi, rue 12 Haut')).toBe('Jeudi, rue 12 Haut');
+  });
+});

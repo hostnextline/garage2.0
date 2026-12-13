@@ -76,7 +76,8 @@ function BookForm({ query }: ScreenProps) {
   const quote = b.quote;
   const title = a.walkIn ? t('booking.titleWalkIn') : quote ? t('booking.titleQuote', { n: quote.number }) : a.call ? t('booking.call.title') : t('booking.title');
   return (
-    <Page title={title} sub={a.walkIn ? t('booking.subWalkIn') : bt('sub')} back={backOf(a, quote?.id ?? null)} help={bt('help')} wide={isWide} data-testid="book-screen">
+    <Page title={title} sub={a.walkIn ? t('booking.subWalkIn') : bt('sub')} back={backOf(a, quote?.id ?? null)} help={bt('help')} wide={isWide}
+      class={a.museId ? 'book-from-muse' : undefined} data-testid="book-screen">
       {b.copyOf && <Banner kind="info" title={t('booking.copy.title', { n: b.copyOf.number })} data-testid="book-copy">{t('booking.copy.text')}</Banner>}
       {quote && (
         <Banner kind={b.quoteDone ? 'warn' : 'info'} title={t('booking.quote.from', { n: quote.number })}

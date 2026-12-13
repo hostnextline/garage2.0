@@ -39,9 +39,11 @@
 /* ERRATA 99 (a): the owner's booking card whose moment is no longer offered — « Réserver quand même · Modifier · Annuler »
    on one row where it fits (a phone of 390 px, the computer's panel), like « Réserver · Modifier · Annuler »: the long
    label takes two lines inside its button (« Réserver / quand même ») rather than pushing « Annuler » to a row of its
-   own; a narrower phone wraps the row as before */
+   own; a narrower phone wraps the row as before. ERRATA 104 (b): its padding 12 px — on the computer's card (a row of
+   360 px) « Réserver quand même » then holds on ONE line (its words: 164 px; 194 px given), on a phone of 390 px its two
+   balanced lines stay (« Réserver / quand même », the three buttons 48 px high) */
 @media (min-width: 360px) {
-  .muse-card-actions.is-fit > .btn:first-child { flex: 1 1 0; white-space: normal; text-wrap: balance; text-align: center; line-height: 1.2; padding: 0 var(--sp-4); }
+  .muse-card-actions.is-fit > .btn:first-child { flex: 1 1 0; white-space: normal; text-wrap: balance; text-align: center; line-height: 1.2; padding: 0 var(--sp-3); }
   .muse-card-actions.is-fit > .btn-ghost { flex: 0 0 auto; padding: 0 var(--sp-2); }
 }
 .muse-card-sms { gap: var(--sp-2); align-items: center; font-size: var(--t-sm); }

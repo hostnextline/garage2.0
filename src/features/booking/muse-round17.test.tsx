@@ -68,3 +68,15 @@ describe('ERRATA 103: « Modifier » of a block card', () => {
     expect(q('stub-moment')!.textContent).toBe(`${DAY} am ---`);
   });
 });
+
+describe('ERRATA 104 (c): the booking screen opened from Muse', () => {
+  it('carries `book-from-muse` (its subtitle hidden and its client card wrapped under 360 px: booking.css); the plain screen does not', async () => {
+    muse.proposalArgs.mockResolvedValue({ ok: true, kind: 'booking', args: { customer_id: 'c-1', services: [], moment: null } });
+    await draw(`muse=${ID}`);
+    expect(q('book-screen')!.classList.contains('book-from-muse')).toBe(true);
+    act(() => render(null, box));
+    await draw('');
+    expect(q('book-screen')!.classList.contains('book-from-muse')).toBe(false);
+  });
+});
+

@@ -164,3 +164,10 @@ export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 export const norm = (s: unknown): string => (s == null ? '' : fold(String(s)).replace(/['’`´]/g, ''));
 /** letters and digits only (H3P 2C9 = h3p2c9, FLT-001 = flt001) */
 export const squash = (s: unknown): string => norm(s).replace(/[^a-z0-9]/g, '');
+
+/** « 12 h », « 13 h 30 », « 8 a.m. » never broken at the line's end: a no-break space between the number and its « h »
+    (« a.m. », « p.m. »), and before the minutes of « 13 h 30 » (ERRATA 104 a: « entre 8 h et 12 / h » in a tile) */
+export function glueHours(s: string): string {
+  return s.replace(/(\d) (h|a\.m\.|p\.m\.)(?![\p{L}])/gu, '$1\u00a0$2').replace(/(\d\u00a0h) (\d{2})(?!\d)/g, '$1\u00a0$2');
+}
+

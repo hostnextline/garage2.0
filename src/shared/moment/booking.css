@@ -25,6 +25,16 @@
    in the bar, the Banner's inner padding — never on the bar's top border nor at its edge */
 .book-coming-other { margin: 0; }
 .book-bar .book-coming-other { padding: var(--sp-2) var(--sp-4) 0; }
+/* ERRATA 104 (c): the booking screen opened from Muse (« Modifier » of a card) on a phone under 360 px — Muse's banner
+   already says where it comes from: the subtitle goes, so the client card shows; its line wraps instead of cutting
+   (« Marc R… », « 514 55… », « 2015 … »): « Changer » goes under the name and number, each piece whole */
+@media (max-width: 359px) {
+  .book-from-muse > .page-head .page-sub { display: none; }
+  .book-from-muse .customers-picked { flex-wrap: wrap; }
+  .book-from-muse .customers-picked-main { flex: 1 1 150px; }
+  .book-from-muse .customers-picked .ellipsis { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+  .book-from-muse .customers-picked > .btn { margin-left: auto; }
+}
 /* a field that gets the focus scrolls above the « Réserver » bar and the menu bar */
 @media (max-width: 959px) { .book input, .book textarea, .book select, .book button { scroll-margin-bottom: 190px; } }
 .book-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex: none; box-shadow: 0 0 0 1px var(--glass-edge); }

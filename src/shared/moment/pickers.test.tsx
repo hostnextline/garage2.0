@@ -196,6 +196,16 @@ describe('« Voir sur la carte » of a time the server refuses (booking-b-08)', 
   });
 });
 
+describe('ERRATA 104 (a): « Les meilleurs moments »', () => {
+  it('a tile’s hours never break before « h »: « 8 h », « 12 h » glued by a no-break space (the eighth shoot: « entre 8 h et 12 / h »)', async () => {
+    draw();
+    await wait();
+    const title = q('win-sugg-0')!.querySelector('.bp-sugg-title')!.textContent!;
+    expect(title).toMatch(/entre \d{1,2}\u00a0h/);
+    expect(title).not.toMatch(/\d h\b/);
+  });
+});
+
 describe('answers being replaced (booking-b-26, booking-b-33)', () => {
   it('a best moment of the address before does not take a tap while the new address is being looked at', async () => {
     draw();
