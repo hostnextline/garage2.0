@@ -1079,6 +1079,36 @@ written plus their asserted outcome; « ERRATA 86 »), DB `muse` (the duplicate 
 connections), unit `cards-round14.test.tsx`, `booking/muse.test.tsx`, `shared/map/tether-round14.test.ts`,
 `features/muse/round14-words.test.tsx`.
 
+Round 15 (ERRATA 90–95, after verify14; before / after pictures `muse/reports/fix15-proofs/compare.html`). (90) the
+booking screen opened by « Modifier » of a Muse card (`#/book?muse=<card>`, `heldBy` in
+`src/features/conversation/bubbles.ts`) holds the « Texto entrant » window: `TextHost` keeps it mounted but hidden
+(`.conv-win.is-held`: `visibility: hidden`, `inert`, `aria-hidden`; its words, its Muse strip, its scroll as they were),
+draws its round head instead (a phone: at the top right, `.conv-heads.is-held`, clear of the screen's bottom bar; no peek
+meanwhile) and shows it again when the route leaves that screen; a tap on the head opens it anyway (for that screen). And
+the calendar's time grid (`PickGrid`) shows a time's words and its big map only to a mouse that moved since the screen
+changed (`pointerMoved` in `src/shared/moment/hooks.ts`: the browser says « mouseover » when a page changes under a still
+mouse; the first real `mousemove` points the time): the mouse left where « Modifier » was no longer opens the map over the
+line. So nothing covers « Marc a déjà un rendez-vous … » nor « Réserver », from the conversation and from Muse's panel
+(e2e step 19 of `muse.test.cjs`: `elementFromPoint` at the left, centre and right of both, before and after its picture,
+and no map nor label open by itself; phone and computer, light and dark). (91)
+`comingAppointment` (`src/features/booking/coming.ts`) reads every customer file with the card's file's number
+(`phoneOwners`, the app's 10 digits) with `muse_book_seen`'s rule for « the same car » on another file. (92)
+`muse_coming_job` (walk-in, « Remettre comme avant », a job put in another customer's name) reads every file with the
+customer's `phone_digits`, the same rule for the car; `muse_book_guard`'s walk-in branch takes the number's lock after
+the file's (`muse_number_lock`, `muse_claim`'s order). (93) a booking card not offered with no `force` choice (the
+mechanic, a conversation's card) shows the amber sentence and « Modifier · Annuler » only — no « Réserver » that can only
+be refused, no promise of a text, no state words; a half-day in window mode resolves to a window that answers it
+(`inHalfDay` in `tools/act/booking.ts`: it starts in the block's hours, at least half of it lies in them, and the
+planner's arrival in it is before the block's end; none → the block's own hours, not offered, `full`). (94)
+`screenWords` keeps « rendez-vous » whole (a word joiner after its hyphen; display only); the panel title is 17 px under
+360 px (« Mes demandes » on one line at 320 px). (95) the grey other-car line in the booking bar has the Banner's inner
+padding (`.book-bar .book-coming-other`); a booking card that cannot book from the card (blocked by a coming
+appointment, or not offered without `force`) is not counted in the red « 1 » (`waitingCards`). The tether's small white
+notch (88 a) stays as declared. Tests: e2e `muse.test.cjs` step 19, API `muse-cards` (verify14's V14-6 as written plus its
+asserted outcome; « ERRATA 92 », « ERRATA 93 »), DB `muse` (« ERRATA 92 »: the rule, and its last instant with two real
+connections), unit `TextHost.test.tsx`, `bubbles.test.ts`, `booking/muse.test.tsx`, `cards-round14.test.tsx`,
+`session.test.ts`, `round15-words.test.tsx`, `shared/moment/pickers.test.tsx` (ERRATA 90).
+
 ## Server reference (read the migrations for the exact rules)
 
 RPCs (`callRpc` through `api.ts`): `book_job(p_job, p_items)` · `walk_in(p_job, p_items)` · `move_job(p_job, p_day, p_block, p_truck)` ·
