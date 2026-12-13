@@ -1,0 +1,1 @@
+import{y as n}from"./preload-helper-CwZhxW2S.js";import{i as s}from"./photon-DHrcSqV4.js";const i={address:"",unit:null,postal_code:null,lat:null,lng:null,city:null};function u(l){const t=l.address.trim()||null;return{address:t,unit:l.unit?.trim()||null,postal_code:n(l.postal_code),lat:t?l.lat:null,lng:t?l.lng:null,city:l.city||s(t)}}export{i as E,u as p};
