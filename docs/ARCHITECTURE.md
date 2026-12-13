@@ -1109,6 +1109,36 @@ asserted outcome; « ERRATA 92 », « ERRATA 93 »), DB `muse` (« ERRATA 92 »:
 connections), unit `TextHost.test.tsx`, `bubbles.test.ts`, `booking/muse.test.tsx`, `cards-round14.test.tsx`,
 `session.test.ts`, `round15-words.test.tsx`, `shared/moment/pickers.test.tsx` (ERRATA 90).
 
+Round 16 (ERRATA 96–99, after verify15 and the seventh shoot `muse/pictures/final7/`; before / after pictures
+`muse/reports/fix16-proofs/compare.html`). (96) the last double-booking path: « Remettre comme avant » (`job_step`
+reopen) and a job put in another customer's name (`job_customer`) are UPDATEs; `muse_job_guard(job, customer, car)` gives
+them the walk-in's last instant — the appointment's block, then the customer's file, then his number (`book_job`'s order;
+`muse_claim`'s « file, then number »), and a Muse change (a `cancel` card putting the job back, a `job_change` card)
+checked once more under them with `muse_coming_job` → `has_job` (the step says it with the appointment's words). A
+person's own reopen / change of customer takes the same locks and is never refused (a Muse booking card of that number
+waits for it, then sees it). `jobs_via` fires on `insert or update of status, customer_id` (a job made live again, or
+moved to another customer); `job_customer` (Part 31 writes it again, as it was plus one line) asks the guard BEFORE it
+takes the appointment's row: a booking of that number that re-plans the rest of the day may wait on that row while it
+holds the number's lock — taking the locks first never lets the two wait on each other. The reopen keeps its check at
+the write (job_step already holds the row and the block; a cancelled job is in no plan). (97) a card ended by « Modifier »
+(the booking screen asks `proposal`: `cancelled` / `continued`) says why on every read (`ended: 'continued'`); the app
+reads `cancelled` + `continued` as the phase « continued » (greyed, « Réservation continuée dans l'app », « Continué dans
+l'app », no button, no promise of a text, not in the red « 1 »), « Modifier » of a booking card hands the card back
+ended to whoever keeps it (Muse's thread, the conversation's strip: `ReplyStrip` keeps a card's newest state). (98) a
+phone's held heads (`.conv-heads.is-held`) wait IN the top bar, left of ✨, at the bar's 44 px; the bar makes their room
+(`.app:has(.conv-heads.is-held) .topbar-muse { margin-left }`): never on the « Revenir à Muse » banner, its ✕, the
+title or the subtitle; Muse's sheet over the screen keeps its own place for them (`html.muse-sheet`). (99) (a) the
+owner's booking card whose moment is no longer offered keeps « Réserver quand même · Modifier · Annuler » on one row
+from 360 px (`Actions fit`, `.muse-card-actions.is-fit`: the long label wraps inside its button, balanced); (b)
+`CustomerPicker`'s `car` (the booking screen passes its car): the chosen customer's line names that car alone; (c) under
+360 px the « Ta conversation avec Muse t'attend. » banner flows as one sentence with « Revenir à Muse » at its end and ✕
+at the top right (two lines at most); (d) the « Réserver » bar takes the app bars' reading glass (`glass-read`) and, on
+a phone, its glass goes on under the tab bar (no gap where the page's words showed cut in half). Tests: API `muse-cards`
+(verify15's V15-4 and V15-6 as written plus their asserted outcome — the order of the writes read from the history's
+sequence —, job_customer measured the same way, « ERRATA 97 »), DB `muse` (« ERRATA 96, the last instant »: four races
+with two real connections, and a reopen / change with nothing else coming), unit `cards-round16.test.tsx`,
+`ReplyStrip-round16.test.tsx`, `CustomerPicker-round16.test.tsx`, `bubbles.test.ts` (98).
+
 ## Server reference (read the migrations for the exact rules)
 
 RPCs (`callRpc` through `api.ts`): `book_job(p_job, p_items)` · `walk_in(p_job, p_items)` · `move_job(p_job, p_day, p_block, p_truck)` ·
