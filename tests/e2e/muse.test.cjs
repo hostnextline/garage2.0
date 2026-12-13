@@ -914,3 +914,65 @@ step('19. ERRATA 90 (verify14 W14n): « Modifier » of a blocked card → the bo
   }
   assert.deepEqual(faults, [], faults.join('\n'));
 });
+
+step('20. ERRATA 105: « Annuler » in the app (Nadia, a phone) and another person’s change of the ADDRESS of that same appointment (Hassan, the app’s « Modifier »: a PATCH of its row) at the same instant ×10 (offsets −5…+8 ms) → no error shown, « Job annulée », the new address kept, never an answer 500 to the app', async () => {
+  // verify17's V17-8 in a real browser: « Annuler » takes the block then the row, the address the row then the block
+  // (its trigger re-plans the block); PostgreSQL may still stop one of them (40P01), the server tries it again
+  const OFFS = [0, 1, 2, 3, 5, 8, -1, -2, -3, -5];
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const s = await as('nadia', PHONE);
+  const { page } = s;
+  const answers = [];
+  page.on('response', (r) => { if (/\/rest\/v1\/rpc\/job_step/.test(r.url())) answers.push(r.status()); });
+  const place = async (jid, k) => {
+    const r = await fetch(`${h.API}/rest/v1/jobs?id=eq.${jid}`, { method: 'PATCH',
+      headers: { apikey: h.K.anon, authorization: `Bearer ${who.owner.jwt}`, 'content-type': 'application/json', prefer: 'return=representation' },
+      body: JSON.stringify({ address: `${2200 + k} rue Rachel Est, Montréal, QC`, postal_code: 'H2J 2J2', lat: 45.5301 + k / 10000, lng: -73.5702 }) });
+    const text = await r.text();
+    return { http: r.status, rows: r.ok ? JSON.parse(text).length : null, body: r.ok ? null : text.slice(0, 200) };
+  };
+  const rounds = [];
+  for (let k = 0; k < 10; k++) {
+    const off = OFFS[k];
+    customer(`Ana${k}`, 'Verrou', `514 555-09${10 + k}`, `${300 + k} rue Rachel Est, Montréal, QC`, 45.5240, -73.5750);
+    customer(`Bob${k}`, 'Verrou', `514 555-09${30 + k}`, `${500 + k} av. Mont-Royal Est, Montréal, QC`, 45.5260, -73.5800);
+    const jid = stop(`Ana${k}`, T.complet, THURSDAY, 1, 540, 480);
+    stop(`Bob${k}`, T.complet, THURSDAY, 2, 600, 480);
+    let addr = null;
+    await page.unroute('**/rest/v1/rpc/job_step').catch(() => undefined);
+    await page.route('**/rest/v1/rpc/job_step', async (route) => {
+      // the address leaves `off` ms after « Annuler » (before it when negative), both on their way at the same instant
+      if (!addr) addr = (async () => { if (off > 0) await sleep(off); return place(jid, k); })();
+      if (off < 0) await sleep(-off);
+      await route.continue();
+    });
+    await page.goto(h.APP + `#/job/${jid}`);
+    await page.getByTestId('job-menu').click({ timeout: 15000 });
+    await page.getByTestId('menu-cancel').click();
+    // the sheet clears its box once it is drawn: the reason typed until « Annuler la job » can be pressed
+    const box = page.locator('label.field textarea').last();
+    await box.waitFor({ timeout: 10000 });
+    await until(async () => { await box.fill('Le client a rappelé'); await page.waitForTimeout(250); return page.getByTestId('ask-ok').isEnabled(); }, (v) => v === true, 8000);
+    const t0 = Date.now();
+    await page.getByTestId('ask-ok').click();
+    const toasts = () => page.locator('[data-testid^="toast-"]').evaluateAll((els) => els.map((e) => ({ kind: e.getAttribute('data-testid'), text: e.innerText.replace(/\s+/g, ' ').trim() })));
+    const all = await until(toasts, (l) => l.some((t) => /Job annulée|Gardé sur le téléphone/.test(t.text) || t.kind === 'toast-bad'), 15000);
+    const ms = Date.now() - t0;
+    const shown = all.find((t) => /Job annulée|Gardé sur le téléphone/.test(t.text)) ?? null;
+    const bad = all.filter((t) => t.kind === 'toast-bad').map((t) => t.text);
+    const a = addr ? await addr : null;
+    const row = h.sql(`select status || '|' || coalesce(address, '') from public.jobs where id = '${jid}'`).split('|');
+    rounds.push({ k, off, ms, shown, bad, address: a, status: row[0], kept: row[1] });
+    for (const b of await page.locator('.toast-x').all()) await b.click().catch(() => undefined);
+  }
+  console.log('ERRATA 105 browser', JSON.stringify({ rounds, answers }));
+  for (const r of rounds) {
+    assert.deepEqual(r.bad, [], `round ${r.k}: an error shown: ${JSON.stringify(r)}`);
+    assert.ok(r.shown && /Job annulée/.test(r.shown.text), `round ${r.k}: « Job annulée » not said: ${JSON.stringify(r)}`);
+    assert.equal(r.status, 'cancelled', JSON.stringify(r));
+    assert.deepEqual([r.address?.http, r.address?.rows], [200, 1], `round ${r.k}: the address: ${JSON.stringify(r)}`);
+    assert.match(r.kept, new RegExp(`^${2200 + r.k} rue Rachel Est`), JSON.stringify(r));
+  }
+  assert.deepEqual(answers.filter((st) => st >= 500), [], `an answer 500 reached the app: ${JSON.stringify(answers)}`);
+  x.noErrors(page);
+});

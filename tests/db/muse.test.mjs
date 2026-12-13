@@ -920,6 +920,43 @@ test('Part 31 sends no DROP, DELETE or TRUNCATE, and applied again (twice) keeps
   assert.deepEqual(await muse(h), m0, 'settings.muse untouched');
 }));
 
+test('ERRATA 105: the person\'s job writes and the online booking try their whole work again when PostgreSQL stops them (40P01 / 40001, twice, a short wait); the three row-first triggers ask the block patiently; their rights unchanged; applied again: the same', () => tx(async (h) => {
+  const PERSON = ['book_job(uuid,jsonb,jsonb)', 'day_order_save(uuid,date,jsonb,uuid[],jsonb,boolean,jsonb)', 'job_customer(uuid,uuid,uuid,uuid)', 'job_step(uuid,uuid,text,jsonb)',
+    'lock_windows(uuid,date)', 'move_job(uuid,uuid,date,text,uuid,integer,boolean)', 'move_job(uuid,uuid,date,text,uuid,integer,boolean,jsonb)', 'set_job_duration(uuid,uuid,integer)',
+    'set_stop_order(uuid,uuid,date,text,uuid[])', 'web_book(jsonb)'];
+  const ROWFIRST = ['customers_replan_on_position()', 'job_items_machine()', 'jobs_replan_on_position()'];
+  await h.as(null); await h.c.query('reset role');
+  const state = () => h.q(`select p.oid::regprocedure::text sig, md5(p.prosrc) body, coalesce(p.proacl::text, '') acl, coalesce(array_to_string(p.proconfig, ','), '') conf,
+      p.prosrc like '%v_tries_105%' wrapped, p.prosrc ~ 'when deadlock_detected or serialization_failure then' both, p.prosrc ~ 'perform pg_sleep[(]0[.]02 [+] random[(][)] [*] 0[.]08[)]' waits,
+      p.prosrc ~ 'if v_tries_105 > 2 then raise; end if' twice
+    from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prosrc like '%v_tries_105%' order by 1`);
+  const s0 = await state();
+  assert.deepEqual(s0.map((r) => r.sig).sort(), [...PERSON, ...ROWFIRST].sort(), 'exactly these');
+  for (const r of s0) {
+    assert.equal(r.wrapped && r.twice, true, r.sig);
+    if (PERSON.includes(r.sig)) assert.deepEqual([r.both, r.waits, r.conf], [true, true, 'search_path=public'], r.sig);
+    else assert.deepEqual([r.both, r.waits, r.conf.split(',').sort()], [false, false, ['garage.patient=on', 'search_path=public']], r.sig);
+  }
+  // the app may still call what it called, nothing more: the online booking stays the server's
+  for (const f of PERSON) assert.equal(await h.val(`select has_function_privilege('authenticated', $1::regprocedure, 'execute')`, ['public.' + f]), f !== 'web_book(jsonb)', f);
+  // their own text runs inside, untouched (round 17's « Annuler »: job_locks before the row)
+  const step = await h.val(`select prosrc from pg_proc where oid = 'public.job_step(uuid,uuid,text,jsonb)'::regprocedure`);
+  assert.ok(step.indexOf('v_tries_105') < step.indexOf('perform public.job_locks(p_job, p_action)'), 'the retry around the function as it was');
+  // lock_block: the usual wait, except where garage.patient is on (a write that already holds a row)
+  const lb = await h.val(`select prosrc from pg_proc where oid = 'public.lock_block(date,text)'::regprocedure`);
+  assert.match(lb, /current_setting\('garage.patient', true\)/);
+  await h.q(`select public.lock_block(current_date, 'am')`);
+  await h.q(`select set_config('garage.patient', 'on', true)`);
+  await h.q(`select public.lock_block(current_date, 'pm')`);
+  const held = await h.val(`select count(*)::int from pg_locks where locktype = 'advisory' and pid = pg_backend_pid() and granted
+    and objid in ((hashtext('block:' || current_date::text || ':am'))::bigint & 4294967295, (hashtext('block:' || current_date::text || ':pm'))::bigint & 4294967295)`);
+  assert.equal(held, 2, 'both ways take the same block lock');
+  // applied again: the same bodies, rights and settings (never wrapped twice)
+  const sql = readFileSync(new URL('../../supabase/migrations/20261210000100_muse.sql', import.meta.url), 'utf8');
+  await h.c.query(sql);
+  assert.deepEqual(await state(), s0, 'applied again: the same');
+}));
+
 test('Part 31 bis (20261210000200_sans_hermes.sql): nothing of Hermes is left — its table, its keys, its brakes', () => tx(async (h) => {
   const sql = readFileSync(new URL('../../supabase/migrations/20261210000200_sans_hermes.sql', import.meta.url), 'utf8');
   assert.match(sql.split('\n')[0], /^-- Part 31 bis — Hermes is gone/);

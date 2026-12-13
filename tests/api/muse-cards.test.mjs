@@ -1316,7 +1316,7 @@ test('ERRATA 100: « Déplacer » (move_job, Muse’s `moves`) of appointment M 
   }
 });
 
-test('ERRATA 100: Muse’s change of an appointment’s ADDRESS (an UPDATE of its row: the row first by nature, then the re-plan of its block) vs a person’s booking of that block — the interleaving made certain (book_job holds the block and waits on its customer’s number, held by a test transaction; Muse’s write holds the row and waits on the block; the number let go: the booking’s re-plan wants that row) ×2 → PostgreSQL stops Muse’s write; the server writes it again once: « Confirmer » 200, the booking done, the new address kept', async () => {
+test('ERRATA 100: Muse’s change of an appointment’s ADDRESS (an UPDATE of its row: the row first by nature, then the re-plan of its block) vs a person’s booking of that block — the interleaving made certain (book_job holds the block and waits on its customer’s number, held by a test transaction; Muse’s write holds the row and waits on the block; the number let go: the booking’s re-plan wants that row) ×2 → never an error: « Confirmer » 200, the booking done, the new address kept (ERRATA 105: the booking is the side PostgreSQL stops, and the server redoes it)', async () => {
   const out = [];
   for (let k = 0; k < 2; k++) {
     const day = await dayPlus(9);
@@ -1347,7 +1347,9 @@ test('ERRATA 100: Muse’s change of an appointment’s ADDRESS (an UPDATE of it
   }
   V('ERRATA 100 address vs booking', JSON.stringify(out));
   out.forEach((x, k) => {
-    assert.equal(x.waited1 && x.waited2, true, JSON.stringify(x));
+    // ERRATA 105: Muse's write asks the block patiently (no lock wait to count while the number is held): the interleaving
+    // shows as its answer coming only after the number was let go (3 s)
+    assert.equal(x.waited1 && (x.waited2 || x.muse.ms >= 2500), true, JSON.stringify(x));
     assert.equal(x.book.ok, true, `the person's booking failed: ${JSON.stringify(x)}`);
     assert.equal(x.muse.http, 200, `Muse's change failed: ${JSON.stringify(x)}`);
     assert.deepEqual([x.address, x.status], [`${1401 + k} rue Saint-Denis`, 'booked'], JSON.stringify(x));
@@ -1460,3 +1462,405 @@ test('ERRATA 103: « Modifier » (the proposal) of a block card answers its mome
     await rpc(owner.jwt, 'windows_switch', { p_op: randomUUID(), p_on: false });
   }
 });
+
+/* ———————————— ERRATA 105 (round 18): verify17's V17-4, V17-5, V17-6 and V17-8, as verify17 wrote them ————————————
+   verify17 found that round 17's one order of the locks moved the deadlock instead of ending it: « Annuler » now takes
+   the block before the row, while two writes still take the appointment's row first and its block after — an UPDATE of
+   its position (the app's « Modifier » of the address, Muse's address card: trigger jobs_replan_on_position) and a work
+   line that needs the tire machine (its foreign key holds the job's row, then job_items_machine asks the block). A write
+   that locks its row before its trigger asks the block cannot be reordered: round 18 makes a deadlock harmless instead.
+   The four tests are copied below UNCHANGED, in a block of their own (verify17's `V` says « V17 »), with the helpers of
+   verify17's file (verify11–17, unchanged); they asserted 0 deadlocks and no 500 already: the lines after « ERRATA 105
+   asserted » are the outcome the errata ask besides (each side's final answer: success or a real refusal such as
+   `changed`, never 500; never a second live appointment), so each is red on 2c8f29a1. */
+{
+/* ———————————— verify11: helpers ———————————— */
+const frLong = (day) => new Date(`${day}T12:00:00Z`).toLocaleDateString('fr-CA', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+const frShort = (day) => { const d = new Date(`${day}T12:00:00Z`); return `${['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'][d.getUTCDay()]} ${d.getUTCDate()} ${['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'][d.getUTCMonth()]}`; };
+const enLong = (day) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+const dom = (day) => Number(day.slice(8, 10));
+const say = (...a) => console.log('V11', ...a);
+const rowsOf = async (cid) => q(`select id, status, args->>'offer' offer, preview->'moment'->>'day' as mday, expires_at > now() as live from public.muse_actions where kind = 'chat_booking' and target->>'customer_id' = $1 order by created_at`, [cid]);
+const jobsOf = async (cid) => q(`select id, day::text, block, status, told_day::text, told_start, told_end, told_at is not null told, told_how, confirm_sent_at is not null confirmed, win_start, win_end from public.jobs where customer_id = $1 and deleted_at is null order by created_at`, [cid]);
+async function toolAnswers() {
+  const out = [];
+  for (const l of await metaLog()) for (const m of l.body?.messages || []) if (m.role === 'tool') { try { out.push(JSON.parse(m.content)); } catch { out.push({ raw: m.content }); } }
+  return out;
+}
+async function proposeVia(question, jwt, name, args) {
+  await clearLog();
+  await queue({ tools: [{ name, arguments: args }] }, { text: 'Je te propose ça : confirme sur la carte.' });
+  const a = await ask(question, jwt);
+  const said = (await toolAnswers()).filter((x) => 'proposal_id' in x || 'summary' in x);
+  return { ...a, said };
+}
+const rpc = async (jwt, name, body) => {
+  const r = await fetch(`${API}/rest/v1/rpc/${name}`, { method: 'POST', headers: headers(jwt), body: JSON.stringify(body) });
+  const text = await r.text();
+  assert.ok(r.ok, `${name}: ${text}`);
+  return JSON.parse(text);
+};
+
+/* ============ verify12: my own scenarios for ERRATA 72 (not the fixer's, not verify11's C and G) ============ */
+const cardNow = (id, jwt) => muse({ action: 'card', id }, jwt);
+const rowOf = async (id) => (await q(`select status, error, result, question_id, expires_at > now() live from public.muse_actions where id = $1`, [id]))[0];
+const jobCount = async (cid) => (await q(`select count(*)::int n from public.jobs where customer_id = $1 and deleted_at is null`, [cid]))[0].n;
+const jobDays = async (cid) => (await q(`select day::text d, block, status from public.jobs where customer_id = $1 and deleted_at is null order by created_at`, [cid])).map((r) => `${r.d}/${r.block}/${r.status}`);
+const V = (...a) => console.log('V17', ...a);
+const confirmOf = (id, jwt, extra = {}) => muse({ action: 'confirm', id, base: BASE, ...extra }, jwt);
+const brief = (x) => ({ http: x.http, ok: x.ok ?? null, code: x.code ?? null, error: x.error ?? null, status: x.card?.status ?? x.status ?? null, ended: x.card?.ended ?? null });
+const proposeDay = (day, words) => queue({ tools: [{ name: 'moments', arguments: { services: ['s1'], day } }] }, { tools: [{ name: 'propose_booking', arguments: { offer: 1 } }] }, { text: words });
+async function custWithCar(first, last) {
+  const c = await customer(first, last);
+  await q(`insert into public.vehicles (customer_id, year, make, model) values ($1, 2014, 'Honda', 'Civic')`, [c.id]);
+  return c;
+}
+async function firstCard(c, first, day, jwt = owner.jwt) {
+  await reply(c.phone, 'Bonjour, une vidange jeudi?');
+  await proposeDay(day, `Bonjour ${first}, je vous propose le ${frLong(day)}.`);
+  const d = await draft(jwt, { customer_id: c.id });
+  assert.equal(d.card?.type, 'booking', JSON.stringify(d).slice(0, 600));
+  return d;
+}
+
+
+/* ============ verify13: MY OWN scenarios for ERRATA 78 / 79 (not the fixer's, not verify12's) ============ */
+const tryRpc = async (jwt, name, body) => {
+  const r = await fetch(`${API}/rest/v1/rpc/${name}`, { method: 'POST', headers: headers(jwt), body: JSON.stringify(body) });
+  const text = await r.text();
+  let d; try { d = JSON.parse(text); } catch { d = { raw: text }; }
+  return { ok: r.ok, http: r.status, d };
+};
+/** the app's own booking screen (book_job as a person, no Muse header): the first block of the day that is not full */
+async function appBook(jwt, c, day, o = {}) {
+  for (const block of o.blocks ?? ['am', 'pm', 'eve']) {
+    const r = await tryRpc(jwt, 'book_job', { p_op: randomUUID(), p_job: { customer_id: c.id, vehicle_id: o.vehicle ?? null, day, block, duration_min: 30, truck_id: truck }, p_items: [] });
+    if (r.ok) return { ...r.d, block };
+    if (!/block_full|complet/.test(JSON.stringify(r.d))) throw new Error(`book_job ${JSON.stringify(r.d)}`);
+  }
+  throw new Error(`every block of ${day} full`);
+}
+const cb = (x) => (x.card ? { http: x.http, status: x.card.status, ended: x.card.ended ?? null, appt: x.card.appointment ?? null, refused: x.card.refused ?? null } : { http: x.http, code: x.code ?? null });
+const dayPlus = async (n) => (await q(`select (public.local_today() + $1::int)::text d`, [n]))[0].d;
+const allJobs = async (cid) => (await q(`select day::text d, block, status, vehicle_id from public.jobs where customer_id = $1 and deleted_at is null order by created_at`, [cid])).map((r) => `${r.d}/${r.block}/${r.status}`);
+const liveJobs = async (cid) => (await q(`select count(*)::int n from public.jobs where customer_id = $1 and deleted_at is null and status not in ('cancelled')`, [cid]))[0].n;
+
+
+/* ============ verify14: MY OWN scenarios for ERRATA 84 (and 86 at the API) — not the fixer's, not verify13's ============ */
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/** live jobs of every file of a number (deleted files too: what the garage would see on the agenda) */
+const numberJobs = async (digits) => (await q(`select count(*)::int n from public.jobs j join public.customers c on c.id = j.customer_id where c.phone_digits = $1 and j.deleted_at is null and j.status <> 'cancelled'`, [digits]))[0].n;
+/** a panel card of the owner (one answer each) for a file, a day, a block, a car or none */
+async function panelCard(c, day, block, o = {}) {
+  await clearLog();
+  await fetch(`${MOCK}/control/muse`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ clear: true }) });
+  await queue({ tools: [{ name: 'propose_booking', arguments: { customer_id: c.id, ...(o.vehicle ? { vehicle_id: o.vehicle } : {}), services: [{ service_id: service, qty: 1 }], moment: { day, block } } }] }, { text: 'Voici la carte.' });
+  const a = await ask(`réserve ${c.first} ${day} ${block}`, o.jwt ?? owner.jwt);
+  assert.equal(a.cards?.length, 1, JSON.stringify(await toolAnswers()).slice(0, 600));
+  return a.cards[0];
+}
+const short = (x) => `${x.http}${x.code ? ' ' + x.code : ''}${x.card?.status ? ' ' + x.card.status : ''}${x.card?.ended ? '/' + x.card.ended : ''}`;
+
+
+/* ============ verify15: MY OWN scenarios for ERRATA 92 (not the fixer's V14-6 / « ERRATA 92 » tests) ============ */
+const carOf = async (c, year, make, model) => (await q(`insert into public.vehicles (customer_id, year, make, model) values ($1, $2, $3, $4) returning id`, [c.id, year, make, model]))[0].id;
+/** a coming appointment of a file, with a car or none, a block */
+async function jobV(c, day, o = {}) {
+  const id = randomUUID();
+  await q(`insert into public.jobs (id, customer_id, vehicle_id, day, block, truck_id, status, duration_min, lat, lng, created_by) values ($1, $2, $3, $4, $5, $6, 'booked', 30, 45.53, -73.62, $7)`,
+    [id, c.id, o.vehicle ?? null, day, o.block ?? 'pm', truck, owner.id]);
+  await q(`insert into public.job_items (job_id, description, unit_cents, status, sort) values ($1, 'Vidange chat', 7999, 'planned', 0)`, [id]);
+  return id;
+}
+/** two files of one number: A (the older, with a 2014 Honda Civic), B (typed by the office) */
+async function twins(first, last) {
+  const a = await customer(first, last);
+  const aCar = await carOf(a, 2014, 'Honda', 'Civic');
+  const b = await customer(first, last, { phone: a.phone, by: office.id });
+  return { a, aCar, b };
+}
+const todayJobs = async (digits) => (await q(`select count(*)::int n from public.jobs j join public.customers c on c.id = j.customer_id where c.phone_digits = $1 and j.deleted_at is null and j.status <> 'cancelled' and j.day = public.local_today()`, [digits]))[0].n;
+const reds = (card) => (card?.warnings ?? []).filter((w) => w.level === 'red').map((w) => w.words);
+const appWalkIn = (c, vehicle = null) => tryRpc(meca.jwt, 'walk_in', { p_op: randomUUID(), p_job: { customer_id: c.id, vehicle_id: vehicle, truck_id: truck, duration_min: 30 }, p_items: [] });
+const walkInCard = async (c, vehicle) => (await proposeVia(`ouvre une job sur place pour ${c.first}`, owner.jwt, 'propose_walk_in', { customer_id: c.id, ...(vehicle ? { vehicle_id: vehicle } : {}), services: [{ service_id: service, qty: 1 }] })).cards[0];
+
+
+/* ======================= verify16: MY OWN scenarios for ERRATA 96 (not the fixer's « ERRATA 96 » tests) ======================= */
+/** a Muse cancel of a job, confirmed: its card (the undo comes from it) — verify15's helper */
+async function museCancel(c, jobId) {
+  const card = (await proposeVia(`annule le rendez-vous de ${c.first}`, owner.jwt, 'propose_cancel', { job_id: jobId })).cards[0];
+  assert.ok(card, JSON.stringify(await toolAnswers()).slice(0, 400));
+  const r = await confirmOf(card.id, owner.jwt);
+  assert.equal(r.ok, true, JSON.stringify(brief(r)));
+  return card;
+}
+const statusOf = async (id) => (await q(`select status from public.jobs where id = $1`, [id]))[0].status;
+const ownerOf = async (id) => (await q(`select customer_id from public.jobs where id = $1`, [id]))[0].customer_id;
+const digitsDb = async (c) => (await q(`select phone_digits from public.customers where id = $1`, [c.id]))[0].phone_digits;
+/** my oracle of the order of two writes: the history row each write leaves (log_activity, an AFTER trigger in the same
+    transaction, its id from a sequence at the write, under the number's lock both hold until they commit) */
+const actId = async (jobId, kind) => (await q(`select min(id)::bigint id from public.activity where entity_id = $1 and ${kind === 'insert' ? `action = 'insert'` : kind === 'reopen' ? `action = 'update' and data->'status'->>1 = 'booked'` : `action = 'update' and data ? 'customer_id'`}`, [jobId]))[0].id;
+const orderOf = (museId, appId) => (museId && appId ? (BigInt(museId) < BigInt(appId) ? 'muse, then the app' : 'the app, then MUSE') : museId ? 'muse only' : appId ? 'app only' : 'none');
+const lockWaiters = async () => (await q(`select count(*)::int n from pg_stat_activity where wait_event_type = 'Lock' and state = 'active' and pid <> pg_backend_pid()`))[0].n;
+const waitFor = async (pred, ms = 8000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await pred()) return true; await sleep(50); } return false; };
+const appBookDay = (c, day, block = 'am') => tryRpc(office.jwt, 'book_job', { p_op: randomUUID(), p_job: { customer_id: c.id, day, block, duration_min: 30, truck_id: truck }, p_items: [] });
+const short2 = (x) => `${x.http}${x.code ? ' ' + x.code : ''}`;
+const changeCard = async (jobId, c, from) => {
+  const r = await proposeVia(`change le client du rendez-vous de ${from} pour ${c.first} Nom`, owner.jwt, 'propose_job_change', { job_id: jobId, customer_id: c.id });
+  assert.ok(r.cards[0], JSON.stringify(await toolAnswers()).slice(0, 700));
+  return r.cards[0];
+};
+const timed = async (p) => { const t0 = Date.now(); const r = await p; return { ...r, ms: Date.now() - t0 }; };
+
+
+
+/* ======================= verify17: MY OWN scenarios for ERRATA 100 (not the fixer's « ERRATA 100 » tests) ======================= */
+const dead = (x) => JSON.stringify(x ?? null).includes('40P01');
+/** one side's outcome, short: ok / http / code / 40P01 / ms */
+const o1 = (x) => {
+  if (!x) return null;
+  const ok = x.ok ?? (x.http === 200);
+  const code = x.code ?? x.d?.code ?? null;
+  return { ok: !!ok, http: x.http, code, dead: dead(x), ms: x.ms, d: ok ? null : JSON.stringify(x.d ?? { code: x.code, error: x.error }).slice(0, 150) };
+};
+const bad = (r) => r && (r.http >= 500 || r.dead);
+const appCancel = (j, jwt = office.jwt) => tryRpc(jwt, 'job_step', { p_op: randomUUID(), p_job: j, p_action: 'cancel', p_data: { reason: 'test' } });
+const appReopen = (j, jwt = office.jwt) => tryRpc(jwt, 'job_step', { p_op: randomUUID(), p_job: j, p_action: 'reopen', p_data: {} });
+const appMove = (j, day, block) => tryRpc(office.jwt, 'move_job', { p_op: randomUUID(), p_job: j, p_day: day, p_block: block, p_truck: truck });
+const appChange = (j, c) => tryRpc(owner.jwt, 'job_customer', { p_op: randomUUID(), p_job: j, p_customer: c.id, p_vehicle: null });
+/** the app's own « Modifier » of an appointment's address: a PATCH of its row (lat / lng → its block is planned again) */
+async function appPlace(j, k) {
+  const r = await fetch(`${API}/rest/v1/jobs?id=eq.${j}`, { method: 'PATCH', headers: { ...headers(office.jwt), prefer: 'return=representation' },
+    body: JSON.stringify({ address: `${2200 + k} rue Rachel Est`, postal_code: 'H2J 2J2', lat: 45.5301 + k / 10000, lng: -73.5702 }) });
+  const text = await r.text();
+  let d; try { d = JSON.parse(text); } catch { d = { raw: text }; }
+  return { ok: r.ok && Array.isArray(d) && d.length === 1, http: r.status, d: r.ok ? (Array.isArray(d) ? { rows: d.length } : d) : d };
+}
+/** Muse's address card of an appointment, revised with its new place (not confirmed) */
+async function placeCard(j, who, k) {
+  const r0 = await proposeVia(`change le lieu du rendez-vous de ${who}`, owner.jwt, 'propose_job_change', { job_id: j, place: true });
+  const card = r0.cards[0];
+  assert.ok(card?.place?.required, JSON.stringify(await toolAnswers()).slice(0, 500));
+  const place = { address: `${1601 + k} rue Saint-Denis`, unit: null, postal_code: 'H2X 3J4', city: 'Montréal', lat: 45.5155 + k / 10000, lng: -73.565 };
+  assert.equal((await muse({ action: 'revise', id: card.id, patch: { place } }, owner.jwt)).http, 200);
+  return card;
+}
+const moveCard = async (j, who, day, block) => {
+  const r = await proposeVia(`déplace ${who} à ${block}`, owner.jwt, 'propose_move', { job_id: j, day, block });
+  assert.ok(r.cards[0], JSON.stringify(await toolAnswers()).slice(0, 500));
+  return r.cards[0];
+};
+/** a test transaction holds `sql`, `first` starts and waits, `second` starts (and waits, or not), the hold let go */
+async function forced(sql, params, first, second) {
+  const c2 = await db.connect();
+  let a, b, committed = false, w1 = false, w2 = false;
+  try {
+    await c2.query('begin');
+    await c2.query(sql, params);
+    const pA = timed(first());
+    w1 = await waitFor(async () => (await lockWaiters()) > 0);
+    const pB = timed(second());
+    w2 = await waitFor(async () => (await lockWaiters()) > 1, 2500);
+    await c2.query('commit'); committed = true;
+    [a, b] = await Promise.all([pA, pB]);
+  } finally { if (!committed) await c2.query('rollback').catch(() => {}); c2.release(); }
+  return { w1, w2, a: o1(a), b: o1(b) };
+}
+/** both at the same instant, the second `off` ms after the first (negative: before) */
+async function together(first, second, off) {
+  const later = (f, ms) => (async () => { if (ms > 0) await sleep(ms); return timed(f()); })();
+  const [a, b] = await Promise.all([later(first, off < 0 ? -off : 0), later(second, off > 0 ? off : 0)]);
+  return { a: o1(a), b: o1(b) };
+}
+const holdRow = `select id from public.jobs where id = $1 for no key update`;
+const holdNumber = `select pg_advisory_xact_lock(hashtextextended('muse:book:n:' || $1, 0))`;
+const tallyOf = (rows, sides) => {
+  const t = { rounds: rows.length, deadlocks: 0, http500: 0 };
+  for (const r of rows) for (const s of sides) { if (r[s]?.dead) t.deadlocks++; if (r[s]?.http >= 500) t.http500++; }
+  return t;
+};
+const gone = async (...cs) => q(`update public.jobs set deleted_at = now() where customer_id = any($1) and deleted_at is null`, [cs.map((c) => c.id)]);
+const blockOf = async (id) => (await q(`select day::text d, block, status, address from public.jobs where id = $1`, [id]))[0];
+const OFFS = [0, 1, 2, 3, 5, 8, -1, -2, -3, -5];
+
+test('V17-4 the writes that take the ROW first (an appointment’s address: the app’s « Modifier », Muse’s address card) vs « Annuler » of that appointment (now the block first) and vs a person’s booking of its block — forced so the PERSON waits first, and at the same instant', async () => {
+  const rows = [];
+  for (let k = 0; k < 4; k++) {
+    const day = await dayPlus(9 + (k % 2));
+    // (a) the app's address change of J holds J's row and wants the block; « Annuler » J holds the block and wants the row
+    { const je = await customer('Jeanne', `Pa${k}`);
+      const j1 = await jobV(je, day);
+      const r = await forced(holdRow, [j1], () => appPlace(j1, k), () => appCancel(j1));
+      rows.push({ pair: 'forced: app address J (first) / cancel J', k, ...r, j: await blockOf(j1) });
+      await gone(je); }
+    // (b) Muse's address card of J the same way
+    { const je = await customer('Jeanne', `Pb${k}`);
+      const j1 = await jobV(je, day);
+      const card = await placeCard(j1, `Jeanne Pb${k}`, k);
+      const r = await forced(holdRow, [j1], () => confirmOf(card.id, owner.jwt), () => appCancel(j1));
+      rows.push({ pair: 'forced: Muse address J (first) / cancel J', k, ...r, j: await blockOf(j1) });
+      await gone(je); }
+    // (c) Muse's address card of J vs a person booking X in J's block, the booking waiting on J's row FIRST (its re-plan)
+    { const je = await customer('Jeanne', `Pc${k}`), xc = await customer(`Xpc${k}`, 'Nom');
+      const j1 = await jobV(je, day);
+      const card = await placeCard(j1, `Jeanne Pc${k}`, k);
+      const r = await forced(holdRow, [j1], () => confirmOf(card.id, owner.jwt), () => appBookDay(xc, day, 'pm'));
+      rows.push({ pair: 'forced: Muse address J (first) / app books X in J’s block', k, ...r, j: await blockOf(j1), xLive: await numberJobs(xc.digits) });
+      await gone(je, xc); }
+    // (d) the app's address change of J vs a person booking X in J's block, the same way
+    { const je = await customer('Jeanne', `Pd${k}`), xc = await customer(`Xpd${k}`, 'Nom');
+      const j1 = await jobV(je, day);
+      const r = await forced(holdRow, [j1], () => appPlace(j1, k), () => appBookDay(xc, day, 'pm'));
+      rows.push({ pair: 'forced: app address J (first) / app books X in J’s block', k, ...r, j: await blockOf(j1), xLive: await numberJobs(xc.digits) });
+      await gone(je, xc); }
+  }
+  for (let i = 0; i < 10; i++) {
+    const day = await dayPlus(8 + (i % 4)), off = OFFS[i];
+    await q(`delete from public.rate_limits where key like 'muse:%'`);
+    { const je = await customer('Jeanne', `Qa${i}`);
+      const j1 = await jobV(je, day);
+      const r = await together(() => appPlace(j1, i), () => appCancel(j1), off);
+      rows.push({ pair: 'same instant: app address J / cancel J', i, off, ...r, j: await blockOf(j1) });
+      await gone(je); }
+    { const je = await customer('Jeanne', `Qb${i}`);
+      const j1 = await jobV(je, day);
+      const card = await placeCard(j1, `Jeanne Qb${i}`, i);
+      const r = await together(() => confirmOf(card.id, owner.jwt), () => appCancel(j1), off);
+      rows.push({ pair: 'same instant: Muse address J / cancel J', i, off, ...r, j: await blockOf(j1) });
+      await gone(je); }
+  }
+  V('V17-4', JSON.stringify(rows));
+  const t = tallyOf(rows, ['a', 'b']);
+  t.byPair = {};
+  for (const x of rows) { const p = (t.byPair[x.pair] ??= { n: 0, aOk: 0, bOk: 0, aDead: 0, bDead: 0, a500: 0, b500: 0, waited: 0 }); p.n++; if (x.a?.ok) p.aOk++; if (x.b?.ok) p.bOk++; if (x.a?.dead) p.aDead++; if (x.b?.dead) p.bDead++; if (x.a?.http >= 500) p.a500++; if (x.b?.http >= 500) p.b500++; if (x.w1 && x.w2) p.waited++; }
+  V('V17-4 tally', JSON.stringify(t));
+  assert.equal(t.deadlocks + t.http500, 0, JSON.stringify(t));
+  // ERRATA 105 asserted: a deadlock never reaches the caller — each side's final answer is success or a real refusal (Muse's
+  // own check `changed`: the appointment moved under its card), never 500; the forced pairs really met (both waited);
+  // « Annuler » always done, the booking always done and X ONE live appointment, the app's own address always written
+  const real = (x) => x?.ok === true || (x?.http === 409 && x?.code === 'changed');
+  for (const x of rows) {
+    if (x.pair.startsWith('forced')) assert.ok(x.w1 && x.w2, `the interleaving was not made: ${JSON.stringify(x)}`);
+    if (/cancel J$/.test(x.pair)) {
+      assert.equal(x.b?.ok, true, `« Annuler » not done: ${JSON.stringify(x)}`);
+      assert.equal(x.j.status, 'cancelled', JSON.stringify(x));
+    }
+    if (/books X/.test(x.pair)) {
+      assert.equal(x.b?.ok, true, `the booking not done: ${JSON.stringify(x)}`);
+      assert.equal(x.xLive, 1, JSON.stringify(x));
+    }
+    if (/: app address/.test(x.pair)) assert.equal(x.a?.ok, true, `the app’s address not written: ${JSON.stringify(x)}`);
+    else assert.ok(real(x.a), `Muse’s address card: ${JSON.stringify(x)}`);
+  }
+});
+
+test('V17-5 the tire machine (job_items_machine, changed by round 17: the block before the job’s row): work for the machine added on J (a truck without the machine) vs « Annuler » J — forced (J’s row held, « Annuler » first) ×3 and at the same instant ×10', async () => {
+  const rows = [];
+  const t2 = randomUUID(); made.trucks.push(t2);
+  await q(`insert into public.trucks (id, name, active, driver_id, tire_machine) values ($1, 'Auto v17', true, $2, false)`, [t2, meca.id]);
+  for (let dow = 0; dow < 7; dow++) await q(`insert into public.truck_week (truck_id, dow, ranges) values ($1, $2, '[[480,1200]]') on conflict do nothing`, [t2, dow]);
+  const itemsOn = (j) => (async () => {
+    const r = await fetch(`${API}/rest/v1/job_items`, { method: 'POST', headers: { ...headers(office.jwt), prefer: 'return=representation' },
+      body: JSON.stringify({ job_id: j, description: 'Montage de pneus', unit_cents: 4000, status: 'planned', sort: 1 }) });
+    const text = await r.text(); let d; try { d = JSON.parse(text); } catch { d = { raw: text }; }
+    return { ok: r.ok, http: r.status, d: r.ok ? null : d };
+  })();
+  const jobT2 = async (c, day) => { const id = await jobV(c, day); await q(`update public.jobs set truck_id = $2 where id = $1`, [id, t2]); return id; };
+  for (let k = 0; k < 3; k++) {
+    const day = await dayPlus(9 + k);
+    const je = await customer('Jeanne', `Ta${k}`);
+    const j1 = await jobT2(je, day);
+    const r = await forced(holdRow, [j1], () => appCancel(j1), () => itemsOn(j1));
+    rows.push({ pair: 'forced: cancel J (first) / tire work on J', k, ...r, j: await statusOf(j1), machine: (await q(`select needs_machine from public.jobs where id = $1`, [j1]))[0].needs_machine });
+    await gone(je);
+  }
+  for (let i = 0; i < 10; i++) {
+    const day = await dayPlus(8 + (i % 4)), off = OFFS[i];
+    const je = await customer('Jeanne', `Tb${i}`);
+    const j1 = await jobT2(je, day);
+    const r = await together(() => itemsOn(j1), () => appCancel(j1), off);
+    rows.push({ pair: 'same instant: tire work on J / cancel J', i, off, ...r, j: await statusOf(j1) });
+    await gone(je);
+  }
+  V('V17-5', JSON.stringify(rows));
+  const t = tallyOf(rows, ['a', 'b']);
+  V('V17-5 tally', JSON.stringify(t));
+  assert.equal(t.deadlocks + t.http500, 0, JSON.stringify(t));
+  // ERRATA 105 asserted: both sides done — the work line added (201), « Annuler » done, the appointment cancelled; the forced
+  // pairs really met: « Annuler » waited on the row, and the line (which asks the block patiently: no lock wait to count)
+  // could not end before the row was let go (2.5 s)
+  for (const x of rows) {
+    if (x.pair.startsWith('forced')) assert.ok(x.w1 && x.b?.ms >= 2000, `the interleaving was not made: ${JSON.stringify(x)}`);
+    assert.equal(x.a?.ok, true, JSON.stringify(x));
+    assert.equal(x.b?.ok, true, JSON.stringify(x));
+    assert.equal(x.j, 'cancelled', JSON.stringify(x));
+  }
+});
+
+test('V17-6 the mix on ONE block ×20: at the same instant « Annuler » J, the app books X, Muse changes K’s customer to Y AND Muse books Y, Muse changes L’s address, Muse moves M into the block, the app moves N out of it → 0 deadlocks, no 500, Y has ONE live appointment', async () => {
+  const rows = [];
+  for (let i = 0; i < 20; i++) {
+    const day = await dayPlus(8 + (i % 5));
+    await q(`delete from public.rate_limits where key like 'muse:%'`);
+    const je = await customer('Jeanne', `Mx${i}`), ka = await customer('Karl', `Mx${i}`), la = await customer('Lea', `Mx${i}`), mo = await customer('Moe', `Mx${i}`), no = await customer('Noe', `Mx${i}`);
+    const xc = await customer(`Xmx${i}`, 'Nom'), y = await customer(`Ymx${i}`, 'Nom');
+    const j1 = await jobV(je, day), k1 = await jobV(ka, day), l1 = await jobV(la, day), m1 = await jobV(mo, day, { block: 'am' }), n1 = await jobV(no, day);
+    const cChange = await changeCard(k1, y, `Karl Mx${i}`);
+    const cBook = await panelCard(y, day, 'pm');
+    const cPlace = await placeCard(l1, `Lea Mx${i}`, i);
+    const cMove = await moveCard(m1, `Moe Mx${i}`, day, 'pm');
+    const jit = () => Math.floor(Math.random() * 6);
+    const go = (f) => (async () => { await sleep(jit()); return o1(await timed(f())); })();
+    const [cancel, book, change, mbook, place, move, out] = await Promise.all([
+      go(() => appCancel(j1)), go(() => appBookDay(xc, day, 'pm')), go(() => confirmOf(cChange.id, owner.jwt)), go(() => confirmOf(cBook.id, owner.jwt)),
+      go(() => confirmOf(cPlace.id, owner.jwt)), go(() => confirmOf(cMove.id, owner.jwt)), go(() => appMove(n1, day, 'eve'))]);
+    rows.push({ i, cancel, book, change, mbook, place, move, out, j: await statusOf(j1), yLive: await numberJobs(y.digits), xLive: await numberJobs(xc.digits),
+      k: (await ownerOf(k1)) === y.id ? 'Y' : 'Karl', l: (await blockOf(l1)).address, m: (await blockOf(m1)).block, n: (await blockOf(n1)).block });
+    await gone(je, ka, la, mo, no, xc, y);
+  }
+  V('V17-6', JSON.stringify(rows));
+  const sides = ['cancel', 'book', 'change', 'mbook', 'place', 'move', 'out'];
+  const t = tallyOf(rows, sides);
+  t.ok = Object.fromEntries(sides.map((s) => [s, rows.filter((x) => x[s]?.ok).length]));
+  t.refused = {};
+  for (const x of rows) for (const s of sides) if (x[s] && !x[s].ok) t.refused[`${s} ${x[s].http} ${x[s].code ?? ''}`] = (t.refused[`${s} ${x[s].http} ${x[s].code ?? ''}`] ?? 0) + 1;
+  t.yOne = rows.filter((x) => x.yLive === 1).length;
+  t.yTwo = rows.filter((x) => x.yLive > 1).length;
+  V('V17-6 tally', JSON.stringify(t));
+  assert.equal(t.deadlocks + t.http500, 0, JSON.stringify(t));
+  assert.equal(t.yTwo, 0, JSON.stringify(t));
+  // ERRATA 105 asserted: every side done or refused for a real reason, never 500 — « Annuler », the app's booking of X and
+  // its move of N out always done; Y gets ONE appointment (Muse's change of K's customer or Muse's booking; the other one
+  // refused `has_job` / `booked`); L's address and M's move done or refused `changed` (the block planned again under the
+  // card: Muse's own check)
+  assert.equal(t.ok.cancel, 20, JSON.stringify(t));
+  assert.equal(t.ok.book, 20, JSON.stringify(t));
+  assert.equal(t.ok.out, 20, JSON.stringify(t));
+  assert.equal(t.yOne, 20, JSON.stringify(t));
+  for (const k of Object.keys(t.refused)) assert.match(k, /^(?:(?:change|mbook) 409 (?:has_job|booked)|(?:place|move) 409 changed)$/, JSON.stringify(t));
+  for (const x of rows) assert.equal(x.j, 'cancelled', JSON.stringify(x));
+});
+
+test('V17-8 the app’s own « Modifier » of an appointment’s ADDRESS vs « Annuler » of it, at the same instant ×40 (offsets −5…+8 ms) — no forcing: how often « Annuler » meets a deadlock', async () => {
+  const rows = [];
+  for (let i = 0; i < 40; i++) {
+    const day = await dayPlus(8 + (i % 5)), off = OFFS[i % OFFS.length];
+    const je = await customer('Jeanne', `Sa${i}`), ot = await customer('Otto', `Sa${i}`);
+    const j1 = await jobV(je, day); await jobV(ot, day);
+    const r = await together(() => appPlace(j1, i), () => appCancel(j1), off);
+    rows.push({ i, off, ...r, j: (await blockOf(j1)).status });
+    await gone(je, ot);
+  }
+  V('V17-8', JSON.stringify(rows));
+  const t = tallyOf(rows, ['a', 'b']);
+  t.cancelDead = rows.filter((x) => x.b?.dead).length; t.addressDead = rows.filter((x) => x.a?.dead).length;
+  V('V17-8 tally', JSON.stringify(t));
+  assert.equal(t.deadlocks + t.http500, 0, JSON.stringify(t));
+  // ERRATA 105 asserted: both done every round — the address written (one row), « Annuler » done, the appointment cancelled
+  for (const x of rows) {
+    assert.equal(x.a?.ok, true, `the address not written: ${JSON.stringify(x)}`);
+    assert.equal(x.b?.ok, true, `« Annuler » not done: ${JSON.stringify(x)}`);
+    assert.equal(x.j, 'cancelled', JSON.stringify(x));
+  }
+});
+}

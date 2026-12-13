@@ -44,18 +44,6 @@ export async function insertOnce(db: SupabaseClient, table: string, row: Row): P
   if (!got) return { ok: false, code: 'not_allowed', error: 'Tu ne peux pas ajouter ça.' };
   return { ok: true, row: got };
 }
-/** ERRATA 100: every path that touches an appointment takes its locks in one order (the block, the file, the number, THEN
-    the row: public.job_locks). An UPDATE statement of a position (an appointment's address, a customer's) cannot: it locks
-    its row before its trigger re-plans the block, so PostgreSQL may stop it (40P01, a deadlock with a booking of that
-    block). Such a write is made again ONCE, from its start (what it reads, read again); any other error as it was. */
-export async function againOnDeadlock<T>(run: () => Promise<T>): Promise<T> {
-  try {
-    return await run();
-  } catch (e) {
-    if ((e as { code?: string } | null)?.code !== '40P01') throw e;
-    return await run();
-  }
-}
 /** the values of `want` all in `row` */
 const holds = (row: Row, want: Row): boolean => Object.entries(want).every(([k, v]) => JSON.stringify(row[k] ?? null) === JSON.stringify(v ?? null));
 /** an update that carries its basis (`updated_at` as read for the card): exactly one row; none → read again: already

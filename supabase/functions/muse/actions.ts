@@ -14,6 +14,7 @@ import type { Ctx, ToolResult } from './tools/registry.ts';
 import { asPerson, isAdmin, museSettings, roleOn } from './db.ts';
 import { mayPropose } from './taint.ts';
 import { opOf } from './ops.ts';
+import { againWhenStopped } from './again.ts';
 import { marked, said, type Said, type SaidPart } from './scrub.ts';
 import { clock } from '../_shared/texts.ts';
 export type { Said } from './scrub.ts';
@@ -590,7 +591,8 @@ async function runSteps(p: Proposal, def: KindDef, x: ConfirmCtx):
     const step = queue.shift()!;
     const op = await opOf(p.id, step.name);
     let r: StepOutcome;
-    try { r = await step.run(op); }
+    // ERRATA 105: a write step PostgreSQL stopped (a deadlock with another write on its block) runs again, its op once
+    try { r = await againWhenStopped(() => step.run(op)); }
     catch (e) {
       const code = refusalOf(e);
       if (!code) throw e;

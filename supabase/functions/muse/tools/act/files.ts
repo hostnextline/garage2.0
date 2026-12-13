@@ -10,7 +10,7 @@ import { defineKind, fileComing, opOf, propose, twoWords, type Step } from '../.
 import { callFn } from '../../callfn.ts';
 import { onePhone } from '../../words.ts';
 import { serviceAsks, servicesOf, type ServiceLine } from '../book/moments.ts';
-import { actionCard, againOnDeadlock, amber, gateFor, insertOnce, line, money, red, saidNames, updateOnce, type Shown } from './common.ts';
+import { actionCard, amber, gateFor, insertOnce, line, money, red, saidNames, updateOnce, type Shown } from './common.ts';
 import { badArgs, isUuid, isDay, str, int, nameOf, carOf, last4 } from '../read/common.ts';
 
 type Row = Record<string, any>;
@@ -122,8 +122,8 @@ export const CUSTOMER = defineKind<CustomerArgs, CustomerPreview>({
     const patch = customerPatch(a);
     const out: Step[] = [{ name: 'customer', run: async (op) => {
       const r = a.customer_id
-        // ERRATA 100: a new position re-plans his appointments' blocks after the row (againOnDeadlock)
-        ? await againOnDeadlock(() => updateOnce(x.db, 'customers', a.customer_id!, patch, p.basis as string | null))
+        // a new position re-plans his appointments' blocks after the row (stopped by PostgreSQL: again, ERRATA 105)
+        ? await updateOnce(x.db, 'customers', a.customer_id!, patch, p.basis as string | null)
         : await insertOnce(x.db, 'customers', { id: op, lang: 'fr', sms_ok: true, card_on_file: false, ...patch });
       return r.ok ? { ok: true, rows: { customers: [r.row] }, target: { customer_id: String(r.row.id) } } : r;
     } }];

@@ -552,8 +552,8 @@ end $$;
 -- place where a file and a number come after a row: « Remettre à l'agenda » (its row is a cancelled job's, which no plan
 -- and no booking ever waits on; below).
 -- What cannot take this order: an UPDATE statement of an appointment's position (the app's « Modifier » of its address, a
--- position found, Muse's address card) locks its row before its trigger re-plans the block — the Muse server writes such an
--- UPDATE again once on 40P01 (tools/act/common.ts `againOnDeadlock`), the app's sender already retries 40P01.
+-- position found, Muse's address card) locks its row before its trigger re-plans the block, and so does a work line for the
+-- tire machine (its foreign key holds the job's row): ERRATA 105 below makes such a deadlock harmless.
 create or replace function public.job_locks(p_job uuid, p_what text) returns void
 language plpgsql volatile security definer set search_path = public as $$
 declare v_day date; v_block text; d2 date; b2 text; x record;
@@ -619,6 +619,91 @@ begin
   return null;
 end $$;
 revoke all on function public.job_items_machine() from public, anon, authenticated;
+
+-- ERRATA 105 (round 18): a deadlock never reaches a person nor Muse. One order of the locks (round 17) cannot cover the
+-- writes that lock an appointment's row BEFORE their trigger asks its block — an UPDATE of its position (the app's
+-- « Modifier » of the address, Muse's address card, a customer's new address: jobs_replan_on_position,
+-- customers_replan_on_position) and a work line for the tire machine (its foreign key holds the job's row, then
+-- job_items_machine asks the block): PostgreSQL then stops one side of the cycle (40P01). So every write that can meet
+-- another on one block is made harmless instead, in two ways:
+--   1. the person's job writes — book_job, job_step (« Annuler », « Client absent », « Remettre à l'agenda »…), move_job
+--      (« Déplacer », both versions), job_customer, set_job_duration, set_stop_order, day_order_save (« Réorganiser »),
+--      lock_windows — and the online booking (web_book) try their whole work again when PostgreSQL stops them (40P01, or
+--      40001), at most twice, after a short random wait (20 to 100 ms); everything the stopped try did is undone first
+--      (a sub-block: its writes, its locks — the block is let go — and its op claim), so nothing is ever made twice. Still
+--      stopped the third time: the same error as before, the caller's usual « réessaie »;
+--   2. the three triggers that hold a row before they ask a block (jobs_replan_on_position, customers_replan_on_position,
+--      job_items_machine) ask it PATIENTLY (`garage.patient`, lock_block below): while the block is taken they look again
+--      every 5 ms, never waiting in line for it, and once someone waits on their row they wait for the block the usual
+--      way, 30 ms later. PostgreSQL looks for a deadlock once per wait, 1 s after it starts, and stops the one that looks:
+--      the other side, waiting first, is the one stopped — a write of (1), which tries again by itself — and the
+--      row-first write (a PATCH the server cannot try again) goes through. Still taken after 5 s with nobody waiting on
+--      its row: the usual wait. Stopped all the same: asked again AT ONCE, twice at most.
+-- The functions keep their text: it runs as a block of its own inside the retry (its variables new at each try). Muse's
+-- server and the app also send a write stopped this way again, twice at most (muse/again.ts, src/data/client.ts `ask`).
+create or replace function public.lock_block(p_day date, p_block text) returns void
+language plpgsql set search_path = public, extensions as $$
+declare k int := hashtext('block:' || p_day::text || ':' || p_block); t0 timestamptz;
+begin
+  -- the usual way (every planner): wait for the block
+  if coalesce(current_setting('garage.patient', true), '') <> 'on' then perform pg_advisory_xact_lock(k); return; end if;
+  -- ERRATA 105, patiently (a write that already holds a row): see above
+  t0 := clock_timestamp();
+  loop
+    if pg_try_advisory_xact_lock(k) then return; end if;
+    if exists (select 1 from pg_locks w join pg_locks m on m.locktype = 'transactionid' and m.transactionid = w.transactionid
+               where m.pid = pg_backend_pid() and m.granted and w.locktype = 'transactionid' and not w.granted)
+       or clock_timestamp() - t0 > interval '5 seconds' then
+      if clock_timestamp() - t0 <= interval '5 seconds' then perform pg_sleep(0.03); end if;
+      perform pg_advisory_xact_lock(k);
+      return;
+    end if;
+    perform pg_sleep(0.005);
+  end loop;
+end $$;
+do $$
+declare
+  f regprocedure; src text; d text; n text; wait boolean;
+  person text[] := array['public.book_job(uuid,jsonb,jsonb)', 'public.job_step(uuid,uuid,text,jsonb)',
+    'public.move_job(uuid,uuid,date,text,uuid,integer,boolean)', 'public.move_job(uuid,uuid,date,text,uuid,integer,boolean,jsonb)',
+    'public.job_customer(uuid,uuid,uuid,uuid)', 'public.set_job_duration(uuid,uuid,integer)',
+    'public.set_stop_order(uuid,uuid,date,text,uuid[])', 'public.day_order_save(uuid,date,jsonb,uuid[],jsonb,boolean,jsonb)',
+    'public.lock_windows(uuid,date)', 'public.web_book(jsonb)'];
+  rowfirst text[] := array['public.jobs_replan_on_position()', 'public.customers_replan_on_position()', 'public.job_items_machine()'];
+begin
+  foreach f in array (person || rowfirst)::regprocedure[] loop
+    select p.prosrc into src from pg_proc p where p.oid = f;
+    if position('ERRATA 105' in src) > 0 then continue; end if;   -- already so (the file run again on a test copy)
+    if src !~ '^\s*declare\s' and src !~ '^\s*begin\s' then raise exception '%: a body this file cannot wrap', f; end if;
+    wait := f = any(person::regprocedure[]);
+    n := E'\ndeclare v_tries_105 int := 0;\nbegin\n'
+      || case when wait
+           then E'  -- ERRATA 105: stopped by PostgreSQL in a deadlock (40P01) or a conflict (40001), the whole work is tried again\n'
+             || E'  -- (what the stopped try did undone first), at most twice, after 20 to 100 ms; the third time, the error as before\n'
+           else E'  -- ERRATA 105: this write holds its row before it asks the block, so it asks it patiently (garage.patient,\n'
+             || E'  -- lock_block: the other side is the one PostgreSQL stops, and it tries again by itself); stopped all the same\n'
+             || E'  -- (40P01), it asks again at once, at most twice\n' end
+      || E'  loop\n    begin\n'
+      || rtrim(src) || E';\n'
+      || E'      exit;\n'
+      || case when wait
+           then E'    exception when deadlock_detected or serialization_failure then\n'
+             || E'      v_tries_105 := v_tries_105 + 1;\n      if v_tries_105 > 2 then raise; end if;\n'
+             || E'      perform pg_sleep(0.02 + random() * 0.08);\n'
+           else E'    exception when deadlock_detected then\n'
+             || E'      v_tries_105 := v_tries_105 + 1;\n      if v_tries_105 > 2 then raise; end if;\n'
+             || E'      perform set_config(''garage.patient'', ''now'', true);   -- asked again at once\n' end
+      || E'    end;\n  end loop;\n'
+      || case when f::text like '%()' then E'  return null;\n' else '' end
+      || E'end ';
+    d := pg_get_functiondef(f);
+    if (length(d) - length(replace(d, src, ''))) <> length(src) then raise exception '%: its text found % times', f, (length(d) - length(replace(d, src, ''))) / length(src); end if;
+    execute replace(d, src, n);
+  end loop;
+  foreach f in array rowfirst::regprocedure[] loop
+    execute format('alter function %s set garage.patient = %L', f, 'on');
+  end loop;
+end $$;
 
 -- One at a time (§13): the lease of a key for p_sec seconds (1 s to 1 day). Taken when nobody holds it, when its time is
 -- over (« until » reached: muse_free sets it to now), or by the same holder again (renewed). True = taken.
