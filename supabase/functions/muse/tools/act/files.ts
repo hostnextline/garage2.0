@@ -6,7 +6,7 @@ import { fail } from '../../../_shared/http.ts';
 import { adminDb } from '../../../_shared/db.ts';
 import type { Tool } from '../registry.ts';
 import type { CardLine, CardPlace, CardWarning } from '../../cards.ts';
-import { defineKind, opOf, propose, type Step } from '../../actions.ts';
+import { defineKind, fileComing, opOf, propose, twoWords, type Step } from '../../actions.ts';
 import { callFn } from '../../callfn.ts';
 import { onePhone } from '../../words.ts';
 import { serviceAsks, servicesOf, type ServiceLine } from '../book/moments.ts';
@@ -99,6 +99,15 @@ export const CUSTOMER = defineKind<CustomerArgs, CustomerPreview>({
     if (!a.customer_id && !a.first_name && !a.last_name && !a.company) warnings.push(red(fr ? 'Il faut un nom.' : 'A name is needed.'));
     if (!lines.length) fail('bad_args', 'Rien à changer.');
     const name = before ? nameOf(before) : nameOf({ first_name: a.first_name, last_name: a.last_name, company: a.company });
+    // ERRATA 101 (a): his file has a coming appointment and so has a file of that number: the number will then have two
+    // (said with their days, beside « Déjà au dossier »; a person may still confirm)
+    if (a.customer_id && a.phone && a.phone !== before?.phone_digits && dupes.length) {
+      const mine = await fileComing(a.customer_id);
+      for (const d of mine ? dupes : []) {
+        const theirs = await fileComing(d.id);
+        if (theirs) { warnings.push(amber(twoWords('number', [{ when: mine!, who: name }, { when: theirs, who: d.name }], fr ? 'fr' : 'en'))); break; }
+      }
+    }
     return { preview: { title: a.customer_id ? (fr ? `Modifier la fiche de ${name}` : `Change ${name}’s file`) : (fr ? `Nouveau client : ${name}` : `New customer: ${name}`),
       lines, warnings, before, dupes, needs_phone: a.phone === null, said: saidNames(name, ...dupes.map((d) => d.name)) }, basis: before?.updated_at ?? null };
   },

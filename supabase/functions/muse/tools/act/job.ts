@@ -7,7 +7,7 @@ import type { Caller } from '../../../_shared/db.ts';
 import { fail } from '../../../_shared/http.ts';
 import type { Tool } from '../registry.ts';
 import type { CardLine, CardPlace, CardWarning } from '../../cards.ts';
-import { appointmentWords, comingJob, defineKind, opOf, propose, type KindDef, type Proposal, type Step, type StepOutcome } from '../../actions.ts';
+import { appointmentWords, comingJob, defineKind, fileComing, jobComing, twoWords, opOf, propose, type KindDef, type Proposal, type Step, type StepOutcome } from '../../actions.ts';
 import { minutesOf, serviceAsks, servicesOf, type ServiceLine } from '../book/moments.ts';
 import { itemsOf } from './booking.ts';
 import { actionCard, actor, againOnDeadlock, amber, editsItems, gateFor, insertOnce, line, mine, money, office, ownCar, red, rpcStep, saidNames, saidOfJob, typedPrice, updateOnce, type Shown } from './common.ts';
@@ -139,6 +139,13 @@ export const JOB_CHANGE = defineKind<JobChangeArgs, JobChangePreview>({
       // a car of THIS appointment's customer only (review-server F3; job_customer checks its own)
       const v = a.vehicle_id ? await ownCar(x.me, a.vehicle_id, j.customer_id ?? null) : null;
       lines.push(line(fr ? 'Auto' : 'Car', j.vehicle_id ? '…' : null, v ? carOf(v) : null));
+      // ERRATA 101 (b): that car already has another coming appointment of this customer: the car will then have two (said
+      // with their days; a person may still confirm)
+      if (v && j.customer_id && v.id !== j.vehicle_id) {
+        const other = await fileComing(j.customer_id, { vehicle: v.id, except: j.id });
+        const mine = other ? await jobComing(j.id) : null;
+        if (other && mine) warnings.push(amber(twoWords('car', [{ when: mine }, { when: other }], fr ? 'fr' : 'en')));
+      }
     }
     if (!lines.length) fail('bad_args', 'Rien à changer.');
     const before: Row = { customer_id: j.customer_id, vehicle_id: j.vehicle_id, duration_min: j.duration_min, place: null };

@@ -1354,3 +1354,74 @@ test('ERRATA 100: Muse’s change of an appointment’s ADDRESS (an UPDATE of it
   });
 });
 }
+
+/* ———————————— ERRATA 101 (round 17): verify16's V16-7, as verify16 wrote it ————————————
+   verify16's hunt found two Muse writes that JOIN existing appointments: (a) a « customer » card giving file B the number
+   of file A, each with a coming appointment (only « Déjà au dossier » said: one number, 2 appointments); (b) a
+   « job_change » of the car only putting on the 2nd appointment the car of the 1st (no word: one car, 2 appointments).
+   Copied below UNCHANGED (verify16's `V` says « V16 »), with the helpers of verify16's file it uses; it only logged: the
+   lines after « ERRATA 101 asserted » are the outcome the errata ask (the card says it, with the two dates; a person may
+   still confirm), so it is red on 53631d68. */
+{
+const V = (...a) => console.log('V16', ...a);
+const dayPlus = async (n) => (await q(`select (public.local_today() + $1::int)::text d`, [n]))[0].d;
+const numberJobs = async (digits) => (await q(`select count(*)::int n from public.jobs j join public.customers c on c.id = j.customer_id where c.phone_digits = $1 and j.deleted_at is null and j.status <> 'cancelled'`, [digits]))[0].n;
+const carOf = async (c, year, make, model) => (await q(`insert into public.vehicles (customer_id, year, make, model) values ($1, $2, $3, $4) returning id`, [c.id, year, make, model]))[0].id;
+/** a coming appointment of a file, with a car or none, a block */
+async function jobV(c, day, o = {}) {
+  const id = randomUUID();
+  await q(`insert into public.jobs (id, customer_id, vehicle_id, day, block, truck_id, status, duration_min, lat, lng, created_by) values ($1, $2, $3, $4, $5, $6, 'booked', 30, 45.53, -73.62, $7)`,
+    [id, c.id, o.vehicle ?? null, day, o.block ?? 'pm', truck, owner.id]);
+  await q(`insert into public.job_items (job_id, description, unit_cents, status, sort) values ($1, 'Vidange chat', 7999, 'planned', 0)`, [id]);
+  return id;
+}
+
+test('V16-7 the hunt, measured: (a) a Muse « customer » card gives file B the number of file A (each with a coming appointment, no car) → ?; (b) a Muse « job_change » of the car only puts on appointment 2 the car of appointment 1 (one customer, two cars) → ?', async () => {
+  const day = await dayPlus(6), day2 = await dayPlus(8);
+  const out = {};
+  { const a = await customer('Pia', 'Numero'); const b = await customer('Rob', 'Autre');
+    await jobV(a, day); await jobV(b, day2);
+    const r0 = await proposeVia(`pour sa réservation, le cellulaire de Rob Autre est maintenant le ${a.digits}`, owner.jwt, 'propose_customer', { customer_id: b.id, phone: 'from_question' });
+    const card = r0.cards[0];
+    const r = card ? await confirmOf(card.id, owner.jwt) : null;
+    out.a = { card: card ? { warnings: (card.warnings ?? []).map((w) => `${w.level}: ${w.words}`), lines: (card.lines ?? []).map((l) => `${l.label}: ${l.before} → ${l.after}`) } : JSON.stringify(await toolAnswers()).slice(0, 300), r: r ? brief(r) : null,
+      bDigits: (await q(`select phone_digits from public.customers where id = $1`, [b.id]))[0].phone_digits === a.digits, live: await numberJobs(a.digits) }; }
+  { const c = await customer('Sam', 'Deuxautos'); const v1 = await carOf(c, 2014, 'Honda', 'Civic'); const v2 = await carOf(c, 2019, 'Toyota', 'Rav4');
+    await jobV(c, day, { vehicle: v1 }); const j2 = await jobV(c, day2, { vehicle: v2 });
+    const r0 = await proposeVia(`change le véhicule du rendez-vous de Sam pour la Civic`, owner.jwt, 'propose_job_change', { job_id: j2, vehicle_id: v1 });
+    const card = r0.cards[0];
+    const r = card ? await confirmOf(card.id, owner.jwt) : null;
+    out.b = { card: card ? { warnings: (card.warnings ?? []).map((w) => `${w.level}: ${w.words}`) } : JSON.stringify(await toolAnswers()).slice(0, 300), r: r ? brief(r) : null,
+      sameCar: (await q(`select count(*)::int n from public.jobs where customer_id = $1 and vehicle_id = $2 and deleted_at is null and status = 'booked'`, [c.id, v1]))[0].n }; }
+  V('V16-7', JSON.stringify(out));
+  // ERRATA 101 asserted: (a) the card says plainly that this number will then have two appointments, with their two days
+  // (an amber warning beside « Déjà au dossier »); (b) the car's change says the same of that car; both still confirm (200)
+  const twoOf = (ws, head) => ws.filter((w) => w.startsWith(`amber: ${head}`));
+  const a2 = twoOf(out.a.card.warnings, 'Ce numéro aura alors deux rendez-vous : ');
+  assert.equal(a2.length, 1, JSON.stringify(out.a));
+  assert.ok(a2[0].includes(frShort(day)) && a2[0].includes(frShort(day2)), `the two days: ${JSON.stringify(out.a)}`);
+  assert.ok(out.a.card.warnings.some((w) => w.startsWith('amber: Déjà au dossier : ')), JSON.stringify(out.a));
+  assert.equal(out.a.r.http, 200, JSON.stringify(out.a));
+  const b2 = twoOf(out.b.card.warnings, 'Cette auto aura alors deux rendez-vous : ');
+  assert.equal(b2.length, 1, JSON.stringify(out.b));
+  assert.ok(b2[0].includes(frShort(day)) && b2[0].includes(frShort(day2)), `the two days: ${JSON.stringify(out.b)}`);
+  assert.equal(out.b.r.http, 200, JSON.stringify(out.b));
+});
+
+test('ERRATA 101: no warning when only one appointment is joined — (a) file B with nothing coming takes the number of file A (one appointment); (b) the car of a past or cancelled appointment, or of none', async () => {
+  const day = await dayPlus(6), day2 = await dayPlus(8);
+  const a = await customer('Paul', 'Seulrdv'); const b = await customer('Remi', 'Sansrdv');
+  await jobV(a, day);
+  const r0 = await proposeVia(`pour sa réservation, le cellulaire de Remi Sansrdv est maintenant le ${a.digits}`, owner.jwt, 'propose_customer', { customer_id: b.id, phone: 'from_question' });
+  const wa = (r0.cards[0]?.warnings ?? []).map((w) => w.words);
+  assert.ok(wa.some((w) => w.startsWith('Déjà au dossier : ')), JSON.stringify(wa));
+  assert.ok(!wa.some((w) => w.includes('deux rendez-vous')), JSON.stringify(wa));
+  const c = await customer('Sid', 'Uneauto'); const v1 = await carOf(c, 2014, 'Honda', 'Civic'); const v2 = await carOf(c, 2019, 'Toyota', 'Rav4');
+  const j1 = await jobV(c, day, { vehicle: v1 }); const j2 = await jobV(c, day2, { vehicle: v2 });
+  await q(`update public.jobs set status = 'cancelled' where id = $1`, [j1]);
+  const r1 = await proposeVia(`change le véhicule du rendez-vous de Sid pour la Civic`, owner.jwt, 'propose_job_change', { job_id: j2, vehicle_id: v1 });
+  const wb = (r1.cards[0]?.warnings ?? []).map((w) => w.words);
+  assert.ok(r1.cards[0], JSON.stringify(await toolAnswers()).slice(0, 300));
+  assert.ok(!wb.some((w) => w.includes('deux rendez-vous')), JSON.stringify(wb));
+});
+}

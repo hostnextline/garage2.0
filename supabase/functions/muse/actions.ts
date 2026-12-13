@@ -289,6 +289,51 @@ export async function comingJob(customer: string | null, vehicle: string | null,
   if (error) throw error;
   return appointmentOf({ result: { appointment: data ?? null } });
 }
+/* ———————————— two appointments a change would join (ERRATA 101) ———————————— */
+
+type JobWhen = { id?: string; day: string; block: string | null; win_start: number | null; win_end: number | null; win_flex: boolean | null };
+const LIVE = ['booked', 'en_route', 'on_site'];
+/** today in Montréal (`YYYY-MM-DD`), the garage's day */
+const todayHere = (): string => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Toronto', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+/** a job row as a card's appointment, muse_coming_job's words: its window when it is fixed, else its block's hours */
+async function asAppointment(j: JobWhen): Promise<CardAppointment> {
+  let from: number | null = null, to: number | null = null;
+  if (j.win_start != null && j.win_end != null && !j.win_flex) { from = j.win_start; to = j.win_end; } else {
+    const { data, error } = await adminDb().rpc('blocks_set');
+    if (error) throw error;
+    const b = ((data ?? []) as { key: string; start_min: number; end_min: number }[]).find((x) => x.key === j.block);
+    if (b) { from = b.start_min; to = b.end_min; }
+  }
+  return { day: String(j.day).slice(0, 10), from, to, car: null, after: false, blocks: true };
+}
+/** the first coming appointment of ONE file — not its number's other files —, of one car when given, but one job */
+export async function fileComing(customer: string, o: { vehicle?: string | null; except?: string | null } = {}): Promise<CardAppointment | null> {
+  let q = adminDb().from('jobs').select('id, day, block, win_start, win_end, win_flex').eq('customer_id', customer).is('deleted_at', null)
+    .in('status', LIVE).gte('day', todayHere());
+  if (o.vehicle) q = q.eq('vehicle_id', o.vehicle);
+  if (o.except) q = q.neq('id', o.except);
+  const { data, error } = await q.order('day').order('created_at').limit(1);
+  if (error) throw error;
+  const j = ((data ?? []) as JobWhen[])[0];
+  return j ? asAppointment(j) : null;
+}
+/** one job's own appointment while it is coming (live, today or later); else null */
+export async function jobComing(id: string): Promise<CardAppointment | null> {
+  const { data, error } = await adminDb().from('jobs').select('id, day, block, win_start, win_end, win_flex, status')
+    .eq('id', id).is('deleted_at', null).maybeSingle();
+  if (error) throw error;
+  const j = data as (JobWhen & { status: string }) | null;
+  return j && LIVE.includes(j.status) && String(j.day).slice(0, 10) >= todayHere() ? asAppointment(j) : null;
+}
+/** « Ce numéro aura alors deux rendez-vous : jeu. 17 déc., 12 h – 16 h (Rob Autre) et sam. 19 déc., 12 h – 16 h (Pia
+    Numero). » — the warning of a change that joins two coming appointments under one number or one car (a person may
+    still confirm), the earlier first */
+export function twoWords(what: 'number' | 'car', two: { when: CardAppointment; who?: string }[], lang: MuseLang): string {
+  const sorted = [...two].sort((x, y) => (x.when.day + String(x.when.from ?? 0).padStart(4, '0')).localeCompare(y.when.day + String(y.when.from ?? 0).padStart(4, '0')));
+  const each = sorted.map((x) => `${whenOf(x.when, lang)}${x.who ? ` (${x.who})` : ''}`);
+  if (lang === 'en') return `${what === 'number' ? 'This number' : 'This car'} will then have two appointments: ${each[0]} and ${each[1]}.`;
+  return `${what === 'number' ? 'Ce numéro' : 'Cette auto'} aura alors deux rendez-vous : ${each[0]} et ${each[1]}.`;
+}
 /** « Ce client vient d’être réservé par l’autre carte. » (ERRATA 79) */
 const SIBLING: Record<MuseLang, string> = { fr: 'Ce client vient d’être réservé par l’autre carte.', en: 'This customer was just booked by the other card.' };
 /** the first name a booking card's words name (its preview's) */
