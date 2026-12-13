@@ -643,10 +643,16 @@ revoke all on function public.job_items_machine() from public, anon, authenticat
 -- server and the app also send a write stopped this way again, twice at most (muse/again.ts, src/data/client.ts `ask`).
 create or replace function public.lock_block(p_day date, p_block text) returns void
 language plpgsql set search_path = public, extensions as $$
-declare k int := hashtext('block:' || p_day::text || ':' || p_block); t0 timestamptz;
+declare k int := hashtext('block:' || p_day::text || ':' || p_block); t0 timestamptz; v_ctx text;
 begin
   -- the usual way (every planner): wait for the block
   if coalesce(current_setting('garage.patient', true), '') <> 'on' then perform pg_advisory_xact_lock(k); return; end if;
+  -- ERRATA 108: « on » counts only while one of the three row-first triggers is running (it sets it at its start, as a
+  -- function's own SET did: a database without the right to store a setting on a function — live — cannot do that)
+  get diagnostics v_ctx = pg_context;
+  if v_ctx !~ '(jobs_replan_on_position|customers_replan_on_position|job_items_machine)\(\)' then
+    perform pg_advisory_xact_lock(k); return;
+  end if;
   -- ERRATA 105, patiently (a write that already holds a row): see above
   t0 := clock_timestamp();
   loop
@@ -680,7 +686,8 @@ begin
       || case when wait
            then E'  -- ERRATA 105: stopped by PostgreSQL in a deadlock (40P01) or a conflict (40001), the whole work is tried again\n'
              || E'  -- (what the stopped try did undone first), at most twice, after 20 to 100 ms; the third time, the error as before\n'
-           else E'  -- ERRATA 105: this write holds its row before it asks the block, so it asks it patiently (garage.patient,\n'
+           else E'  perform set_config(''garage.patient'', ''on'', true);   -- ERRATA 108: patient from its start (lock_block)\n'
+             || E'  -- ERRATA 105: this write holds its row before it asks the block, so it asks it patiently (garage.patient,\n'
              || E'  -- lock_block: the other side is the one PostgreSQL stops, and it tries again by itself); stopped all the same\n'
              || E'  -- (40P01), it asks again at once, at most twice\n' end
       || E'  loop\n    begin\n'
@@ -700,9 +707,8 @@ begin
     if (length(d) - length(replace(d, src, ''))) <> length(src) then raise exception '%: its text found % times', f, (length(d) - length(replace(d, src, ''))) / length(src); end if;
     execute replace(d, src, n);
   end loop;
-  foreach f in array rowfirst::regprocedure[] loop
-    execute format('alter function %s set garage.patient = %L', f, 'on');
-  end loop;
+  -- ERRATA 108: no « alter function … set garage.patient »: live's database refuses to store a custom setting on a
+  -- function (42501, its trial of 2026-12-13); each of the three sets it itself at its start (above)
 end $$;
 
 -- One at a time (§13): the lease of a key for p_sec seconds (1 s to 1 day). Taken when nobody holds it, when its time is

@@ -935,7 +935,7 @@ test('ERRATA 105: the person\'s job writes and the online booking try their whol
   for (const r of s0) {
     assert.equal(r.wrapped && r.twice, true, r.sig);
     if (PERSON.includes(r.sig)) assert.deepEqual([r.both, r.waits, r.conf], [true, true, 'search_path=public'], r.sig);
-    else assert.deepEqual([r.both, r.waits, r.conf.split(',').sort()], [false, false, ['garage.patient=on', 'search_path=public']], r.sig);
+    else assert.deepEqual([r.both, r.waits, r.conf], [false, false, 'search_path=public'], r.sig);   // ERRATA 108: no stored setting
   }
   // the app may still call what it called, nothing more: the online booking stays the server's
   for (const f of PERSON) assert.equal(await h.val(`select has_function_privilege('authenticated', $1::regprocedure, 'execute')`, ['public.' + f]), f !== 'web_book(jsonb)', f);
@@ -945,6 +945,17 @@ test('ERRATA 105: the person\'s job writes and the online booking try their whol
   // lock_block: the usual wait, except where garage.patient is on (a write that already holds a row)
   const lb = await h.val(`select prosrc from pg_proc where oid = 'public.lock_block(date,text)'::regprocedure`);
   assert.match(lb, /current_setting\('garage.patient', true\)/);
+  // ERRATA 108: each row-first trigger sets it at its start, before its loop; lock_block counts it only inside one of them
+  for (const f of ROWFIRST) {
+    const b = await h.val(`select prosrc from pg_proc where oid = $1::regprocedure`, ['public.' + f]);
+    const on = b.indexOf("perform set_config('garage.patient', 'on', true)");
+    assert.ok(on > 0 && on < b.indexOf('  loop\n'), f + ': patient from its start');
+  }
+  assert.match(lb, /get diagnostics v_ctx = pg_context/);
+  assert.match(lb, /jobs_replan_on_position\|customers_replan_on_position\|job_items_machine/);
+  // the file never stores a custom setting on a function (live refuses it: 42501)
+  const code = readFileSync(new URL('../../supabase/migrations/20261210000100_muse.sql', import.meta.url), 'utf8').replace(/--[^\n]*/g, '');
+  assert.doesNotMatch(code, /alter function[^;]*\bset\s+[a-z_]+\.[a-z_]+/i);
   await h.q(`select public.lock_block(current_date, 'am')`);
   await h.q(`select set_config('garage.patient', 'on', true)`);
   await h.q(`select public.lock_block(current_date, 'pm')`);
