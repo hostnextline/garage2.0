@@ -876,7 +876,8 @@ step('19. ERRATA 90 (verify14 W14n): « Modifier » of a blocked card → the bo
     await card.getByTestId('muse-card-modify').click();
     const line = page.getByTestId('book-coming');
     await line.waitFor({ timeout: 20000 });
-    assert.match(flat(await line.innerText()), /^Marc a déjà un rendez-vous ven\. \d{1,2} [^,]+, 8 h – 12 h\.$/);
+    // the screen's typography (no-break spaces, word joiners around « – ») read as plain words
+    assert.match(flat((await line.innerText()).replace(/[\u00a0\u202f]/g, ' ').replace(/\u2060/g, '')), /^Marc a déjà un rendez-vous ven\. \d{1,2} [^,]+, 8 h – 12 h\.$/);
     await page.waitForTimeout(600);
     const seen = { line: await onTop(page, '[data-testid="book-coming"]'), book: await onTop(page, '[data-testid="book-confirm"]') };
     await h.shot(page, `muse-19-${tag}`);
