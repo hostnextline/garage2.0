@@ -1201,6 +1201,13 @@ the same appointment at the same instant ×10: no error shown, no answer 500), D
 functions, their rights, `lock_block`, applied again the same; « ERRATA 106 »: the runbook's check on this copy), unit
 `client.test.ts`, `again-round18.test.ts`, ops `fichiers` (PARTIE31.md).
 
+Round 18, lead's follow-up (ERRATA 107, after verify18): Muse's day-order and « moves » cards ask `day_order_preview`
+again when it gave up on a stop's row another write held (55P03, its 500 ms `lock_timeout`), as the app's « Réorganiser »
+does (`isLockBusy`): `orderPreview` in `tools/act/move.ts` goes through `againWhenStopped` with the rule
+`stoppedByDb || lockBusy` (`again.ts`); a write step is still resent only for 40P01 / 40001. Tests: API
+`muse-order-busy` (verify18's V18-6 with its helpers unchanged: 7 × 500 in 140 rounds before, 0 after), unit
+`src/features/muse/again-busy.test.ts`.
+
 ## Server reference (read the migrations for the exact rules)
 
 RPCs (`callRpc` through `api.ts`): `book_job(p_job, p_items)` · `walk_in(p_job, p_items)` · `move_job(p_job, p_day, p_block, p_truck)` ·

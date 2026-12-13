@@ -64,7 +64,8 @@ copie de Hermes, avec `questions_hermes` lignes).
 
 Même Muse éteinte, la migration change aussi trois fonctions de l'app d'aujourd'hui : `job_step` (« Annuler », « Client
 absent », « Remettre à l'agenda »), `job_customer` (« Changer de client ») et `job_items_machine` (une ligne de travail pour
-la machine à pneus) prennent maintenant le verrou du bloc avant celui du rendez-vous, et ces écritures, comme réserver,
+la machine à pneus) changent leurs verrous : les deux premières prennent maintenant le verrou du bloc avant celui du
+rendez-vous, et la troisième attend son bloc sans bloquer les autres (« patiente »), et ces écritures, comme réserver,
 déplacer et la réservation en ligne, sont refaites par le serveur quand PostgreSQL les arrête dans un interblocage — un
 correctif : plus de « Le serveur a eu un problème » quand deux personnes touchent le même bloc au même moment.
 

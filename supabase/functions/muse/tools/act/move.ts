@@ -14,6 +14,7 @@ import { baseOf, defineKind, propose, type KindDef, type Proposal } from '../../
 import { blocksOf, hoursOf, shortDay, type Blocks } from '../book/moments.ts';
 import { actionCard, amber, gateFor, line, red, rpcStep, type Shown } from './common.ts';
 import type { Said } from '../../actions.ts';
+import { againWhenStopped, lockBusy, stoppedByDb } from '../../again.ts';
 import { badArgs, refuse, isUuid, isDay, int, str, nameOf } from '../read/common.ts';
 
 type Row = Record<string, any>;
@@ -265,8 +266,12 @@ interface OrderPreview { answer: Row; choices: { choice: string }[] }
 
 /** day_order_preview as the person: what « Enregistrer » would do, nothing written */
 async function orderPreview(a: OrderArgs, x: { me: Caller }): Promise<{ preview: OrderPreview; basis: unknown }> {
-  const { data, error } = await x.me.db.rpc('day_order_preview', { p_day: a.day, p_lists: a.lists, p_moved: a.moved, p_was: a.was, p_auto: a.auto });
-  if (error) throw error;
+  // ERRATA 107: the preview gives up after 500 ms on a stop's row another write holds (55P03): asked again, as the app does
+  const data = await againWhenStopped(async () => {
+    const { data, error } = await x.me.db.rpc('day_order_preview', { p_day: a.day, p_lists: a.lists, p_moved: a.moved, p_was: a.was, p_auto: a.auto });
+    if (error) throw error;
+    return data;
+  }, undefined, (e) => stoppedByDb(e) || lockBusy(e));
   const r = (data ?? {}) as Row;
   const acc = (r.accept ?? {}) as Record<string, Record<string, unknown>>;
   // a stop late, early, over the hours, a new window or a pin that goes: « Enregistrer quand même » (the app's needsConfirm:

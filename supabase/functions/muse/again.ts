@@ -10,16 +10,24 @@ export function stoppedByDb(e: unknown): boolean {
   return code === '40P01' || code === '40001';
 }
 
+/** ERRATA 107: a read that gave up waiting for a row another write held (55P03, a lock_timeout such as day_order_preview's
+    500 ms). Nothing was written; the preview is asked again, as the app's « Réorganiser » does (src/data/dayOrder.ts). */
+export function lockBusy(e: unknown): boolean {
+  return String((e as { code?: unknown } | null)?.code ?? '') === '55P03';
+}
+
 /** the times a stopped write is sent again (the server's own functions also try twice: migration ERRATA 105) */
 export const AGAIN = 2;
 
-/** `run` again while PostgreSQL stops it, at most AGAIN more times, each after `wait(n)` ms (50 to 200 ms by default) */
-export async function againWhenStopped<T>(run: () => Promise<T>, wait: (n: number) => number = () => 50 + Math.random() * 150): Promise<T> {
+/** `run` again while PostgreSQL stops it (`again`, by default stoppedByDb), at most AGAIN more times, each after `wait(n)` ms
+    (50 to 200 ms by default) */
+export async function againWhenStopped<T>(run: () => Promise<T>, wait: (n: number) => number = () => 50 + Math.random() * 150,
+  again: (e: unknown) => boolean = stoppedByDb): Promise<T> {
   for (let n = 0; ; n++) {
     try {
       return await run();
     } catch (e) {
-      if (!stoppedByDb(e) || n >= AGAIN) throw e;
+      if (!again(e) || n >= AGAIN) throw e;
       await new Promise((r) => setTimeout(r, wait(n)));
     }
   }
