@@ -32,6 +32,23 @@ registerRpc('walk_in', (a) => {
   const job = put('jobs', { status: 'on_site', day: today(), block, stop_order: 9, eta_min: now, travel_min: 0, duration_min: 60, source: 'walk_in', number: nextJobNo(), created_by: me(), started_at: nowIso(), arrived_at: nowIso(), ...j, truck_id: truck });
   return { ok: true, job_id: job.id, rows: rows({ jobs: job, job_items: items }) };
 });
+/** « Date passée »: written down after its day, nothing planned (the server's book_past) */
+registerRpc('book_past', (a) => {
+  const { at, ...j } = a.p_job as DemoRow & { at?: number; day: string };
+  need(isStaff(), 'Connecte-toi pour réserver.');
+  const truck = (j.truck_id as string | null) || (table('trucks').filter((x) => x.active && !x.deleted_at).length === 1 ? String(table('trucks').find((x) => x.active && !x.deleted_at)!.id) : null);
+  need(can('book') || (!!truck && myTruckIds().includes(truck)), 'Tu ne peux pas prendre de rendez-vous. Parle au propriétaire.');
+  if (!(j.day < today())) refuse('not_past', 'Cette date n’est pas passée : choisis le moment dans le calendrier.');
+  if (at == null) refuse('past_time', 'Écris l’heure du rendez-vous.');
+  if (!truck) refuse('no_truck', 'Choisis le véhicule : la voiture ou le camion.');
+  const m = Number(at);
+  const windows = ((find('settings', '1')?.booking || {}) as { windows_on?: boolean }).windows_on === true;
+  const start = Math.max(480, Math.min(Math.round(m / 60) * 60 - 60, 960));
+  const items = addItems(j.id, (a.p_items as DemoRow[]) || []);
+  const job = put('jobs', { source: 'phone', ...j, status: 'booked', number: nextJobNo(), created_by: me(), created_at: nowIso(), block: windows ? 'day' : m < 720 ? 'am' : m < 960 ? 'pm' : 'eve',
+    truck_id: truck, truck_pinned: true, eta_min: m, stop_order: null, win_start: windows ? start : null, win_end: windows ? start + 240 : null });
+  return { ok: true, job_id: job.id, truck_id: truck, rows: rows({ jobs: job, job_items: items }) };
+});
 registerRpc('set_stop_order', (a) => {
   need(isStaff(), 'Connecte-toi.');
   need(isOwner() || can('book') || myTruckIds().includes(String(a.p_truck)), 'Tu ne peux pas changer l’ordre de ce camion. Parle au propriétaire.');

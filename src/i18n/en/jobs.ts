@@ -72,6 +72,8 @@ export const jobs: typeof fr = {
     leaveSub: 'The customer gets a text with your arrival time',
     leaveSubManual: 'You will send the text yourself: it will be ready, with your arrival time',
     leaveSubQuiet: 'The office sees that you are on the way',
+    note: 'Enter the work done',
+    noteSub: 'Past date: no text goes to the customer',
     arrive: 'I’ve arrived',
     arriveSub: 'At {name}’s',
     vin: 'The car’s VIN',
@@ -107,6 +109,7 @@ export const jobs: typeof fr = {
     noneNoDriver: 'You can see this job, but you cannot move it forward.'
   },
   did: {
+    note: 'Noted. Check the work, then make the invoice.',
     leave: 'On the way. The customer got your arrival time.',
     leaveEta: 'On the way. The customer knows you arrive around {time}.',
     leaveNoText: 'On the way.',
@@ -250,6 +253,7 @@ export const jobs: typeof fr = {
     durationLabel: 'Length of the job',
     keep: 'Keep {time}',
     durationSaved: 'Length saved: {time}.',
+    came: 'Time',
     left: 'Left at',
     arrived: 'Arrived at',
     finished: 'Finished at',

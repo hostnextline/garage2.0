@@ -83,6 +83,18 @@ export async function doLeave(j: Job, rights: Pick<JobRights, 'mine'>): Promise<
   void where.then((pos) => sendTracking(j, { pos, afterLeave: true, driving }));
 }
 
+/** « Noter le travail fait »: an appointment written down after its day (« Date passée ») goes straight to its work and its
+    invoice: the two steps of the server one after the other, no trip, nobody's day started, no text to the customer */
+export async function doNote(j: Job): Promise<void> {
+  try {
+    if (j.status === 'booked') await jobStep(j.id, 'leave');
+    const r = await jobStep(j.id, 'arrive');
+    if (isQueued(r)) { keepAhead(j, { status: 'on_site' }); toast(t('shell.queued')); } else toast(t('jobs.did.note'), { kind: 'ok' });
+  } catch (e) {
+    refused(j, e);
+  }
+}
+
 /** « Je suis arrivé »: on site (the server ends the trip); the customer gets the invoice to pay during the work; then the
     car's km and VIN. The button is free as soon as the step is kept: the text and the car sheet follow on their own. */
 export async function doArrive(j: Job): Promise<void> {

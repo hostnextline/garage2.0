@@ -71,6 +71,20 @@ export const booking = {
     done: 'Réservé quand même : {when}. Le camion va finir plus tard que prévu.',
     banner: 'Réservé quand même dans un bloc plein : le camion va finir plus tard que prévu.'
   },
+  /* « Choisir une date »: any day, past ones too */
+  anyDate: {
+    label: 'Choisir une date',
+    hint: 'N’importe quelle date, même une date passée.',
+    tooFar: 'Cette date est trop loin. Pour réserver plus loin : Réglages → Réservations → « Réserver jusqu’à ».'
+  },
+  past: {
+    text: 'Date passée : le rendez-vous est seulement noté. Aucun texto ne part au client et les autres rendez-vous ne bougent pas.',
+    time: 'Heure du rendez-vous',
+    truck: 'Quel véhicule y est allé ?',
+    leave: 'Revenir aux prochains jours',
+    when: '{day}, à {time}',
+    queued: 'Rendez-vous gardé sur le téléphone : il sera noté dès que le réseau revient. Aucun texto ne part au client.'
+  },
   done: 'Réservé : {when}',
   doneWalkIn: 'Job ouverte',
   queued: 'Réservation gardée sur le téléphone : elle sera placée dès que le réseau revient (si le bloc est plein, tu verras la raison). Le texto de confirmation ne part pas tout seul : une fois la réservation placée, envoie-le du rendez-vous (« Renvoyer le texto de confirmation »), ou avec « Envoyer les heures aux clients » de sa journée.',

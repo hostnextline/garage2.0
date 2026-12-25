@@ -12,6 +12,7 @@ import type { JobRights } from '../../domain/jobs/rights';
 import { jobName, clockOf } from '../../shared/jobs/select';
 import { pendingJobs } from '../../shared/jobs/pending';
 import { sendText, sendTracking, trackingSent } from '../../shared/jobs/texts';
+import { notedAfter } from '../../domain/jobs/after';
 import { drives } from '../../shared/jobs/actions';
 
 /** a word of the dictionary, else the server's own value (a kind or a status the app does not know yet) */
@@ -22,6 +23,7 @@ export function TextsPanel(p: { job: Job; rights: JobRights }) {
   const msgs = messagesOf(j.id);
   const trip = activeTrip(j.id);
   const l = lang.value;
+  const after = notedAfter(j);
   const gaps = textGaps({
     status: j.status, act: p.rights.act, msgs, trip: !!trip, trackingSent: trackingSent.value.has(j.id),
     leaveWaiting: !!pendingJobs().steps.get(j.id)?.some((s) => s.action === 'leave'),
@@ -42,12 +44,12 @@ export function TextsPanel(p: { job: Job; rights: JobRights }) {
             </div>
           </div>
         )}
-        {gaps.noTracking && (
+        {gaps.noTracking && !after && (
           <Banner kind="warn" action={<Button size="sm" icon={<Send />} onClick={() => sendTracking(j, { resend: true, driving: drives(j, p.rights) })} data-testid="send-tracking">{t('jobs.text.sendTracking')}</Button>}>
             {t('jobs.text.noTracking')}
           </Banner>
         )}
-        {gaps.noInvoiceText && (
+        {gaps.noInvoiceText && !after && (
           <Banner kind="info" action={<Button size="sm" icon={<Send />} onClick={() => sendText('arrived', j, { okText: t('jobs.did.arriveInvoice', { name: jobName(j) }) })} data-testid="send-arrived">{t('jobs.text.sendArrived')}</Button>}>
             {t('jobs.text.noArrived')}
           </Banner>

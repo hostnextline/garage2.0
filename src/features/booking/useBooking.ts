@@ -142,7 +142,11 @@ export function useBooking(query: URLSearchParams) {
   // chosen, still changeable (R73)
   useEffect(() => { refreshMyRoute(); }, []);
   const routeTruck = routeDefault({ walkIn: a.walkIn, needed: truckNeeded, stored: myRoute.value, from: pickFrom, mine });
-  const effTruck = d.truckId || fixed || routeTruck;
+  /* « Date passée »: the vehicle that went is said by the person when there are several (never guessed); the garage's only
+     one goes by itself (the server's rule). A mechanic's own vehicles: his panel above asks already */
+  const past = d.choice?.at != null;
+  const pastTrucks = !a.walkIn && !mechanicOnly && active.length > 1 ? active.map((x) => x.id) : [];
+  const effTruck = d.truckId || fixed || routeTruck || (past && active.length === 1 ? active[0].id : null);
   const mayPickTruck = !a.walkIn && !mechanicOnly && (isOwner() || hasRole('office')) && active.length > 1;
 
   /* ---------- the cars, their work, the time and the price ---------- */
@@ -173,12 +177,12 @@ export function useBooking(query: URLSearchParams) {
   const quoteDone = !!quote && !ownQuoteJob && (quote.status === 'converted' || !!quote.job_id) && !(quoteJob && GONE.includes(quoteJob.status));
   const miss = missing({
     walkIn: a.walkIn, quoteDone, customerId: d.customerId, newCaller: needNew, searchKnown: d.searchKnown, callerOk: callerOk(d.caller, phoneDigits),
-    callCars, planned: planned.length, truckNeeded, truckId: d.truckId || routeTruck, choice: d.choice
+    callCars, planned: planned.length, truckNeeded: truckNeeded || (past && pastTrucks.length > 1), truckId: d.truckId || routeTruck, choice: d.choice
   });
 
   return {
     a, d, act, l, wm, bt, quote, quoteDone, copyOf, openDay, cust, needNew, belongs, planned, others: otherSums, cur, sum, allMinutes, allTotal, toConfirm, need,
-    mechanicOnly, own, pickFrom, truckNeeded, effTruck, mayPickTruck, mayForce: isOwner() || hasRole('office'), badCar, carIsBad, miss
+    mechanicOnly, own, pickFrom, truckNeeded, effTruck, past, pastTrucks, mayPickTruck, mayForce: isOwner() || hasRole('office'), badCar, carIsBad, miss
   };
 }
 export type Booking = ReturnType<typeof useBooking>;

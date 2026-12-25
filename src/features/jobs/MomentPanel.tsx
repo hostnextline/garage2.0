@@ -10,6 +10,7 @@ import { t, lang } from '../../lib/i18n';
 import { duration, clock } from '../../lib/dates';
 import { truckLabel, staffName } from '../../data/select';
 import { setJobDuration, errorMessage } from '../../data/api';
+import { notedAfter } from '../../domain/jobs/after';
 import type { JobRights } from '../../domain/jobs/rights';
 import { bookedBy } from '../../shared/jobs/bookedBy';
 import { ToldJobLine } from '../../shared/jobs/ToldBits';
@@ -44,6 +45,7 @@ export function MomentPanel(p: { job: Job; rights: JobRights; onMove: () => void
   const { job: j, rights } = p;
   const l = lang.value;
   const booked = j.status === 'booked';
+  const after = notedAfter(j);
   const byWho = bookedBy(j, staffName(j.created_by), l);
   const stop = j.stop_order != null && j.status !== 'cancelled' && j.status !== 'no_show'
     ? (booked && etaUnsure(j) ? t('jobs.moment.stopValueUnsure', { n: j.stop_order })
@@ -60,9 +62,10 @@ export function MomentPanel(p: { job: Job; rights: JobRights; onMove: () => void
           [t('jobs.moment.stop'), stop],
           [t('jobs.moment.truck'), truckLabel(j.truck_id) || null],
           [t('jobs.moment.duration'), booked && rights.duration ? null : duration(j.duration_min, l)],
-          [t('jobs.moment.left'), clockOf(j.started_at) || null],
-          [t('jobs.moment.arrived'), clockOf(j.arrived_at) || null],
-          [t('jobs.moment.finished'), clockOf(j.finished_at) || null],
+          ...(after ? [[t('jobs.moment.came'), j.eta_min != null ? clock(j.eta_min, l) : null] as [string, string | null]] : []),
+          [t('jobs.moment.left'), after ? null : clockOf(j.started_at) || null],
+          [t('jobs.moment.arrived'), after ? null : clockOf(j.arrived_at) || null],
+          [t('jobs.moment.finished'), after ? null : clockOf(j.finished_at) || null],
           [t('jobs.moment.booked'), byWho ? <span data-testid="job-booked-by">{byWho}</span> : null]
         ]} />
         {late && <Banner kind="warn" data-testid="job-late">{t('jobs.win.lateText', { time: clock(j.eta_min!, l), window: blockRange(j) })}</Banner>}

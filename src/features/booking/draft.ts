@@ -238,7 +238,7 @@ function step(d: Draft, a: Action): Draft {
     // nothing was picked; a moment of the other mode can no longer be booked (the server would refuse it, bad_block)
     case 'mode': {
       if (!d.touched) return { ...d, choice: a.bar };
-      const stale = d.choice && (d.choice.block === 'day') !== a.windows;
+      const stale = d.choice && d.choice.at == null && (d.choice.block === 'day') !== a.windows;
       return stale ? { ...d, choice: null } : d;
     }
     case 'kind': return { ...d, kind: a.kind, choice: null };

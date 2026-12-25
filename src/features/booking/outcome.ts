@@ -29,7 +29,7 @@ export function withHint(msg: string, hint: string): string {
   return msg.toLowerCase().includes(bare) ? msg : `${msg} ${hint}`.trim();
 }
 
-export function outcome(results: CarResult[], o: { total: number; walkIn: boolean; day: string | null; when: string }, w: { t: Words; bt: Words }): Outcome {
+export function outcome(results: CarResult[], o: { total: number; walkIn: boolean; past?: boolean; day: string | null; when: string }, w: { t: Words; bt: Words }): Outcome {
   const done = results.filter((r) => r.status !== 'refused');
   const booked = results.flatMap((r) => (r.status === 'booked' ? [r] : []));
   const queued = results.some((r) => r.status === 'queued');
@@ -59,6 +59,9 @@ export function outcome(results: CarResult[], o: { total: number; walkIn: boolea
     return out;
   }
   const agenda = `/agenda/${o.day}`;
+  // a day already gone, written down after: the customer is told nothing
+  if (o.past) out.texts = [];
+  if (o.past && queued) { out.toasts.push({ text: w.t('booking.past.queued'), kind: 'info', ms: 9000 }); out.go = agenda; return out; }
   // kept on the phone: placed (and refused, if it must be) when the network is back; its text is sent from
   // « À confirmer » once it is placed, the answered ones get theirs now
   if (queued) { out.toasts.push({ text: w.bt('queued'), kind: 'info', ms: 10000 }); out.go = agenda; return out; }

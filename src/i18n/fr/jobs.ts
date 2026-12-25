@@ -77,6 +77,8 @@ export const jobs = {
     leaveSub: 'Le client reçoit un texto avec ton heure d’arrivée',
     leaveSubManual: 'Tu enverras le texto toi-même : il sera prêt, avec ton heure d’arrivée',
     leaveSubQuiet: 'Le bureau voit que tu es en route',
+    note: 'Noter le travail fait',
+    noteSub: 'Date passée : aucun texto ne part au client',
     arrive: 'Je suis arrivé',
     arriveSub: 'Chez {name}',
     vin: 'Le NIV de l’auto',
@@ -114,6 +116,7 @@ export const jobs = {
   },
   /* what each step says once done */
   did: {
+    note: 'C’est noté. Vérifie le travail, puis fais la facture.',
     leave: 'En route. Le client a reçu ton heure d’arrivée.',
     leaveEta: 'En route. Le client sait que tu arrives vers {time}.',
     leaveNoText: 'En route.',
@@ -269,6 +272,7 @@ export const jobs = {
     durationLabel: 'Durée de la job',
     keep: 'Garder {time}',
     durationSaved: 'Durée enregistrée : {time}.',
+    came: 'Heure',
     left: 'Parti à',
     arrived: 'Arrivé à',
     finished: 'Fini à',

@@ -46,7 +46,7 @@ function BookForm({ query }: ScreenProps) {
   const momentPanel = a.walkIn ? null : (
     <MomentPanel key="moment" anchor={moment} act={act} title={bt('block.title')} sub={winWide ? undefined : bt('block.sub')} error={d.blockError}
       lat={d.place.lat} lng={d.place.lng} address={d.place.address} duration={b.allMinutes} truckId={b.effTruck} value={d.choice}
-      need={b.need} kind={d.kind} openDay={b.openDay} reload={d.reload} />
+      need={b.need} kind={d.kind} openDay={b.openDay} reload={d.reload} pastTrucks={b.pastTrucks} />
   );
   const customer = <CustomerPanel key="customer" customerId={d.customerId} newCaller={b.needNew} searchKnown={d.searchKnown} caller={d.caller} tried={d.tried}
     autoFocus={!d.customerId && !b.quote && !a.call} act={act} car={d.car || null} />;
@@ -54,7 +54,7 @@ function BookForm({ query }: ScreenProps) {
     forCar={b.needNew && d.callCars.length > 1 ? carName(d.car, d.callCars) : null} />;
   const notes = <NotesPanel key="notes" problem={b.cur.problem} notes={d.notes} hasLines={b.cur.items.length > 0} act={act} />;
   const truck = b.truckNeeded ? <TruckPanel key="truck" ids={b.pickFrom} truckId={b.effTruck} act={act} /> : null;
-  const options = a.walkIn ? null : <OptionsPanel key="options" pickTruck={b.mayPickTruck} truckId={d.truckId} card={d.card} act={act} />;
+  const options = a.walkIn ? null : <OptionsPanel key="options" pickTruck={b.mayPickTruck && !b.past} truckId={d.truckId} card={d.card} act={act} />;
   const summary = (withStep: boolean) => <SummaryPanel key="summary" b={b} step={withStep ? step : null} />;
   const inMain = isWide ? null : momentPanel;
 

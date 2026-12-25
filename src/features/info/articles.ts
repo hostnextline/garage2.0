@@ -228,12 +228,14 @@ export const ARTICLES: InfoArticle[] = [
       tips: [
         'L’heure exacte est calculée par l’app (la route la plus courte). Le client a le bloc ; il reçoit l’heure le jour même avec « Je pars ».',
         'Un moment marqué « loin » met beaucoup de route dans la journée : voir « Garde-route ».',
+        'Une date passée ou très loin ? « Choisir une date », au-dessus du calendrier. Pour une date passée, écris l’heure : le rendez-vous est seulement noté, aucun texto ne part au client.',
         'Si le garage réserve par plages d’arrivée (voir « Plages d’arrivée de 4 heures »), tu choisis une plage de 4 heures au lieu d’un bloc. Le reste est pareil.'
       ],
       keys: 'reserver rendez-vous rdv booking bloc matin apres-midi soir camion voiture carte nouveau prendre',
       roads: { tips: [
         'L’heure est calculée par l’app avec les vraies routes (la circulation habituelle de l’heure). Un trajet pas encore mesuré compte un temps fixe : l’heure est sûre une fois la route mesurée. Le client a le bloc ; il reçoit l’heure le jour même avec « Je pars ».',
         'Un moment marqué « loin » met beaucoup de route dans la journée : voir « Garde-route ».',
+        'Une date passée ou très loin ? « Choisir une date », au-dessus du calendrier. Pour une date passée, écris l’heure : le rendez-vous est seulement noté, aucun texto ne part au client.',
         'Si le garage réserve par plages d’arrivée (voir « Plages d’arrivée de 4 heures »), tu choisis une plage de 4 heures au lieu d’un bloc. Le reste est pareil.'
       ] }
     },
@@ -242,9 +244,9 @@ export const ARTICLES: InfoArticle[] = [
       short: '“+” → “Book an appointment”: the customer, their car, the services, then a suggested moment. The app puts them on a truck and works out the time.',
       steps: ['Tap the red “+” → “Book an appointment”.', 'Find the customer (or create them).', 'Pick their car (or add it).', 'Tick the services. The length is worked out; you can change it.', 'The garage has the car and the truck? Choose “Either”, “Car” or “Truck”.', 'Pick a suggested moment, or “Choose on the map” to see each day’s routes.', 'Tap “Book”. The customer gets a text with each service, its price and the total.'],
       example: 'Andre calls for an oil change tomorrow afternoon. The office types “Andre”, picks his Sienna, ticks “Oil change”, picks “Tomorrow, afternoon” and books. Andre gets the text: “Oil change $89.99 — Total: $89.99 + tx”.',
-      tips: ['The exact time is worked out by the app (the shortest route). The customer gets the block; the exact time comes on the day with “I’m leaving”.', 'A moment marked “far” puts a lot of driving in the day: see “Too much driving”.', 'If the garage books by arrival windows (see “4-hour arrival windows”), you pick a 4-hour window instead of a block. The rest is the same.'],
+      tips: ['The exact time is worked out by the app (the shortest route). The customer gets the block; the exact time comes on the day with “I’m leaving”.', 'A moment marked “far” puts a lot of driving in the day: see “Too much driving”.', 'A date in the past, or far ahead? “Pick a date”, above the calendar. For a past date, enter the time: the appointment is only written down, no text goes to the customer.', 'If the garage books by arrival windows (see “4-hour arrival windows”), you pick a 4-hour window instead of a block. The rest is the same.'],
       keys: 'book appointment booking block morning afternoon evening truck car map new',
-      roads: { tips: ['The time is worked out by the app with the real roads (the usual traffic of the hour). A drive not measured yet counts a fixed time: the time is sure once the road is measured. The customer gets the block; the exact time comes on the day with “I’m leaving”.', 'A moment marked “far” puts a lot of driving in the day: see “Too much driving”.', 'If the garage books by arrival windows (see “4-hour arrival windows”), you pick a 4-hour window instead of a block. The rest is the same.'] }
+      roads: { tips: ['The time is worked out by the app with the real roads (the usual traffic of the hour). A drive not measured yet counts a fixed time: the time is sure once the road is measured. The customer gets the block; the exact time comes on the day with “I’m leaving”.', 'A moment marked “far” puts a lot of driving in the day: see “Too much driving”.', 'A date in the past, or far ahead? “Pick a date”, above the calendar. For a past date, enter the time: the appointment is only written down, no text goes to the customer.', 'If the garage books by arrival windows (see “4-hour arrival windows”), you pick a 4-hour window instead of a block. The rest is the same.'] }
     }
   },
   {

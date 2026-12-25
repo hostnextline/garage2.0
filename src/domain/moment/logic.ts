@@ -112,7 +112,8 @@ export function choiceWindow(c: Pick<BlockChoice, 'win_start' | 'win_end' | 'win
 }
 /** what a choice adds to the booking sent: day and block, and for a day its window's start, or « flexible »; neither:
     the server gives the window itself. « Réserver quand même » (`force`): no window is asked, the server derives it. */
-export function choicePayload(c: BlockChoice, force = false): { day: string; block: BlockKey; win_start?: number; win_flex?: boolean } {
+export function choicePayload(c: BlockChoice, force = false): { day: string; block: BlockKey; win_start?: number; win_flex?: boolean; at?: number } {
+  if (c.at != null) return { day: c.day, block: c.block, at: c.at };
   if (c.block !== 'day') return { day: c.day, block: c.block };
   if (c.win_flex) return { day: c.day, block: 'day', win_flex: true };
   if (c.win_start != null && !force) return { day: c.day, block: 'day', win_start: c.win_start };

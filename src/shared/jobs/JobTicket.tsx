@@ -6,6 +6,7 @@ import type { Job } from '../../data/types';
 import { Ticket, StatusPill } from '../../ui';
 import { t, lang } from '../../lib/i18n';
 import { truckColor, truckLabel, vehicle, vehicleLabel, invoiceOf, activeTrip } from '../../data/select';
+import { notedAfter } from '../../domain/jobs/after';
 import { enRouteTicket } from '../../domain/jobs/when';
 import { jobName, servicesText, shortDayWord, etaWord, clockOf, proposedOf, seen, momentShort, outsideWindow, isWindowJob, blockRange } from './select';
 import './jobs.css';
@@ -20,6 +21,8 @@ function timeWord(job: Job, l: string): string {
   if ((j.status === 'booked' || j.status === 'en_route') && j.eta_min != null) return etaWord(j.eta_min, l as 'fr' | 'en');
   // « Vraies routes » on, a trip before this stop not measured yet: the plan's time is not said (final-guess G1)
   if (j.status === 'booked' && j.eta_measured === false) return t('jobs.order.etaUnmeasured');
+  // written down after its day: the hour of the visit, never the clock of the day it was typed
+  if (notedAfter(job)) return job.eta_min != null ? etaWord(job.eta_min, l as 'fr' | 'en') : '';
   if (j.status === 'on_site' && j.arrived_at) return t('jobs.arrivedAt', { time: clockOf(j.arrived_at, l as 'fr' | 'en') });
   if (j.status === 'done' && j.finished_at) return t('jobs.finishedAt', { time: clockOf(j.finished_at, l as 'fr' | 'en') });
   return '';

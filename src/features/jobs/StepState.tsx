@@ -12,6 +12,7 @@ import type { NextStep } from '../../domain/jobs/steps';
 import { isOpen } from '../../domain/jobs/billing';
 import type { JobRights } from '../../domain/jobs/rights';
 import { dayInSentence, blockRange, clockOf, driverName, capFirst, seen } from '../../shared/jobs/select';
+import { notedAfter } from '../../domain/jobs/after';
 import { doReopen } from '../../shared/jobs/actions';
 import { JobTicket } from '../../shared/jobs/JobTicket';
 
@@ -27,7 +28,7 @@ export function StepState(p: { job: Job; step: NextStep; rights: JobRights; onCo
           <CircleCheckBig class="jobs-state-icon" aria-hidden="true" />
           <div class="grow">
             <h2 class="jobs-state-title">{t('jobs.done.title')}</h2>
-            {j.finished_at && <p class="muted" style={{ margin: 0 }}>{t('jobs.done.at', { time: clockOf(j.finished_at) })}</p>}
+            {j.finished_at && !notedAfter(j) && <p class="muted" style={{ margin: 0 }}>{t('jobs.done.at', { time: clockOf(j.finished_at) })}</p>}
             {j.pay_later && !s.paid && <p class="small" style={{ margin: '6px 0 0' }}>{j.pay_later_reason ? t('jobs.done.laterReason', { reason: j.pay_later_reason }) : t('jobs.done.later')}</p>}
             {!!s.due && <p class="jobs-due">{t('jobs.done.due', { amount: money(s.due, lang.value) })}</p>}
           </div>

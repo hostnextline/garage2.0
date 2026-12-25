@@ -7,7 +7,7 @@
    tap until the step it started is settled either, then for that moment. */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { signal } from '@preact/signals';
-import { type LucideIcon, Truck, MapPinCheck, ScanLine, Signature, PenLine, Wrench, ReceiptText, HandCoins, CircleCheckBig, FilePlus2 } from 'lucide-preact';
+import { type LucideIcon, Truck, MapPinCheck, ScanLine, Signature, PenLine, Wrench, ReceiptText, HandCoins, CircleCheckBig, FilePlus2, ClipboardCheck } from 'lucide-preact';
 import type { Job, JobItem } from '../../data/types';
 import { BigStep } from '../../ui';
 import { t, lang } from '../../lib/i18n';
@@ -20,15 +20,15 @@ import { job as jobById } from '../../data/select';
 import type { NextStep, StepKind } from '../../domain/jobs/steps';
 import type { JobRights } from '../../domain/jobs/rights';
 import { jobFirstName, customerGetsTexts, invoiceWaiting } from './select';
-import { doLeave, doArrive, doFinish, doVin } from './actions';
+import { doLeave, doNote, doArrive, doFinish, doVin } from './actions';
 import './jobs.css';
 
 const ICONS: Partial<Record<StepKind, LucideIcon>> = {
-  leave: Truck, arrive: MapPinCheck, vin: ScanLine, waiver: Signature, answer: PenLine, work: Wrench, invoice: ReceiptText, unbilled: FilePlus2,
+  leave: Truck, note: ClipboardCheck, arrive: MapPinCheck, vin: ScanLine, waiver: Signature, answer: PenLine, work: Wrench, invoice: ReceiptText, unbilled: FilePlus2,
   pay: HandCoins, finish: CircleCheckBig, blocked: HandCoins
 };
 /** the steps that are a button (the others are a state: done, closed, later, none) */
-export const PRESSABLE: StepKind[] = ['leave', 'arrive', 'vin', 'waiver', 'answer', 'work', 'invoice', 'unbilled', 'pay', 'finish', 'blocked'];
+export const PRESSABLE: StepKind[] = ['leave', 'note', 'arrive', 'vin', 'waiver', 'answer', 'work', 'invoice', 'unbilled', 'pay', 'finish', 'blocked'];
 /** the steps that need the job sheet's own pieces, and the ?do= that opens it ready for them (the missing work is put
     on the invoice from the invoice) */
 const ON_SHEET: Partial<Record<StepKind, string>> = { waiver: 'waiver', answer: 'answer', work: 'work', invoice: 'invoice', unbilled: 'invoice', pay: 'pay' };
@@ -61,6 +61,7 @@ function stepWords(j: Job, s: NextStep): { label: string; sub: string } {
       const sub = !customerGetsTexts(j) ? t('jobs.step.leaveSubQuiet') : me.value?.texts_online === false ? t('jobs.step.leaveSubManual') : t('jobs.step.leaveSub');
       return { label: t('jobs.step.leave'), sub };
     }
+    case 'note': return { label: t('jobs.step.note'), sub: t('jobs.step.noteSub') };
     case 'arrive': return { label: t('jobs.step.arrive'), sub: t('jobs.step.arriveSub', { name: jobFirstName(j) }) };
     case 'vin': return { label: t('jobs.step.vin'), sub: t('jobs.step.vinSub') };
     case 'waiver': return { label: t('jobs.step.waiver'), sub: t('jobs.step.waiverSub') };
@@ -135,7 +136,7 @@ export function StepButton(p: StepButtonProps) {
   const sheet = ON_SHEET[s.kind];
   const button = s.kind === 'blocked' ? <BigStep {...common} href={`#/job/${s.jobId}`} />
     : sheet ? (p.onUi ? <BigStep {...common} onClick={() => p.onUi!(s)} /> : <BigStep {...common} href={`#/job/${j.id}?do=${sheet}${s.itemId && s.kind === 'answer' ? `&item=${s.itemId}` : ''}`} />)
-      : <BigStep {...common} onClick={held(key, s.kind === 'leave' ? () => doLeave(j, p.rights) : s.kind === 'arrive' ? () => doArrive(j) : s.kind === 'vin' ? () => doVin(j) : () => doFinish(j, p.rights))} />;
+      : <BigStep {...common} onClick={held(key, s.kind === 'leave' ? () => doLeave(j, p.rights) : s.kind === 'note' ? () => doNote(j) : s.kind === 'arrive' ? () => doArrive(j) : s.kind === 'vin' ? () => doVin(j) : () => doFinish(j, p.rights))} />;
   // the pause is not a « disabled » look: the button keeps its colours (jobs.css, .jobs-stepbtn)
   return <span class={`jobs-stepbtn${cooling ? ' is-cooling' : ''}`}>{button}</span>;
 }

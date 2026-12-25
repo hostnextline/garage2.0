@@ -55,16 +55,19 @@ export interface BookInput {
   /** « Plages d'arrivée » (block 'day'): the window chosen (its start, minutes of the day; the server keeps the stop inside it), or
       win_flex: any time that day, the window is fixed the evening before */
   win_start?: number | null; win_flex?: boolean;
+  /** « Date passée »: the minute he came (sent with bookPast only) */
+  at?: number | null;
 }
 export type ItemInput = Partial<JobItem> & { description: string };
 /** what the outbox says of a booking (the « en attente » and « refusé » lists, the stuck banner): whose and when, so a
     booking kept in a basement and refused later still says whom to call back (e2e-plages-01), like `paymentLabel`.
     « Réservation · Ines Tremblay · samedi 21 novembre, entre 9 h et 13 h » / « …, matin » / « …, dans la journée » */
-export function bookingLabel(job: Pick<BookInput, 'customer_id' | 'day' | 'block' | 'win_start' | 'win_flex'>): string {
+export function bookingLabel(job: Pick<BookInput, 'customer_id' | 'day' | 'block' | 'win_start' | 'win_flex' | 'at'>): string {
   const l = lang.value;
   const who = customerName(getRow<Customer>('customers', job.customer_id));
   let when: string;
-  if (job.block === 'day' && job.win_start != null && !job.win_flex) {
+  if (job.at != null) when = clock(job.at, l);
+  else if (job.block === 'day' && job.win_start != null && !job.win_flex) {
     // the window's length as the server cuts it (public.win_len)
     const b = settings.value.booking;
     const len = Math.max(30, (b.win_before_min ?? 60) + (b.win_after_min ?? 180));
@@ -77,6 +80,13 @@ export async function bookJob(job: BookInput, items: ItemInput[]) {
   guard();
   const id = job.id || uuid();
   return callRpc<{ ok: boolean; job_id: string; truck_id: string | null; forced?: boolean }>('book_job', { p_job: { ...job, id }, p_items: items }, { label: bookingLabel(job) }).then((r) => ({ ...r, id }));
+}
+/** « Date passée »: an appointment of a day already gone, written down after (`job.at`: the minute he came). Nothing is
+    planned nor texted; a vehicle must be said when the garage has several. */
+export async function bookPast(job: BookInput, items: ItemInput[]) {
+  guard();
+  const id = job.id || uuid();
+  return callRpc<{ ok: boolean; job_id: string; truck_id: string | null; forced?: boolean }>('book_past', { p_job: { ...job, id }, p_items: items }, { label: bookingLabel(job) }).then((r) => ({ ...r, id }));
 }
 /** `opts.queue: false`: a move that must happen now or not at all (never kept on the phone for later: R188).
     `win.at` (« exact move », STATE.md S2): the minute pointed; the appointment is planned to arrive at that very minute,

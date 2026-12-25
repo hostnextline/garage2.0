@@ -1018,6 +1018,17 @@ parc »); a lower-case « est » after a name is the direction
   no straight line); `route_source` says `tomtom`, `osrm`, `osrm-backup` or null. A copy of the server with `OSRM_BASE` set
   (the tests) asks `<OSRM_BASE>-backup` as its second planner, never the real one (`OSRM_BACKUP_BASE` names another); the
   stand-in fails on demand (`/control?tomtom=fail`, `?osrm=fail`, `?osrm_backup=fail`).
+- « Choisir une date » / « Date passée » (Part 32, `20261225000100_date_passee.sql`; Hassan, 2026-12-25: « make it able to take an
+  apt any date (including past dates) »; NOT on live until the migration is run there, BEFORE its app is published): the moment panel of
+  the booking screen has a date field on top. A coming day opens the picker there (up to `horizon_days`, raised to 365 by the
+  migration). A day gone shows `PastMoment` (the hour, and the vehicle when there are several) and books with `book_past(op, job, items)`
+  (`job.at` = the minute): nothing planned, no other job touched, a closed day is fine, the rights of `book_job`; today and later
+  refused `not_past`. No text: the app sends none and `tell_state` is null for a past day. Such a job is known by its row
+  (`notedAfter`, `src/domain/jobs/after.ts`: created on a later day than its own): its red button is « Noter le travail fait »
+  (`doNote`: leave + arrive, no trip, no text), then the invoice (no VIN nor signature step); its clocks (left, arrived,
+  finished) are not shown. The agenda's past day has « Ajouter un rendez-vous à cette date ». The invoice carries the day it is
+  finished, not the visit's. Not done: moving an existing appointment to a past day; a past hour of today (« Client sans
+  rendez-vous » does it). Tests: `src/domain/jobs/after.test.ts`, `tests/db/date-passee.test.mjs`, `tests/e2e/date-passee.test.cjs`.
 
 ## Ideas not done yet
 

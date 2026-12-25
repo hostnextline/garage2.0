@@ -4,7 +4,7 @@ import { useRef, type MutableRef } from 'preact/hooks';
 import { navigate } from '../../platform/router';
 import { t } from '../../lib/i18n';
 import { vehicle as vehicleRow, customer as customerRow, settings } from '../../data/select';
-import { bookJob, walkIn, errorMessage, saveCustomer, saveVehicle, suggestBlocks, type Suggestion } from '../../data/api';
+import { bookJob, bookPast, walkIn, errorMessage, saveCustomer, saveVehicle, suggestBlocks, type Suggestion } from '../../data/api';
 import { net } from '../../data/sync';
 import { farQuestion, farLimits } from '../../domain/moment/logic';
 import { choiceWords, type BlockChoice } from '../../domain/moment/choice';
@@ -31,7 +31,7 @@ function whenSaid(c: BlockChoice, forced: boolean, l: 'fr' | 'en'): string {
 const FAR_WAIT_MS = 4000;
 /** the same moment (day, block, window or « flexible ») */
 const sameChoice = (x: BlockChoice | null, y: BlockChoice | null): boolean =>
-  x === y || (!!x && !!y && x.day === y.day && x.block === y.block && (x.win_start ?? null) === (y.win_start ?? null) && !!x.win_flex === !!y.win_flex);
+  x === y || (!!x && !!y && x.day === y.day && x.block === y.block && (x.win_start ?? null) === (y.win_start ?? null) && (x.at ?? null) === (y.at ?? null) && !!x.win_flex === !!y.win_flex);
 
 export interface Anchors { moment: MutableRef<HTMLElement | null> }
 /** the panel to fix for a new caller: the name and number, or the cars */
@@ -95,7 +95,8 @@ export function useSubmit(b: Booking, at: Anchors): () => Promise<void> {
     // an address typed right before the tap: its position is found now (at most 2.5 s, never without signal), so the
     // new caller's file and the appointment are not saved without one (R164, customers-a-05)
     const found = await withPosition(tapped.d.place);
-    if (choice && !(await farAsk(choice, tapped, found))) return;
+    // a day already gone is written down as it was: no route to look at
+    if (choice && choice.at == null && !(await farAsk(choice, tapped, found))) return;
     // what is on screen now. The moment changed or something was taken off while waiting: nothing is booked, the
     // next tap asks for what is there
     const b = live.current;
@@ -115,13 +116,13 @@ export function useSubmit(b: Booking, at: Anchors): () => Promise<void> {
     };
     const jobs = visitJobs(cars, base, { choice, taxes: settings.value.taxes, carOf });
     const results = await sendVisit(jobs, { walkIn: a.walkIn, choice, mayForce: b.mayForce }, {
-      book: bookJob, walkIn, message: errorMessage,
+      book: choice?.at != null ? bookPast : bookJob, walkIn, message: errorMessage,
       askForce: (msg) => ask({ title: bt('force.title'), text: `${msg} ${t('booking.force.text')}`, ok: t('booking.force.ok'), cancel: bt('force.cancel'), danger: true })
     });
     // « Réserver quand même »: the server gives the window from where the stop ends up, so the words say the day
     const forced = results.some((r) => r.status === 'booked' && r.sentForced);
     const when = choice ? whenSaid(choice, forced, l) : '';
-    const o = outcome(results, { total: jobs.length, walkIn: a.walkIn, day: choice?.day ?? null, when }, { t, bt });
+    const o = outcome(results, { total: jobs.length, walkIn: a.walkIn, past: choice?.at != null, day: choice?.day ?? null, when }, { t, bt });
     for (const x of o.toasts) toast(x.text, { kind: x.kind, ms: x.ms });
     // the screen's state first (what was booked leaves it), then where the eyes go
     if (!o.go && o.done.length) b.act({ t: 'booked', keys: o.done, ids: jobs.filter((j) => o.done.includes(j.key)).map((j) => j.job.id!) });

@@ -71,6 +71,19 @@ export const booking: typeof fr = {
     done: 'Booked anyway: {when}. The truck will finish later than planned.',
     banner: 'Booked anyway in a full block: the truck will finish later than planned.'
   },
+  anyDate: {
+    label: 'Pick a date',
+    hint: 'Any date, even one in the past.',
+    tooFar: 'This date is too far ahead. To book further: Settings → Bookings → “Book up to”.'
+  },
+  past: {
+    text: 'Past date: the appointment is only written down. No text goes to the customer and the other appointments do not move.',
+    time: 'Time of the appointment',
+    truck: 'Which vehicle went?',
+    leave: 'Back to the coming days',
+    when: '{day}, at {time}',
+    queued: 'Appointment kept on the phone: it will be written down as soon as the signal is back. No text goes to the customer.'
+  },
   done: 'Booked: {when}',
   doneWalkIn: 'Job opened',
   queued: 'Booking kept on this phone: it will be placed as soon as the network is back (if the block is full, you will see why). The confirmation text does not go by itself: once the booking is placed, send it from the appointment (« Send the confirmation text again »), or with “Send the times to customers” of its day.',

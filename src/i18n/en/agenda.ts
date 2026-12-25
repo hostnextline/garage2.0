@@ -11,6 +11,7 @@ export const agenda: typeof fr = {
     next: 'Next day',
     today: 'Today',
     pick: 'Pick a date',
+    addPast: 'Add an appointment on this date',
     count: { zero: 'No jobs', one: '{n} job', other: '{n} jobs' },
     trucks: { zero: 'no truck working', one: '{n} truck working', other: '{n} trucks working' },
     summary: '{jobs}, {trucks}',

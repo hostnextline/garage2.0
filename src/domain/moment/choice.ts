@@ -1,9 +1,9 @@
 /* The moment chosen for an appointment, shared by the two pickers (blocks, « Plages d'arrivée ») and the screens that
    show or send a choice. */
-import { today as todayOf, type BlockKey } from '../../lib/dates';
+import { clock, longDay, today as todayOf, type BlockKey } from '../../lib/dates';
 import { t, lang } from '../../lib/i18n';
 import { blocks, settings } from '../../data/select';
-import { blockPhrase, blockPhraseWithHours, windowPhrase, windowWords } from './words';
+import { blockPhrase, blockPhraseWithHours, relativeDay, windowPhrase, windowWords } from './words';
 import { choiceWindow, WIN_LEN, type FarInfo, type FarSeen } from './logic';
 
 export interface BlockChoice {
@@ -13,6 +13,8 @@ export interface BlockChoice {
   win_start?: number | null; win_end?: number | null; win_flex?: boolean;
   /** the estimated arrival of the moment offered (for « Voir sur la carte ») */
   eta?: number | null;
+  /** « Date passée »: the minute he came, on a day already gone (written down after: the server's book_past) */
+  at?: number | null;
   /** the vehicle the server would send at that moment (for the map only: the booking leaves the choice to the app) */
   truck?: string | null;
 }
@@ -61,10 +63,12 @@ export function winLen(): number {
   return n > 0 ? n : WIN_LEN;
 }
 
+const capped = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 /** « Demain matin, 8 h à 12 h » for a choice (used by the summary of the screens that show a choice); a day booked by
     window: « Demain, entre 14 h et 18 h », « Demain, dans la journée (plage confirmée la veille) » */
 export function choiceWords(c: BlockChoice | null, l = lang.value): string {
   if (!c) return '';
+  if (c.at != null) return t('booking.past.when', { day: capped(relativeDay(c.day, todayOf(), l) || longDay(c.day, l)), time: clock(c.at, l) }, l);
   if (c.block === 'day') {
     const win = choiceWindow(c, winLen());
     const flex = windowPhrase(c.day, null, todayOf(), l);

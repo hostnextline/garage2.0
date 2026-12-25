@@ -24,7 +24,7 @@ after(() => pool.end());
  *  each checks hours_all() inside, tested in heures.test.mjs). */
 const APP = [
   'service_part_set', 'shift_save', 'shift_remove',
-  'access_of', 'apply_hours', 'blocks_overview', 'book_job', 'coffre_add', 'coffre_remove', 'coffre_report', 'dashboard',
+  'access_of', 'apply_hours', 'blocks_overview', 'book_job', 'book_past', 'coffre_add', 'coffre_remove', 'coffre_report', 'dashboard',
   'extra_answer', 'inventory_buy', 'inventory_delete', 'invoice_finish', 'invoice_for_job', 'invoice_reopen', 'invoice_void',
   'job_customer', 'job_item_price', 'job_step', 'lock_windows', 'member_update', 'move_job', 'my_access', 'payment_add', 'payment_remove',
   'public_track', 'recon_ack', 'recon_now', 'recon_summary', 'report_position', 'rights_table', 'set_job_duration', 'set_role_rights', 'set_stop_order', 'set_truck_start',

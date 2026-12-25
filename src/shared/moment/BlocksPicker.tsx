@@ -60,8 +60,9 @@ export function BlocksPicker(p: BlockPickerProps) {
   const stale = sugg.status === 'loading';
 
   /* ---------- the calendar (device copy) ---------- */
-  const [page, setPage] = useState(0);
   const pageOf = (day: string) => Math.max(0, Math.floor(daysBetween(today, day) / PAGE));
+  // a date typed above the picker (« Choisir une date ») opens at its page
+  const [page, setPage] = useState(() => (p.openDay ? pageOf(p.openDay) : 0));
   // a block chosen from outside (address bar, a suggestion far away): show its page
   useEffect(() => { if (p.value && daysBetween(today, p.value.day) >= 0) setPage(pageOf(p.value.day)); }, [p.value?.day]);
   const start = addDays(today, page * PAGE);

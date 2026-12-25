@@ -3,9 +3,10 @@
    « Personne ne travaille ce jour-là ».
    Part 28: under the week strip, the day bar: « Réorganiser la journée » (who may rearrange that day: mayOrderDay) and the
    line « N clients n'ont pas leur nouvelle heure » with its button (owner / « Réserver », only when someone is due). */
-import { CalendarSearch, ListOrdered } from 'lucide-preact';
+import { CalendarSearch, ListOrdered, Plus } from 'lucide-preact';
 import { t } from '../../lib/i18n';
-import type { Day } from '../../lib/dates';
+import { today as todayOf, type Day } from '../../lib/dates';
+import { href } from '../../platform/router';
 import { may } from '../../domain/rights';
 import { Panel, Button, Empty } from '../../ui';
 import { JobTicket } from '../../shared/jobs/JobTicket';
@@ -53,13 +54,19 @@ export function DayView(p: { day: Day; plan: DayPlan; onDay: (d: Day) => void })
 /** « Réorganiser la journée » and the day's line of customers who do not have their new hours (Part 28, §2.1, §3.2) */
 function DayBar(p: { day: Day }) {
   const order = mayOrderDay(p.day);
+  const past = p.day < todayOf() && may.book();
   const due = can('book') && clientsDue(p.day, allJobs.value, tellCtx()) > 0;
-  if (!order && !due) return null;
+  if (!order && !due && !past) return null;
   return (
     <div class="agenda-daybar" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--sp-3)' }} data-testid="agenda-daybar">
       {order && (
         <div class="row-wrap">
           <Button size="sm" variant="secondary" icon={<ListOrdered size={16} />} onClick={() => openDayOrder(p.day)} data-testid="agenda-reorg">{t('reorg.open')}</Button>
+        </div>
+      )}
+      {past && (
+        <div class="row-wrap">
+          <Button size="sm" variant="secondary" icon={<Plus size={16} />} href={href('/book', { day: p.day, block: 'day' })} data-testid="agenda-add-past">{t('agenda.day.addPast')}</Button>
         </div>
       )}
       <ToldBanner day={p.day} />

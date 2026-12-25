@@ -1,6 +1,7 @@
 /* The « … » menu of a job: which shortcuts this person gets, in their order. Pure (tested in menu.test.ts). */
 import type { Job } from '../../data/types';
 import type { JobRights } from './rights';
+import { notedAfter } from './after';
 
 export type MenuKey = 'edit' | 'resend' | 'tracking' | 'arrived' | 'link' | 'first' | 'order' | 'move' | 'truck' | 'back' | 'noshow' | 'cancel' | 'coffre' | 'reopen';
 export interface MenuContext {
@@ -25,17 +26,19 @@ type Rights = Pick<JobRights, 'text' | 'act' | 'order' | 'move' | 'backFromDone'
 export function mayBack(s: Job['status'], r: Pick<JobRights, 'act' | 'backFromDone'>): boolean {
   return s === 'en_route' || s === 'on_site' ? r.act : s === 'done' ? r.backFromDone : false;
 }
-export function jobMenu(j: Pick<Job, 'status' | 'truck_id' | 'coffre_id'>, r: Rights, c: MenuContext): MenuKey[] {
+export function jobMenu(j: Pick<Job, 'status' | 'truck_id' | 'coffre_id'> & { day?: string; created_at?: string | null }, r: Rights, c: MenuContext): MenuKey[] {
   const s = j.status;
   const booked = s === 'booked';
+  // written down after its day: no text to send again, no route to put in order
+  const after = !!j.day && notedAfter({ day: j.day, created_at: j.created_at });
   const out: (MenuKey | false)[] = [
     c.edit && 'edit',
-    booked && r.text && 'resend',
-    s === 'en_route' && r.act && 'tracking',
-    s === 'on_site' && r.act && !c.invoiceDone && c.arrivalText && 'arrived',
+    booked && r.text && !after && 'resend',
+    s === 'en_route' && r.act && !after && 'tracking',
+    s === 'on_site' && r.act && !after && !c.invoiceDone && c.arrivalText && 'arrived',
     c.link && 'link',
-    booked && r.order && !!j.truck_id && 'first',
-    booked && r.order && !!j.truck_id && 'order',
+    booked && r.order && !after && !!j.truck_id && 'first',
+    booked && r.order && !after && !!j.truck_id && 'order',
     booked && r.move && 'move',
     c.truck && 'truck',
     mayBack(s, r) && 'back',

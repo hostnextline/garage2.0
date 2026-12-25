@@ -1,6 +1,8 @@
 /* The one next action of a job (the red button), decided from the job, its work, its invoice and what the person may
    do. Pure: the job sheet and « Ma journée » ask the same question and get the same answer.
 
+   noted after its day (« Date passée », after.ts): « Noter le travail fait » (no trip, no text), then on site without the
+               VIN nor the signature asked: the invoice, the payment, the end
    booked    → Je pars (not before the day; not while this truck has an unpaid job on site: the server refuses it)
    en_route  → Je suis arrivé
    on_site   → the next missing piece, in order: the car's VIN (scanned, typed, or a car of the customer that has one), the
@@ -9,12 +11,13 @@
    done      → nothing to press (the PAYÉ stamp; what is left to collect)
    cancelled, no_show → closed */
 import type { Job, JobItem, Invoice } from '../../data/types';
+import { notedAfter } from './after';
 import { BILLABLE, liveInvoice, draftIsStale, unbilledWork, billable } from './billing';
 
 export { BILLABLE, draftIsStale };
 
 export type StepKind =
-  | 'leave' | 'arrive' | 'vin' | 'waiver' | 'answer' | 'work' | 'invoice' | 'unbilled' | 'pay' | 'finish'
+  | 'leave' | 'note' | 'arrive' | 'vin' | 'waiver' | 'answer' | 'work' | 'invoice' | 'unbilled' | 'pay' | 'finish'
   | 'blocked' | 'later' | 'done' | 'closed' | 'none';
 
 export interface StepRights {
@@ -59,7 +62,7 @@ export interface NextStep {
   count?: number;
 }
 
-type JobLike = Pick<Job, 'id' | 'status' | 'day' | 'waiver_signed_at' | 'pay_later'> & { coffre_id?: string | null };
+type JobLike = Pick<Job, 'id' | 'status' | 'day' | 'waiver_signed_at' | 'pay_later'> & { coffre_id?: string | null; created_at?: string | null };
 type ItemLike = Pick<JobItem, 'id' | 'status'> & { deleted_at?: string | null; created_at?: string; answered_at?: string | null };
 type InvoiceLike = Pick<Invoice, 'status' | 'total_cents' | 'paid_cents' | 'lines'> & { deleted_at?: string | null; issued_at?: string | null };
 
@@ -73,6 +76,7 @@ export function nextStep(job: JobLike, items: ItemLike[], invoice: InvoiceLike |
   const covered = issued && waitingCents > 0 && due === 0;
   // paid by the « Coffre » (family and friends): no invoice, settled
   const paid = (!!inv && inv.status === 'paid') || !!job.coffre_id || covered;
+  const after = notedAfter(job);
   switch (job.status) {
     case 'cancelled':
     case 'no_show':
@@ -83,13 +87,15 @@ export function nextStep(job: JobLike, items: ItemLike[], invoice: InvoiceLike |
       if (!rights.act) return { kind: 'none' };
       if (job.day > ctx.today) return { kind: 'later' };
       if (ctx.blockedBy && ctx.blockedBy !== job.id) return { kind: 'blocked', jobId: ctx.blockedBy };
+      if (after) return { kind: 'note' };
       return { kind: 'leave' };
     case 'en_route':
+      if (after && rights.act) return { kind: 'note' };
       return rights.act ? { kind: 'arrive' } : { kind: 'none' };
     case 'on_site': {
       if (!rights.act) return { kind: 'none' };
-      if (ctx.needVin) return { kind: 'vin' };
-      if (!job.waiver_signed_at) return { kind: 'waiver' };
+      if (ctx.needVin && !after) return { kind: 'vin' };
+      if (!job.waiver_signed_at && !after) return { kind: 'waiver' };
       if (job.coffre_id) return { kind: 'finish' };
       const open = items.filter((i) => !i.deleted_at);
       // the customer answers proposed work first, whatever the invoice: accepted, it is billed; refused, it is not

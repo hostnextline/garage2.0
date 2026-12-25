@@ -11,6 +11,7 @@ export const agenda = {
     next: 'Jour d’après',
     today: 'Aujourd’hui',
     pick: 'Choisir une date',
+    addPast: 'Ajouter un rendez-vous à cette date',
     count: { zero: 'Aucune job', one: '{n} job', other: '{n} jobs' },
     trucks: { zero: 'aucun camion au travail', one: '{n} camion au travail', other: '{n} camions au travail' },
     summary: '{jobs}, {trucks}',

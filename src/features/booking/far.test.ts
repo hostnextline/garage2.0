@@ -50,7 +50,9 @@ describe('the address bar', () => {
     expect(barChoice(q('copy=j-3&day=2026-11-18&block=day&win=840'), o(true))).toBeNull();
     expect(barChoice(q('day=2026-11-16&block=day&win=840'), o(true))).toBeNull();
     expect(openDayOf(q('day=2026-11-18&block=pm'), true)).toBe('2026-11-18');
-    expect(openDayOf(q('day=2026-11-18&block=pm'), false)).toBeNull();
+    expect(openDayOf(q('day=2026-11-18&block=pm'), false, '2026-11-16')).toBeNull();
+    // a day already gone (« Date passée ») opens in both modes
+    expect(openDayOf(q('day=2026-11-18&block=pm'), false, '2026-11-20')).toBe('2026-11-18');
   });
   it('« Appel entrant »: the start (the address by default), the name GoHighLevel knows, the number', () => {
     expect(q('call=1&start=job&phone=438&name=Mario%20de%20la%20Rue')).toMatchObject({ call: true, start: 'job', caller: { first: 'Mario', last: 'de la Rue', phone: '438' } });

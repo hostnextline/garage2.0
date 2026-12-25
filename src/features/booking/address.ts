@@ -8,6 +8,8 @@ import { parseChoice } from '../../domain/moment/logic';
 import type { BlockChoice } from '../../domain/moment/choice';
 import type { CallStart } from './calls';
 import type { Caller } from './draft';
+import { today as todayOf } from '../../lib/dates';
+import { isPastDay } from '../../domain/jobs/after';
 
 export interface BookAddress {
   walkIn: boolean; quoteId: string | null; customerId: string | null; vehicleId: string | null; copyId: string | null;
@@ -42,8 +44,11 @@ export function barChoice(a: BookAddress, o: { windows: boolean; len: number; to
   return o.started(c.day, c.block) ? null : c;
 }
 /** « Plages d'arrivée »: the day the address says, opened in the picker */
-export function openDayOf(a: BookAddress, windows: boolean): string | null {
-  return windows && !a.walkIn ? parseChoice(a.day, a.block, { windows: true })?.day ?? null : null;
+export function openDayOf(a: BookAddress, windows: boolean, today: string = todayOf()): string | null {
+  if (a.walkIn) return null;
+  // a day already gone (« Ajouter un rendez-vous » of a past day in the agenda) opens there in both modes
+  if (isPastDay(a.day, today)) return a.day;
+  return windows ? parseChoice(a.day, a.block, { windows: true })?.day ?? null : null;
 }
 /** where « Retour » goes when there is no history */
 export function backOf(a: BookAddress, quoteId: string | null): string {

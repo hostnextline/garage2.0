@@ -8,7 +8,7 @@ import type { Action } from './draft';
 
 type Act = (a: Action) => void;
 
-function TruckChips(p: { label: string; value: string | null; ids: string[]; auto: boolean; act: Act }) {
+export function TruckChips(p: { label: string; value: string | null; ids: string[]; auto: boolean; act: Act }) {
   return (
     <Chips label={p.label} value={[p.value || '']} onValue={(v) => p.act({ t: 'truck', id: v[0] || null })}
       options={[...(p.auto ? [{ value: '', label: t('booking.options.truckAuto') }] : []), ...p.ids.map((id) => ({
