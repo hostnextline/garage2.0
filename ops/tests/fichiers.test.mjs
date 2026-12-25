@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import path, { join } from 'node:path';
 
 // the repository's root: found from here, so the file may move
@@ -112,7 +113,7 @@ test('the cutover runbook is exact for this tree: the six migrations in order, t
   // them, 20261119000100_heures, is already on live (aa1b4e6): the runbook names it as « not to apply ». The ones of a
   // later Part with its own runbook (Part 28: ops/live/PARTIE28.md; Part 29: ops/live/PARTIE29.md; Part 31: ops/live/PARTIE31.md)
   // are that runbook's, not CUTOVER's
-  const rb28 = ['ops/live/PARTIE28.md', 'ops/live/PARTIE29.md', 'ops/live/PARTIE31.md'].map((f) => (existsSync(join(ROOT, f)) ? lire(f) : '')).join('\n');
+  const rb28 = ['ops/live/PARTIE28.md', 'ops/live/PARTIE29.md', 'ops/live/PARTIE31.md', 'ops/live/PARTIE32.md'].map((f) => (existsSync(join(ROOT, f)) ? lire(f) : '')).join('\n');
   const neuves = readdirSync(join(ROOT, 'supabase/migrations')).filter((f) => f.endsWith('.sql') && f > '20261115000100_zzz' && !rb28.includes(f)).sort();
   assert.ok(neuves.length >= 6);
   let avant = -1;
@@ -149,7 +150,7 @@ test('Part 27 alone, from today\'s live (the rebuild went live 2026-11-21): its 
     assert.ok(rb.includes(x), 'PARTIE27.md speaks of ' + x);
   // the one migration Part 27 added to live's (and nothing else in supabase/migrations is newer, but Part 28's, Part 29's and
   // Part 31's: ops/live/PARTIE28.md, ops/live/PARTIE29.md, ops/live/PARTIE31.md)
-  const rb28 = ['ops/live/PARTIE28.md', 'ops/live/PARTIE29.md', 'ops/live/PARTIE31.md'].map((f) => (existsSync(join(ROOT, f)) ? lire(f) : '')).join('\n');
+  const rb28 = ['ops/live/PARTIE28.md', 'ops/live/PARTIE29.md', 'ops/live/PARTIE31.md', 'ops/live/PARTIE32.md'].map((f) => (existsSync(join(ROOT, f)) ? lire(f) : '')).join('\n');
   const neuves = readdirSync(join(ROOT, 'supabase/migrations')).filter((f) => f.endsWith('.sql') && f > '20261119000100_zzz' && !rb28.includes(f));
   assert.deepEqual(neuves, ['20261119000200_vraies_routes.sql']);
   // the four functions it redeploys exist, the order: drive first (it needs the migration)
@@ -174,7 +175,7 @@ test('Part 28 after Part 27 (REARRANGE.md §6.5, §7.3 b): its own runbook from 
     assert.ok(rb.includes(x), 'PARTIE28.md speaks of ' + x);
   // Part 28's migration is the only one after Part 27's (but a later Part's own: Part 29, ops/live/PARTIE29.md; Part 31,
   // ops/live/PARTIE31.md), and Part 27's is named by its version only (it is live: not to apply)
-  const rb29 = ['ops/live/PARTIE29.md', 'ops/live/PARTIE31.md'].map((f) => (existsSync(join(ROOT, f)) ? lire(f) : '')).join('\n');
+  const rb29 = ['ops/live/PARTIE29.md', 'ops/live/PARTIE31.md', 'ops/live/PARTIE32.md'].map((f) => (existsSync(join(ROOT, f)) ? lire(f) : '')).join('\n');
   const after27 = readdirSync(join(ROOT, 'supabase/migrations')).filter((f) => f.endsWith('.sql') && f > '20261119000200_zzz' && !rb29.includes(f)).sort();
   assert.deepEqual(after27, ['20261122000100_reorganiser.sql']);
   assert.ok(!rb.includes('20261119000200_vraies_routes.sql'), 'Part 27 is not one of this runbook\'s migrations');
@@ -217,7 +218,7 @@ test('Part 29 after Part 28 (Hassan, 2026-11-22: the dragged stop keeps the hour
     assert.ok(rb.includes(x), 'PARTIE29.md speaks of ' + x);
   // Part 29's migration is the only one after Part 28's (but a later Part's own, named by its runbook: LATER); Part 28's is
   // named by its version only (it is live: not to apply)
-  const LATER = ['ops/live/PARTIE31.md'];
+  const LATER = ['ops/live/PARTIE31.md', 'ops/live/PARTIE32.md'];
   const later = LATER.map((f) => (existsSync(join(ROOT, f)) ? lire(f) : '')).join('\n');
   const after28 = readdirSync(join(ROOT, 'supabase/migrations')).filter((f) => f.endsWith('.sql') && f > '20261122000100_zzz' && !later.includes(f)).sort();
   assert.deepEqual(after28, ['20261122000200_garder_ordre.sql']);
@@ -265,8 +266,9 @@ test('Part 31 (Muse) after Part 29 (Hassan, 2026-12-10): its own runbook from to
     'avant.sql', 'essai-partie31.sql', '532b47c9', '[important]', 'MUSE_SALT', 'MUSE_AUTO_SECRET', 'MUSE_BOT_EMAIL', 'MUSE_BOT_PASSWORD',
     'admin_staff', 'bot_staff', 'settings_muse_guard', 'jamais de DROP'])
     assert.ok(rb.includes(x), 'PARTIE31.md speaks of ' + x);
-  // Part 31's two migrations are the only ones after Part 29's; Part 29's is named by its version only (it is live)
-  const after29 = readdirSync(join(ROOT, 'supabase/migrations')).filter((f) => f.endsWith('.sql') && f > '20261122000200_zzz').sort();
+  // Part 31's two migrations are the only ones after Part 29's (but Part 32's own: ops/live/PARTIE32.md); Part 29's is
+  // named by its version only (it is live)
+  const after29 = readdirSync(join(ROOT, 'supabase/migrations')).filter((f) => f.endsWith('.sql') && f > '20261122000200_zzz' && !lire('ops/live/PARTIE32.md').includes(f)).sort();
   assert.deepEqual(after29, ['20261210000100_muse.sql', '20261210000200_sans_hermes.sql']);
   assert.ok(!rb.includes('20261122000200_garder_ordre.sql'), 'Part 29 is not this runbook\'s migration');
   assert.match(lire('supabase/migrations/20261210000100_muse.sql').split('\n')[0], /^-- Part 31 — Muse/);
@@ -384,4 +386,16 @@ test('a push to main that publishes nothing still runs the unit tests that read 
   assert.match(garde, /run: npx tsc --noEmit && npm test\n\s+env:\n\s+TZ: America\/Toronto/, 'the same checks, on the garage\'s clock');
   assert.ok(!/git push|secrets\.|contents: write|continue-on-error/.test(garde), 'it publishes nothing and writes nothing');
   assert.match(garde, /permissions:\n\s+contents: read/);
+});
+
+test('Part 32 (« N\'importe quelle date », Hassan, 2026-12-25): its runbook names its one migration with the sha256 of the file, before the app, and the way back; CUTOVER.md points to it', () => {
+  const rb = lire('ops/live/PARTIE32.md');
+  const f = '20261225000100_date_passee.sql';
+  const after31 = readdirSync(join(ROOT, 'supabase/migrations')).filter((x) => x.endsWith('.sql') && x > '20261210000200_zzz').sort();
+  assert.deepEqual(after31, [f]);
+  assert.ok(rb.includes('`' + f + '`'));
+  assert.ok(rb.includes(createHash('sha256').update(readFileSync(join(ROOT, 'supabase/migrations', f))).digest('hex')), 'the sha256 is the file\'s');
+  assert.ok(rb.indexOf('## 1. La migration') < rb.indexOf('## 2. L\'app') && rb.indexOf('## 2. ') < rb.indexOf('## 3. Le retour'));
+  assert.ok(!/\b(drop|delete|truncate)\b/i.test(lire('supabase/migrations/' + f).replace(/--.*$/gm, '')), 'nothing is erased');
+  assert.ok(lire('ops/live/CUTOVER.md').includes('ops/live/PARTIE32.md'));
 });

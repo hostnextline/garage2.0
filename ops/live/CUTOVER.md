@@ -7,7 +7,7 @@
 > **`ops/live/PARTIE28.md`**. La Partie 29, après la 28 : **`ops/live/PARTIE29.md`**. La Partie 31 (Muse), après la 29 :
 > **`ops/live/PARTIE31.md`** — `hermes` retirée, `muse` ajoutée (les fonctions du dépôt depuis : `backup book client
 > conversation drive enroute muse notify recon ring stripe team vin`) ; les noms de `hermes` plus bas racontent la nuit
-> de la refonte, telle qu'elle a été.
+> de la refonte, telle qu'elle a été. La Partie 32 (n'importe quelle date) : **`ops/live/PARTIE32.md`**.
 
 Le cahier de route du passage en ligne de la refonte, pièce par pièce : comment vérifier que chaque étape a marché, et
 comment revenir en arrière à chaque étape (et ce qui ne se défait pas). Rien de ce fichier ne se fait sans le **go du
