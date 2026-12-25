@@ -1,0 +1,1 @@
+import{u as e}from"./preload-helper-zpkbNAPE.js";import{t as o,a9 as s}from"./index-CmIfORhy.js";const n={open:"draft",sent:"booked",accepted:"done",declined:"cancelled",converted:"on_site"};function u(t){return e(s,{tone:n[t.status]||"muted","data-testid":"quote-status",children:o(`quotes.status.${t.status}`)})}export{u as Q};
